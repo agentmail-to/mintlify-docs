@@ -28,7 +28,7 @@ A domain whose mail already routes to Google Workspace or Microsoft 365 cannot b
 
 If you have registered your apex domain already, you can enable subdomains configuration to create inboxes with addresses on any subdomain without having to register it. See [Register a subdomain](#register-a-subdomain).
 
-A domain belongs to your organization as a whole, or to one pod when its inboxes should live inside that pod's isolated set of resources. Pod-owned domains use the same operations through the pod routes: `/v0/pods/{pod_id}/domains` in the API, `client.pods.domains` in the SDKs, and `pods:domains` in the CLI.
+A domain belongs to your organization as a whole, or to one pod when its inboxes should live inside that pod's isolated set of resources. Pod-owned domains use the same operations through the pod routes: `/v0/pods/{pod_id}/domains` in the API, `client.pods.domains` in the SDKs, and `pods domains` in the CLI.
 
 <Steps>
 <Step title="Register the domain">
@@ -634,7 +634,7 @@ Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python),
 - Update: `client.domains.update("example.com", { subdomainsEnabled: true })`, `client.domains.update(domain_id="example.com", subdomains_enabled=True)`, `agentmail domains update --domain-id "example.com" --subdomains-enabled=true`.
 - Delete: `client.domains.delete("example.com")`, `client.domains.delete(domain_id="example.com")`, `agentmail domains delete --domain-id "example.com"`.
 - List: `client.domains.list()`, `agentmail domains list`.
-- Pod-owned domains: `client.pods.domains` in the SDKs, `pods:domains` in the CLI.
+- Pod-owned domains: `client.pods.domains` in the SDKs, `pods domains` in the CLI.
 
 Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 

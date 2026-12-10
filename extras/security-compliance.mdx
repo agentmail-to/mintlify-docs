@@ -197,9 +197,9 @@ To include spam in your results, pass the `include_spam` (`includeSpam` in TypeS
 <CodeGroup>
 ```bash CLI
 # list threads including spam
-agentmail inboxes:threads list \
+agentmail inboxes threads list \
   --inbox-id <id> \
-  --include-spam
+  --include-spam true
 ```
 ```typescript TypeScript
 const threads = await client.threads.list({

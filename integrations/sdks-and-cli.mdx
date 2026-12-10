@@ -180,7 +180,7 @@ Send an email. It returns the new message's `message_id` and the `thread_id` of 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages send \
+agentmail inboxes messages send \
   --inbox-id "example@agentmail.to" \
   --to "you@example.com" \
   --subject "Your receipt" \
@@ -211,9 +211,9 @@ List an inbox's messages, newest first with optional `labels` and time filters, 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list --inbox-id "example@agentmail.to"
+agentmail inboxes messages list --inbox-id "example@agentmail.to"
 
-agentmail inboxes:messages get \
+agentmail inboxes messages get \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>"
 ```
@@ -240,12 +240,12 @@ Reply to a message, or forward it to someone new with its attachments riding alo
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages reply \
+agentmail inboxes messages reply \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --text "Thanks, got your message."
 
-agentmail inboxes:messages forward \
+agentmail inboxes messages forward \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --to "teammate@example.com" \
@@ -288,7 +288,7 @@ Update a message's labels, the state an agent leaves on mail it has handled ([la
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages update \
+agentmail inboxes messages update \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --add-labels triaged \
@@ -318,7 +318,7 @@ Download an attachment. The call returns short-lived links to the file rather th
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages get-attachment \
+agentmail inboxes messages get-attachment \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --attachment-id "<attachment_id>"
@@ -351,7 +351,7 @@ List the threads in an inbox, one summary per conversation:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:threads list --inbox-id "example@agentmail.to"
+agentmail inboxes threads list --inbox-id "example@agentmail.to"
 ```
 
 ```typescript TypeScript
@@ -382,14 +382,14 @@ thread = client.threads.get(thread_id="<thread_id>")
 
 </CodeGroup>
 
-Search threads with free text, ranked by relevance across senders, recipients, subjects, and message bodies. The same search exists for messages as `inboxes:messages search` (`client.inboxes.messages.search`):
+Search threads with free text, ranked by relevance across senders, recipients, subjects, and message bodies. The same search exists for messages as `inboxes messages search` (`client.inboxes.messages.search`):
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:threads search \
+agentmail inboxes threads search \
   --inbox-id "example@agentmail.to" \
-  -q "refund"
+  --q "refund"
 ```
 
 ```typescript TypeScript
@@ -409,7 +409,7 @@ Drop the inbox to list or search across every inbox your key's scope covers, the
 ```bash CLI
 agentmail threads list
 
-agentmail threads search -q "refund"
+agentmail threads search --q "refund"
 ```
 
 ```typescript TypeScript
@@ -435,7 +435,7 @@ Create a draft. Give it a `send_at` time and AgentMail delivers it at that time,
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts create \
+agentmail inboxes drafts create \
   --inbox-id "example@agentmail.to" \
   --to "you@example.com" \
   --subject "Following up" \
@@ -471,7 +471,7 @@ List an inbox's drafts to see what is written or queued:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts list --inbox-id "example@agentmail.to"
+agentmail inboxes drafts list --inbox-id "example@agentmail.to"
 ```
 
 ```typescript TypeScript
@@ -489,7 +489,7 @@ Send a draft immediately, the approval step when a human reviews what an agent w
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts send \
+agentmail inboxes drafts send \
   --inbox-id "example@agentmail.to" \
   --draft-id "<draft_id>"
 ```
@@ -516,7 +516,7 @@ Delete a draft, which also cancels a scheduled send:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts delete \
+agentmail inboxes drafts delete \
   --inbox-id "example@agentmail.to" \
   --draft-id "<draft_id>"
 ```
@@ -545,8 +545,8 @@ Create a webhook. The response includes the `secret` your receiver verifies deli
 ```bash CLI
 agentmail webhooks create \
   --url "https://worker.example.com/webhooks" \
-  --event-type message.received \
-  --event-type message.bounced \
+  --event-types message.received \
+  --event-types message.bounced \
   --client-id "inbound-agent-v1"
 ```
 
@@ -601,7 +601,7 @@ Update a webhook. `event_types` replaces the subscribed list in full, so send ev
 ```bash CLI
 agentmail webhooks update \
   --webhook-id "<webhook_id>" \
-  --event-type '["message.received", "message.delivered"]'
+  --event-types '["message.received", "message.delivered"]'
 ```
 
 ```typescript TypeScript
@@ -745,7 +745,7 @@ Add an entry. An entry containing `@` matches one address, anything else matches
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists create \
+agentmail inboxes lists create \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block \
@@ -777,7 +777,7 @@ List one list's entries to see what filtering is active:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists list \
+agentmail inboxes lists list \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block
@@ -802,7 +802,7 @@ Remove an entry, identified by the same direction, type, and value it was create
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists delete \
+agentmail inboxes lists delete \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block \
@@ -880,14 +880,14 @@ pod = client.pods.get(pod_id="<pod_id>")
 
 </CodeGroup>
 
-Work with a pod's own resources through the pod routes. Inboxes, threads, drafts, domains, lists, webhooks, API keys, and metrics all exist under the pod (`pods:inboxes`, `pods:domains`, and so on in the CLI, `client.pods.inboxes` and siblings in the SDKs), which is how you get per-tenant views like every unread conversation in one pod:
+Work with a pod's own resources through the pod routes. Inboxes, threads, drafts, domains, lists, webhooks, API keys, and metrics all exist under the pod (`pods inboxes`, `pods domains`, and so on in the CLI, `client.pods.inboxes` and siblings in the SDKs), which is how you get per-tenant views like every unread conversation in one pod:
 
 <CodeGroup>
 
 ```bash CLI
-agentmail pods:threads list \
+agentmail pods threads list \
   --pod-id "<pod_id>" \
-  --label unread
+  --labels unread
 ```
 
 ```typescript TypeScript
@@ -935,7 +935,9 @@ const key = await client.apiKeys.create({ name: "worker-key" });
 ```
 
 ```python Python
-key = client.api_keys.create(name="worker-key")
+from agentmail import CreateBearerApiKeyRequest
+
+key = client.api_keys.create(request=CreateBearerApiKeyRequest(name="worker-key"))
 ```
 
 </CodeGroup>
@@ -969,11 +971,11 @@ Mint scoped keys under an inbox or a pod. An inbox key can act only on its inbox
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:api-keys create \
+agentmail inboxes api-keys create \
   --inbox-id "example@agentmail.to" \
   --name "agent-key"
 
-agentmail pods:api-keys create \
+agentmail pods api-keys create \
   --pod-id "<pod_id>" \
   --name "tenant-key"
 ```
@@ -989,12 +991,17 @@ const podKey = await client.pods.apiKeys.create("<pod_id>", {
 ```
 
 ```python Python
+from agentmail import CreateBearerApiKeyRequest
+
 inbox_key = client.inboxes.api_keys.create(
     inbox_id="example@agentmail.to",
-    name="agent-key",
+    request=CreateBearerApiKeyRequest(name="agent-key"),
 )
 
-pod_key = client.pods.api_keys.create(pod_id="<pod_id>", name="tenant-key")
+pod_key = client.pods.api_keys.create(
+    pod_id="<pod_id>",
+    request=CreateBearerApiKeyRequest(name="tenant-key"),
+)
 ```
 
 </CodeGroup>
@@ -1107,9 +1114,9 @@ Both SDKs retry failed requests automatically with exponential backoff: 2 retrie
 # base URL must be the bare host, no /v0
 agentmail --base-url "https://api.agentmail.to" inboxes list
 
-# output format and GJSON transforms
-agentmail inboxes list --format pretty
-agentmail inboxes list --transform "inboxes.#.inbox_id"
+# output format and JMESPath queries
+agentmail inboxes list --format yaml
+agentmail inboxes list --query "inboxes[].inbox_id"
 ```
 
 ```typescript TypeScript
@@ -1143,7 +1150,7 @@ inboxes = client.inboxes.list(limit=1, request_options={"max_retries": 3, "timeo
 
 </CodeGroup>
 
-The CLI prints JSON by default. `--format` switches the output (`pretty` for a human-readable view, `yaml`, or `explore` for an interactive one), `--transform` filters it with [GJSON syntax](https://github.com/tidwall/gjson/blob/master/SYNTAX.md), and `--debug` logs each HTTP request and response, the quickest way to see what a command sent.
+The CLI prints a table in a terminal and JSON when you pipe its output. `--format` switches it (`json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`), `--query` filters it with a [JMESPath](https://jmespath.org) expression, and `--debug` logs each HTTP request and response, the quickest way to see what a command sent. `--dry-run` validates a command and prints the request without sending it.
 
 <Accordion title="Troubleshooting">
 - **Every call returns a `404`.** The base URL is incorrect (usually, it already contains `/v0`, which doubles into requests to `/v0/v0/...`). Pass the bare host instead.
@@ -1244,19 +1251,19 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 | List / get inboxes | `agentmail inboxes list`, `agentmail inboxes get` | `client.inboxes.list()`, `client.inboxes.get(inboxId)` | `client.inboxes.list()`, `client.inboxes.get(inbox_id=...)` |
 | Update inbox | `agentmail inboxes update` | `client.inboxes.update(inboxId, { displayName })` | `client.inboxes.update(inbox_id=..., display_name=...)` |
 | Delete inbox | `agentmail inboxes delete` | `client.inboxes.delete(inboxId)` | `client.inboxes.delete(inbox_id=...)` |
-| Send message | `agentmail inboxes:messages send` | `client.inboxes.messages.send(inboxId, { to, subject, text })` | `client.inboxes.messages.send(inbox_id=..., to=[...], subject=..., text=...)` |
-| List / get messages | `agentmail inboxes:messages list`, `agentmail inboxes:messages get` | `client.inboxes.messages.list(inboxId)`, `client.inboxes.messages.get(inboxId, messageId)` | `client.inboxes.messages.list(inbox_id=...)`, `client.inboxes.messages.get(inbox_id=..., message_id=...)` |
-| Reply / reply all | `agentmail inboxes:messages reply`, `agentmail inboxes:messages reply-all` | `client.inboxes.messages.reply(inboxId, messageId, { text })`, `client.inboxes.messages.replyAll(...)` | `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)`, `client.inboxes.messages.reply_all(...)` |
-| Forward message | `agentmail inboxes:messages forward` | `client.inboxes.messages.forward(inboxId, messageId, { to, text })` | `client.inboxes.messages.forward(inbox_id=..., message_id=..., to=[...], text=...)` |
-| Update message labels | `agentmail inboxes:messages update` | `client.inboxes.messages.update(inboxId, messageId, { addLabels, removeLabels })` | `client.inboxes.messages.update(inbox_id=..., message_id=..., add_labels=[...], remove_labels=[...])` |
-| Get attachment | `agentmail inboxes:messages get-attachment` | `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)` | `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)` |
-| Search messages | `agentmail inboxes:messages search` | `client.inboxes.messages.search(inboxId, { q })` | `client.inboxes.messages.search(inbox_id=..., q=...)` |
-| List / search threads in one inbox | `agentmail inboxes:threads list`, `agentmail inboxes:threads search -q` | `client.inboxes.threads.list(inboxId)`, `client.inboxes.threads.search(inboxId, { q })` | `client.inboxes.threads.list(inbox_id=...)`, `client.inboxes.threads.search(inbox_id=..., q=...)` |
+| Send message | `agentmail inboxes messages send` | `client.inboxes.messages.send(inboxId, { to, subject, text })` | `client.inboxes.messages.send(inbox_id=..., to=[...], subject=..., text=...)` |
+| List / get messages | `agentmail inboxes messages list`, `agentmail inboxes messages get` | `client.inboxes.messages.list(inboxId)`, `client.inboxes.messages.get(inboxId, messageId)` | `client.inboxes.messages.list(inbox_id=...)`, `client.inboxes.messages.get(inbox_id=..., message_id=...)` |
+| Reply / reply all | `agentmail inboxes messages reply`, `agentmail inboxes messages reply-all` | `client.inboxes.messages.reply(inboxId, messageId, { text })`, `client.inboxes.messages.replyAll(...)` | `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)`, `client.inboxes.messages.reply_all(...)` |
+| Forward message | `agentmail inboxes messages forward` | `client.inboxes.messages.forward(inboxId, messageId, { to, text })` | `client.inboxes.messages.forward(inbox_id=..., message_id=..., to=[...], text=...)` |
+| Update message labels | `agentmail inboxes messages update` | `client.inboxes.messages.update(inboxId, messageId, { addLabels, removeLabels })` | `client.inboxes.messages.update(inbox_id=..., message_id=..., add_labels=[...], remove_labels=[...])` |
+| Get attachment | `agentmail inboxes messages get-attachment` | `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)` | `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)` |
+| Search messages | `agentmail inboxes messages search` | `client.inboxes.messages.search(inboxId, { q })` | `client.inboxes.messages.search(inbox_id=..., q=...)` |
+| List / search threads in one inbox | `agentmail inboxes threads list`, `agentmail inboxes threads search -q` | `client.inboxes.threads.list(inboxId)`, `client.inboxes.threads.search(inboxId, { q })` | `client.inboxes.threads.list(inbox_id=...)`, `client.inboxes.threads.search(inbox_id=..., q=...)` |
 | Get thread | `agentmail threads get` | `client.threads.get(threadId)` | `client.threads.get(thread_id=...)` |
 | List / search threads across the key's scope | `agentmail threads list`, `agentmail threads search -q` | `client.threads.list()`, `client.threads.search({ q })` | `client.threads.list()`, `client.threads.search(q=...)` |
-| Create draft | `agentmail inboxes:drafts create` | `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })` | `client.inboxes.drafts.create(inbox_id=..., to=[...], subject=..., text=..., send_at=...)` |
-| List drafts | `agentmail inboxes:drafts list` | `client.inboxes.drafts.list(inboxId)` | `client.inboxes.drafts.list(inbox_id=...)` |
-| Send / delete draft | `agentmail inboxes:drafts send`, `agentmail inboxes:drafts delete` | `client.inboxes.drafts.send(inboxId, draftId, {})`, `client.inboxes.drafts.delete(inboxId, draftId)` | `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, `client.inboxes.drafts.delete(inbox_id=..., draft_id=...)` |
+| Create draft | `agentmail inboxes drafts create` | `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })` | `client.inboxes.drafts.create(inbox_id=..., to=[...], subject=..., text=..., send_at=...)` |
+| List drafts | `agentmail inboxes drafts list` | `client.inboxes.drafts.list(inboxId)` | `client.inboxes.drafts.list(inbox_id=...)` |
+| Send / delete draft | `agentmail inboxes drafts send`, `agentmail inboxes drafts delete` | `client.inboxes.drafts.send(inboxId, draftId, {})`, `client.inboxes.drafts.delete(inboxId, draftId)` | `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, `client.inboxes.drafts.delete(inbox_id=..., draft_id=...)` |
 | Create webhook | `agentmail webhooks create` | `client.webhooks.create({ url, eventTypes, clientId })` | `client.webhooks.create(url=..., event_types=[...], client_id=...)` |
 | List / get webhooks | `agentmail webhooks list`, `agentmail webhooks get` | `client.webhooks.list()`, `client.webhooks.get(webhookId)` | `client.webhooks.list()`, `client.webhooks.get(webhook_id=...)` |
 | Update / delete webhook | `agentmail webhooks update`, `agentmail webhooks delete` | `client.webhooks.update(webhookId, { eventTypes })`, `client.webhooks.delete(webhookId)` | `client.webhooks.update(webhook_id=..., event_types=[...])`, `client.webhooks.delete(webhook_id=...)` |
@@ -1264,14 +1271,14 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 | Verify / get domain | `agentmail domains verify`, `agentmail domains get` | `client.domains.verify(domainId)`, `client.domains.get(domainId)` | `client.domains.verify(domain_id=...)`, `client.domains.get(domain_id=...)` |
 | Update domain settings | `agentmail domains update` | `client.domains.update(domainId, { subdomainsEnabled })` | `client.domains.update(domain_id=..., subdomains_enabled=...)` |
 | List / delete domains | `agentmail domains list`, `agentmail domains delete` | `client.domains.list()`, `client.domains.delete(domainId)` | `client.domains.list()`, `client.domains.delete(domain_id=...)` |
-| Add allow or block entry | `agentmail inboxes:lists create` | `client.inboxes.lists.create(inboxId, direction, type, { entry, reason })` | `client.inboxes.lists.create(inbox_id=..., direction=..., type=..., entry=..., reason=...)` |
-| List / delete entries | `agentmail inboxes:lists list`, `agentmail inboxes:lists delete` | `client.inboxes.lists.list(inboxId, direction, type)`, `client.inboxes.lists.delete(inboxId, direction, type, entry)` | `client.inboxes.lists.list(inbox_id=..., direction=..., type=...)`, `client.inboxes.lists.delete(inbox_id=..., direction=..., type=..., entry=...)` |
+| Add allow or block entry | `agentmail inboxes lists create` | `client.inboxes.lists.create(inboxId, direction, type, { entry, reason })` | `client.inboxes.lists.create(inbox_id=..., direction=..., type=..., entry=..., reason=...)` |
+| List / delete entries | `agentmail inboxes lists list`, `agentmail inboxes lists delete` | `client.inboxes.lists.list(inboxId, direction, type)`, `client.inboxes.lists.delete(inboxId, direction, type, entry)` | `client.inboxes.lists.list(inbox_id=..., direction=..., type=...)`, `client.inboxes.lists.delete(inbox_id=..., direction=..., type=..., entry=...)` |
 | Create pod | `agentmail pods create` | `client.pods.create({ name, clientId })` | `client.pods.create(name=..., client_id=...)` |
 | List / get / delete pods | `agentmail pods list`, `agentmail pods get`, `agentmail pods delete` | `client.pods.list()`, `client.pods.get(podId)`, `client.pods.delete(podId)` | `client.pods.list()`, `client.pods.get(pod_id=...)`, `client.pods.delete(pod_id=...)` |
-| Pod-scoped resources | `agentmail pods:inboxes`, `agentmail pods:threads`, `agentmail pods:domains`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings |
-| Create org API key | `agentmail api-keys create` | `client.apiKeys.create({ name })` | `client.api_keys.create(name=...)` |
+| Pod-scoped resources | `agentmail pods inboxes`, `agentmail pods threads`, `agentmail pods domains`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings |
+| Create org API key | `agentmail api-keys create` | `client.apiKeys.create({ name })` | `client.api_keys.create(request=CreateBearerApiKeyRequest(name=...))` |
 | List / delete API keys | `agentmail api-keys list`, `agentmail api-keys delete` | `client.apiKeys.list()`, `client.apiKeys.delete(apiKeyId)` | `client.api_keys.list()`, `client.api_keys.delete(api_key_id=...)` |
-| Mint scoped API key | `agentmail inboxes:api-keys create`, `agentmail pods:api-keys create` | `client.inboxes.apiKeys.create(inboxId, { name })`, `client.pods.apiKeys.create(podId, { name })` | `client.inboxes.api_keys.create(inbox_id=..., name=...)`, `client.pods.api_keys.create(pod_id=..., name=...)` |
+| Mint scoped API key | `agentmail inboxes api-keys create`, `agentmail pods api-keys create` | `client.inboxes.apiKeys.create(inboxId, { name })`, `client.pods.apiKeys.create(podId, { name })` | `client.inboxes.api_keys.create(inbox_id=..., request=CreateBearerApiKeyRequest(name=...))`, `client.pods.api_keys.create(pod_id=..., request=CreateBearerApiKeyRequest(name=...))` |
 | Query event counts / usage totals | not shown on this page | `client.metrics.queryEvents({ eventTypes, period })`, `client.metrics.queryUsage({ usageTypes, period })` | `client.metrics.query_events(event_types=[...], period=...)`, `client.metrics.query_usage(usage_types=[...], period=...)` |
 | Get org limits and counts | `agentmail organizations get` | `client.organizations.get()` | `client.organizations.get()` |
 | Agent sign-up / verify | `agentmail agent sign-up`, `agentmail agent verify --otp-code` | `client.agent.signUp({ humanEmail, username })`, `client.agent.verify({ otpCode })` | `client.agent.sign_up(human_email=..., username=...)`, `client.agent.verify(otp_code=...)` |
@@ -1300,7 +1307,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 - The full `api_key` value is returned only once, at creation. An inbox key acts only on its inbox, a pod key only inside its pod.
 - Agent sign-up returns `api_key`, `inbox_id`, and `organization_id`, and emails a 6-digit code to the human. `agent verify`, authenticated with the new key, lifts the pre-verification limits.
 - `organizations get` returns the organization's effective limits, add-ons and grants included, next to its current counts. These are the values enforcement uses.
-- CLI output is JSON by default. `--format` takes `pretty`, `yaml`, or `explore`, `--transform` filters with GJSON syntax, and `--debug` logs each HTTP request and response.
+- CLI output is a table in a terminal and JSON when piped. `--format` takes `json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`, `--query` filters with JMESPath, and `--debug` logs each HTTP request and response.
 
 ## Not supported
 

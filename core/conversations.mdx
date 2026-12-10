@@ -18,7 +18,7 @@ A message is one email. A thread is the conversation around it: the message that
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:threads list \
+agentmail inboxes threads list \
   --inbox-id "example@agentmail.to"
 ```
 
@@ -218,9 +218,9 @@ List filters match specific fields and keep everything in time order. Search tak
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:threads search \
+agentmail inboxes threads search \
   --inbox-id "example@agentmail.to" \
-  -q "refund"
+  --q "refund"
 ```
 
 ```bash API
@@ -302,9 +302,9 @@ When you need the exact messages rather than the conversations around them, run 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages search \
+agentmail inboxes messages search \
   --inbox-id "example@agentmail.to" \
-  -q "refund"
+  --q "refund"
 ```
 
 ```bash API
@@ -352,7 +352,7 @@ The parameters are the same as the inbox versions.
 ```bash CLI
 agentmail threads list
 
-agentmail threads search -q "refund"
+agentmail threads search --q "refund"
 ```
 
 ```bash API
@@ -439,13 +439,14 @@ Labels are plain string tags on messages, and a thread carries the union of ever
 
 - System labels record what happened to the mail: `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, and `scheduled`. AgentMail writes them, and the API rejects edits to them.
 - Custom labels are any other string, yours to add and remove: `triaged`, `waiting-reply`, `needs-human-review`, a campaign tag.
+- Filter labels hide a message from default listings: `spam`, `blocked`, and `unauthenticated`, which AgentMail adds on arrival, and `trash`. You can add or remove these yourself.
 
 You can attach custom labels at [send time](/core/send) with the `labels` field. To change them afterward, update the message. `inbox_id` and `message_id` are required, plus `add_labels`, `remove_labels`, or both.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages update \
+agentmail inboxes messages update \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --add-labels triaged \
@@ -499,9 +500,9 @@ The thread reflects the change right away: its `labels` union updates, and the l
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:threads list \
+agentmail inboxes threads list \
   --inbox-id "example@agentmail.to" \
-  --label triaged
+  --labels triaged
 ```
 
 ```bash API
@@ -633,13 +634,13 @@ Feed the model each new message's `extracted_text`, not `text`, so it does not r
 
 Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python), `npm install -g agentmail-cli` (CLI).
 
-- List inbox threads: TS `client.inboxes.threads.list("example@agentmail.to")`, Python `client.inboxes.threads.list(inbox_id="example@agentmail.to")`, CLI `agentmail inboxes:threads list --inbox-id "example@agentmail.to"`
+- List inbox threads: TS `client.inboxes.threads.list("example@agentmail.to")`, Python `client.inboxes.threads.list(inbox_id="example@agentmail.to")`, CLI `agentmail inboxes threads list --inbox-id "example@agentmail.to"`
 - Read a thread: TS `client.threads.get("<thread_id>")`, Python `client.threads.get(thread_id="<thread_id>")`, CLI `agentmail threads get --thread-id "<thread_id>"`
-- Search inbox threads: TS `client.inboxes.threads.search("example@agentmail.to", { q: "refund" })`, Python `client.inboxes.threads.search(inbox_id="example@agentmail.to", q="refund")`, CLI `agentmail inboxes:threads search --inbox-id "example@agentmail.to" -q "refund"`
-- Search inbox messages: TS `client.inboxes.messages.search("example@agentmail.to", { q: "refund" })`, Python `client.inboxes.messages.search(inbox_id="example@agentmail.to", q="refund")`, CLI `agentmail inboxes:messages search --inbox-id "example@agentmail.to" -q "refund"`
+- Search inbox threads: TS `client.inboxes.threads.search("example@agentmail.to", { q: "refund" })`, Python `client.inboxes.threads.search(inbox_id="example@agentmail.to", q="refund")`, CLI `agentmail inboxes threads search --inbox-id "example@agentmail.to" --q "refund"`
+- Search inbox messages: TS `client.inboxes.messages.search("example@agentmail.to", { q: "refund" })`, Python `client.inboxes.messages.search(inbox_id="example@agentmail.to", q="refund")`, CLI `agentmail inboxes messages search --inbox-id "example@agentmail.to" --q "refund"`
 - List threads across the organization: TS `client.threads.list()`, Python `client.threads.list()`, CLI `agentmail threads list`
-- Search threads across the organization: TS `client.threads.search({ q: "refund" })`, Python `client.threads.search(q="refund")`, CLI `agentmail threads search -q "refund"`
-- Update message labels: TS `client.inboxes.messages.update("example@agentmail.to", "<message_id>", { addLabels: [...], removeLabels: [...] })`, Python `client.inboxes.messages.update(inbox_id="example@agentmail.to", message_id="<message_id>", add_labels=[...], remove_labels=[...])`, CLI `agentmail inboxes:messages update --inbox-id "example@agentmail.to" --message-id "<message_id>" --add-labels triaged --remove-labels waiting-reply`
+- Search threads across the organization: TS `client.threads.search({ q: "refund" })`, Python `client.threads.search(q="refund")`, CLI `agentmail threads search --q "refund"`
+- Update message labels: TS `client.inboxes.messages.update("example@agentmail.to", "<message_id>", { addLabels: [...], removeLabels: [...] })`, Python `client.inboxes.messages.update(inbox_id="example@agentmail.to", message_id="<message_id>", add_labels=[...], remove_labels=[...])`, CLI `agentmail inboxes messages update --inbox-id "example@agentmail.to" --message-id "<message_id>" --add-labels triaged --remove-labels waiting-reply`
 - Batch update labels: TS `client.inboxes.messages.batchUpdate("example@agentmail.to", { messageIds: [...], addLabels: [...] })`, Python `client.inboxes.messages.batch_update(inbox_id="example@agentmail.to", message_ids=[...], add_labels=[...])`
 
 Full reference: `/integrations/sdks-and-cli`.

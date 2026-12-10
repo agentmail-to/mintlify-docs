@@ -84,7 +84,7 @@ const events = await client.metrics.queryEvents({
   period: 86400,
 });
 
-const count = (type: string) =>
+const count = (type: "message.sent" | "message.bounced") =>
   (events[type] ?? []).reduce((sum, bucket) => sum + bucket.count, 0);
 console.log(`bounce rate: ${(100 * count("message.bounced")) / Math.max(count("message.sent"), 1)}%`);
 ```

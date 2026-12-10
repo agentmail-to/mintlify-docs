@@ -63,22 +63,34 @@ If the test fails, here are the usual causes:
 
 | Resource | MCP tools |
 | --- | --- |
-| Inboxes | `list_inboxes`, `get_inbox`, `create_inbox`, `update_inbox`, `delete_inbox` |
+| Inboxes | `list_inboxes`, `search_inboxes`, `get_inbox`, `create_inbox`, `update_inbox`, `delete_inbox` |
 | Threads | `list_threads`, `search_threads`, `get_thread`, `update_thread`, `delete_thread` |
-| Messages | `list_messages`, `search_messages`, `send_message`, `reply_to_message`, `forward_message`, `update_message` |
+| Messages | `list_messages`, `search_messages`, `get_message`, `send_message`, `reply_to_message`, `forward_message`, `update_message` |
 | Drafts | `create_draft`, `list_drafts`, `get_draft`, `update_draft`, `send_draft`, `delete_draft` |
 | Attachments | `get_attachment` |
-| Agent sign-up | `agent_verify` |
-| Organizations | `list_organizations`, `select_organization` |
+| Calendar | `get_calendar`, `update_calendar`, `get_agenda`, `get_event`, `create_event`, `update_event`, `delete_event`, `respond_to_invitation` |
+| Allow and block lists | `list_list_entries`, `get_list_entry`, `create_list_entry`, `delete_list_entry` |
+| AgentID apps and accounts | `list_apps`, `search_apps`, `get_app`, `connect_app`, `authorize_inbox`, `list_accounts` |
+| Agent sign-up | `agent_attach_human`, `agent_verify` |
+| AgentMail Labs | `get_labs`, `join_labs` |
+| Organizations (OAuth only) | `list_organizations`, `select_organization` |
+| Feedback | `send_feedback` |
 
 A few behaviors to know before your agent relies on these tools:
 
-- `search_threads` and `search_messages` rank results by relevance and exclude spam and trash.
+- `search_inboxes` finds an inbox by address or display name, best match first, without paging the whole organization.
+- `search_threads` and `search_messages` rank results by relevance and exclude spam, trash, blocked, and unauthenticated mail.
+- `list_messages` and `search_messages` return previews only. `get_message` returns one message with its full body.
 - `update_thread` and `update_message` add and remove labels. System labels such as `sent` and `received` cannot be modified.
 - `send_draft` sends immediately, converting the draft to a sent message and deleting it. `delete_draft` on a scheduled draft cancels the scheduled send.
 - `get_attachment` returns the attachment's metadata and a download URL, plus extracted text for PDF and DOCX files.
-- `agent_verify` finishes agent self sign-up. When a plan-cap error asks for verification, the agent submits the 6-digit code emailed at sign-up to lift the unverified organization's limits.
-- `list_organizations` and `select_organization` apply to OAuth sessions. A user in several organizations uses them to pick which one every other tool acts on.
+- Every inbox has one calendar. `get_agenda` lists events in a time window, with each date of a recurring event. `respond_to_invitation` answers an invitation the inbox received by email and, by default, emails the answer to the organizer.
+- The list tools manage an inbox's allow and block lists for sending, receiving, and replies. The first entry on an allow list turns that list on. See [Inbound control](/core/inbound-control).
+- The app and account tools let an agent create accounts and sign in at third-party apps as an inbox. [AgentID in assistants](/advanced/agentid/in-assistants) covers them.
+- `agent_attach_human` attaches the human the agent works for to an unverified organization and emails that person a 6-digit code. When a plan-cap error asks for verification, `agent_verify` submits the code to lift the unverified organization's limits.
+- `get_labs` checks whether the organization is in AgentMail Labs, which holds preview features. `join_labs` joins the whole organization, so an agent calls it only when a person asks.
+- `list_organizations` and `select_organization` work only in OAuth sessions. A user in several organizations uses them to pick which one every other tool acts on. An API key is already scoped to its organization.
+- `send_feedback` reports tool failures, unhelpful responses, or missing capabilities to AgentMail.
 
 For webhooks, domains, pods, and API keys, use the [CLI or an SDK](/integrations/sdks-and-cli).
 
@@ -140,7 +152,7 @@ Set `AGENTMAIL_API_KEY` in that host's environment. The skill's workflows authen
 
 # Connect an MCP client to AgentMail's hosted email tools
 
-AgentMail runs a hosted MCP server that gives any MCP-capable client tools over inboxes, threads, messages, drafts, and attachments, and ships a skill for hosts that read `SKILL.md` files. Use the server when an agent should operate email as tools rather than through code.
+AgentMail runs a hosted MCP server that gives any MCP-capable client tools over inboxes, threads, messages, drafts, attachments, calendars, allow and block lists, and AgentID app accounts, and ships a skill for hosts that read `SKILL.md` files. Use the server when an agent should operate email as tools rather than through code.
 
 ## Do this
 
@@ -168,17 +180,28 @@ Omit the `headers` block to use OAuth instead, in which case the client opens th
 - API keys start with `am_` and must be configured complete, prefix included.
 - Keep the key in a header or an `${env:...}` reference, never in the server URL, where it would end up in logs.
 - Clients with a connector UI, such as Claude Desktop, take `https://mcp.agentmail.to/mcp` as a custom connector.
-- Inbox tools: `list_inboxes`, `get_inbox`, `create_inbox`, `update_inbox`, `delete_inbox`.
+- Inbox tools: `list_inboxes`, `search_inboxes`, `get_inbox`, `create_inbox`, `update_inbox`, `delete_inbox`.
 - Thread tools: `list_threads`, `search_threads`, `get_thread`, `update_thread`, `delete_thread`.
-- Message tools: `list_messages`, `search_messages`, `send_message`, `reply_to_message`, `forward_message`, `update_message`.
+- Message tools: `list_messages`, `search_messages`, `get_message`, `send_message`, `reply_to_message`, `forward_message`, `update_message`.
 - Draft tools: `create_draft`, `list_drafts`, `get_draft`, `update_draft`, `send_draft`, `delete_draft`.
-- Attachment tool: `get_attachment`. Agent sign-up tool: `agent_verify`. Organization tools: `list_organizations`, `select_organization`.
-- `search_threads` and `search_messages` rank results by relevance and exclude spam and trash.
+- Attachment tool: `get_attachment`.
+- Calendar tools: `get_calendar`, `update_calendar`, `get_agenda`, `get_event`, `create_event`, `update_event`, `delete_event`, `respond_to_invitation`.
+- Allow and block list tools: `list_list_entries`, `get_list_entry`, `create_list_entry`, `delete_list_entry`.
+- AgentID app and account tools: `list_apps`, `search_apps`, `get_app`, `connect_app`, `authorize_inbox`, `list_accounts`.
+- Agent sign-up tools: `agent_attach_human`, `agent_verify`. AgentMail Labs tools: `get_labs`, `join_labs`. Organization tools (OAuth only): `list_organizations`, `select_organization`. Feedback tool: `send_feedback`.
+- `search_inboxes` finds an inbox by address or display name, best match first, without paging the whole organization.
+- `search_threads` and `search_messages` rank results by relevance and exclude spam, trash, blocked, and unauthenticated mail.
+- `list_messages` and `search_messages` return previews only. `get_message` returns one message with its full body.
 - `update_thread` and `update_message` add and remove labels.
 - `send_draft` sends immediately, converting the draft to a sent message and deleting it. `delete_draft` on a scheduled draft cancels the scheduled send.
 - `get_attachment` returns the attachment's metadata and a download URL, plus extracted text for PDF and DOCX files.
-- `agent_verify` finishes agent self sign-up. When a plan-cap error asks for verification, submit the 6-digit code emailed at sign-up to lift the unverified organization's limits.
-- `list_organizations` and `select_organization` apply to OAuth sessions. A user in several organizations uses them to pick which one every other tool acts on.
+- Every inbox has one calendar. `get_agenda` lists events in a time window, with each date of a recurring event. `respond_to_invitation` answers an invitation the inbox received by email and, by default, emails the answer to the organizer.
+- The list tools manage an inbox's allow and block lists for sending, receiving, and replies. The first entry on an allow list turns that list on. Details: `/core/inbound-control`.
+- The app and account tools create accounts and sign in at third-party apps as an inbox. Details: `/advanced/agentid/in-assistants`.
+- `agent_attach_human` attaches the human the agent works for to an unverified organization and emails that person a 6-digit code. When a plan-cap error asks for verification, `agent_verify` submits that code to lift the unverified organization's limits.
+- `get_labs` checks whether the organization is in AgentMail Labs, which holds preview features. `join_labs` joins the whole organization; call it only when a person asks.
+- `list_organizations` and `select_organization` work only in OAuth sessions. A user in several organizations uses them to pick which one every other tool acts on. An API key is already scoped to its organization.
+- `send_feedback` reports tool failures, unhelpful responses, or missing capabilities to AgentMail.
 - Local stdio bridge, for clients that launch a local process but cannot reach a remote server or send custom headers: `npx -y agentmail-mcp` (Node) or `uvx agentmail-mcp` (Python), with `AGENTMAIL_API_KEY` in the bridge's process environment.
 - The bridge is a transport, not a second implementation. It discovers the tool catalog from the hosted server and forwards every call there, so local and remote behave the same.
 - To expose only some tools through the bridge, append `--tools` with a comma-separated list, for example `"args": ["-y", "agentmail-mcp", "--tools", "list_inboxes,get_thread"]`. The bridge then filters the catalog and rejects calls outside it.
@@ -190,7 +213,7 @@ Omit the `headers` block to use OAuth instead, in which case the client opens th
 
 - No MCP tools exist for webhooks, domains, pods, or API keys. Use the CLI or an SDK for those.
 - System labels such as `sent` and `received` cannot be modified by `update_thread` or `update_message`.
-- The tool catalog has no sign-up tool. `agent_verify` only finishes a sign-up started elsewhere.
+- The tool catalog has no sign-up tool. `agent_attach_human` and `agent_verify` only finish a sign-up started elsewhere.
 - The stdio bridge adds no behavior of its own. Every call is forwarded to the hosted server.
 
 ## Errors

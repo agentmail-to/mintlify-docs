@@ -61,7 +61,7 @@ An entry containing `@` matches that one address. Anything else is a domain and 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists create \
+agentmail inboxes lists create \
   --inbox-id "example@agentmail.to" \
   --direction send \
   --type allow \
@@ -184,7 +184,7 @@ The lightest form of oversight is a `cc`: the human watches the traffic from the
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages send \
+agentmail inboxes messages send \
   --inbox-id "example@agentmail.to" \
   --to "customer@example.com" \
   --cc "you@example.com" \
@@ -247,7 +247,7 @@ A draft takes the same fields as a send. Drafts can also schedule themselves wit
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts create \
+agentmail inboxes drafts create \
   --inbox-id "example@agentmail.to" \
   --to "customer@example.com" \
   --subject "Contract proposal" \
@@ -363,7 +363,7 @@ Approving means sending the draft. Rejecting means deleting it, or updating the 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts send \
+agentmail inboxes drafts send \
   --inbox-id "example@agentmail.to" \
   --draft-id "<draft_id>"
 ```
@@ -416,7 +416,7 @@ Agents should know when to stop and ask for help. When yours meets a situation o
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages update \
+agentmail inboxes messages update \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --add-labels needs-human-review
@@ -459,9 +459,9 @@ Then build the human side: a dashboard or a scheduled job lists the flagged mess
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list \
+agentmail inboxes messages list \
   --inbox-id "example@agentmail.to" \
-  --label needs-human-review
+  --labels needs-human-review
 ```
 
 ```bash API
@@ -580,13 +580,13 @@ curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/lists/sen
 
 Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python), `npm install -g agentmail-cli` (CLI).
 
-- Send with a human copied: `client.inboxes.messages.send(...)` with `cc` or `bcc`. CLI: `agentmail inboxes:messages send --cc`.
-- Create a draft: `client.inboxes.drafts.create(...)`. CLI: `agentmail inboxes:drafts create`.
+- Send with a human copied: `client.inboxes.messages.send(...)` with `cc` or `bcc`. CLI: `agentmail inboxes messages send --cc`.
+- Create a draft: `client.inboxes.drafts.create(...)`. CLI: `agentmail inboxes drafts create`.
 - List pending drafts org-wide: `client.drafts.list()`. CLI: `agentmail drafts list`.
-- Send an approved draft: `client.inboxes.drafts.send(...)`. CLI: `agentmail inboxes:drafts send`.
-- Add an escalation label: `client.inboxes.messages.update(...)` with `addLabels` (TypeScript) or `add_labels` (Python). CLI: `agentmail inboxes:messages update --add-labels`.
-- List flagged messages: `client.inboxes.messages.list(...)` with `labels`. CLI: `agentmail inboxes:messages list --label`.
-- Create a send allowlist entry: `client.inboxes.lists.create(...)` with direction `send` and type `allow`. CLI: `agentmail inboxes:lists create --direction send --type allow`.
+- Send an approved draft: `client.inboxes.drafts.send(...)`. CLI: `agentmail inboxes drafts send`.
+- Add an escalation label: `client.inboxes.messages.update(...)` with `addLabels` (TypeScript) or `add_labels` (Python). CLI: `agentmail inboxes messages update --add-labels`.
+- List flagged messages: `client.inboxes.messages.list(...)` with `labels`. CLI: `agentmail inboxes messages list --labels`.
+- Create a send allowlist entry: `client.inboxes.lists.create(...)` with direction `send` and type `allow`. CLI: `agentmail inboxes lists create --direction send --type allow`.
 
 Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 

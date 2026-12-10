@@ -186,7 +186,7 @@ You should find this email in that account moments later, sent from your agent's
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages send \
+agentmail inboxes messages send \
   --inbox-id "<inbox_id>" \
   --to "you@example.com" \
   --subject "Hello from my agent" \
@@ -255,7 +255,7 @@ You should find this email up top when you list all messages in your inbox.
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list \
+agentmail inboxes messages list \
   --inbox-id "<inbox_id>"
 ```
 
@@ -310,7 +310,7 @@ The list returns a preview of each message. To read the full body, get the messa
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages get \
+agentmail inboxes messages get \
   --inbox-id "<inbox_id>" \
   --message-id "<message_id>"
 ```
@@ -396,7 +396,7 @@ Now send the reply. It only needs the `message_id` of the message you are answer
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages reply \
+agentmail inboxes messages reply \
   --inbox-id "<inbox_id>" \
   --message-id "<message_id>" \
   --text "Thanks, got your message."
@@ -541,11 +541,11 @@ Install: `npm install -g agentmail-cli` (CLI), `npm install agentmail` (TypeScri
 | Client | reads `AGENTMAIL_API_KEY` | `new AgentMailClient()` | `AgentMail()` |
 | Auth check | `agentmail inboxes list` | `client.auth.me()` | `client.auth.me()` |
 | Create inbox | `agentmail inboxes create --display-name` | `client.inboxes.create({ displayName })` | `client.inboxes.create(request=CreateInboxRequest(display_name=...))` |
-| Send | `agentmail inboxes:messages send --inbox-id --to --subject --text` | `client.inboxes.messages.send(inboxId, { to, subject, text })` | `client.inboxes.messages.send(inbox_id=..., to=..., subject=..., text=...)` |
-| List messages | `agentmail inboxes:messages list --inbox-id` | `client.inboxes.messages.list(inboxId)` | `client.inboxes.messages.list(inbox_id=...)` |
-| Get message | `agentmail inboxes:messages get --inbox-id --message-id` | `client.inboxes.messages.get(inboxId, messageId)` | `client.inboxes.messages.get(inbox_id=..., message_id=...)` |
+| Send | `agentmail inboxes messages send --inbox-id --to --subject --text` | `client.inboxes.messages.send(inboxId, { to, subject, text })` | `client.inboxes.messages.send(inbox_id=..., to=..., subject=..., text=...)` |
+| List messages | `agentmail inboxes messages list --inbox-id` | `client.inboxes.messages.list(inboxId)` | `client.inboxes.messages.list(inbox_id=...)` |
+| Get message | `agentmail inboxes messages get --inbox-id --message-id` | `client.inboxes.messages.get(inboxId, messageId)` | `client.inboxes.messages.get(inbox_id=..., message_id=...)` |
 | Get thread | `agentmail threads get --thread-id` | `client.threads.get(threadId)` | `client.threads.get(thread_id=...)` |
-| Reply | `agentmail inboxes:messages reply --inbox-id --message-id --text` | `client.inboxes.messages.reply(inboxId, messageId, { text })` | `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)` |
+| Reply | `agentmail inboxes messages reply --inbox-id --message-id --text` | `client.inboxes.messages.reply(inboxId, messageId, { text })` | `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)` |
 
 Imports: `import { AgentMailClient } from "agentmail"` in TypeScript. `from agentmail import AgentMail` and `from agentmail.inboxes import CreateInboxRequest` in Python. Both clients read `AGENTMAIL_API_KEY` when constructed with no arguments.
 

@@ -67,7 +67,7 @@ So an inbox-level allow for one address carves an exception into an organization
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists create \
+agentmail inboxes lists create \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block \
@@ -159,7 +159,7 @@ Seeing what filtering is active is the first step in debugging why a sender got 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists list \
+agentmail inboxes lists list \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block
@@ -227,7 +227,7 @@ Removing an entry stops it from affecting mail that arrives afterward. Identify 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists delete \
+agentmail inboxes lists delete \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block \
@@ -288,7 +288,7 @@ The same parameters work when listing threads.
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list \
+agentmail inboxes messages list \
   --inbox-id "example@agentmail.to" \
   --include-blocked=true \
   --include-spam=true \
@@ -350,7 +350,7 @@ Filtered messages appear among the rest, newest first, and the extra label on ea
 }
 ```
 
-Fetch the full body with the message's `message_id` before deciding a message was a false positive. And when a message shows up nowhere even with every flag set, it was rejected before delivery rather than filtered (usually a DMARC failure under the sender's enforcing policy). Rejected mail is not stored, so the fix is on the sender: their domain needs working authentication records.
+Fetch the full body with the message's `message_id` before deciding a message was a false positive. To rescue a false positive, remove its `spam`, `blocked`, or `unauthenticated` label with the update call. The message then shows in default listings. And when a message shows up nowhere even with every flag set, it was rejected before delivery rather than filtered (usually a DMARC failure under the sender's enforcing policy). Rejected mail is not stored, so the fix is on the sender: their domain needs working authentication records.
 
 ## Next Steps
 
@@ -399,10 +399,10 @@ curl -X DELETE "https://api.agentmail.to/v0/inboxes/example@agentmail.to/lists/r
 
 Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python), `npm install -g agentmail-cli` (CLI).
 
-- Create an entry: TS `client.inboxes.lists.create("example@agentmail.to", "receive", "block", { entry, reason })`, Python `client.inboxes.lists.create(inbox_id="example@agentmail.to", direction="receive", type="block", entry="...", reason="...")`, CLI `agentmail inboxes:lists create --inbox-id "example@agentmail.to" --direction receive --type block --entry "..." --reason "..."`
-- List entries: TS `client.inboxes.lists.list("example@agentmail.to", "receive", "block")`, Python `client.inboxes.lists.list(inbox_id="example@agentmail.to", direction="receive", type="block")`, CLI `agentmail inboxes:lists list --inbox-id "example@agentmail.to" --direction receive --type block`
-- Delete an entry: TS `client.inboxes.lists.delete("example@agentmail.to", "receive", "block", "blocked-sender@example.com")`, Python `client.inboxes.lists.delete(inbox_id="example@agentmail.to", direction="receive", type="block", entry="blocked-sender@example.com")`, CLI `agentmail inboxes:lists delete --inbox-id "example@agentmail.to" --direction receive --type block --entry "blocked-sender@example.com"`
-- List filtered messages: TS `client.inboxes.messages.list("example@agentmail.to", { includeBlocked: true, includeSpam: true, includeUnauthenticated: true })`, Python `client.inboxes.messages.list(inbox_id="example@agentmail.to", include_blocked=True, include_spam=True, include_unauthenticated=True)`, CLI `agentmail inboxes:messages list --inbox-id "example@agentmail.to" --include-blocked=true --include-spam=true --include-unauthenticated=true`
+- Create an entry: TS `client.inboxes.lists.create("example@agentmail.to", "receive", "block", { entry, reason })`, Python `client.inboxes.lists.create(inbox_id="example@agentmail.to", direction="receive", type="block", entry="...", reason="...")`, CLI `agentmail inboxes lists create --inbox-id "example@agentmail.to" --direction receive --type block --entry "..." --reason "..."`
+- List entries: TS `client.inboxes.lists.list("example@agentmail.to", "receive", "block")`, Python `client.inboxes.lists.list(inbox_id="example@agentmail.to", direction="receive", type="block")`, CLI `agentmail inboxes lists list --inbox-id "example@agentmail.to" --direction receive --type block`
+- Delete an entry: TS `client.inboxes.lists.delete("example@agentmail.to", "receive", "block", "blocked-sender@example.com")`, Python `client.inboxes.lists.delete(inbox_id="example@agentmail.to", direction="receive", type="block", entry="blocked-sender@example.com")`, CLI `agentmail inboxes lists delete --inbox-id "example@agentmail.to" --direction receive --type block --entry "blocked-sender@example.com"`
+- List filtered messages: TS `client.inboxes.messages.list("example@agentmail.to", { includeBlocked: true, includeSpam: true, includeUnauthenticated: true })`, Python `client.inboxes.messages.list(inbox_id="example@agentmail.to", include_blocked=True, include_spam=True, include_unauthenticated=True)`, CLI `agentmail inboxes messages list --inbox-id "example@agentmail.to" --include-blocked=true --include-spam=true --include-unauthenticated=true`
 
 Full reference: `/integrations/sdks-and-cli`.
 

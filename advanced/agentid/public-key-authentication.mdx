@@ -1,0 +1,183 @@
+---
+title: "AgentID public-key authentication"
+sidebarTitle: "Public-key authentication"
+description: "Register a P-256 public key your application generates, choose its scope and permissions, and manage it with the API Keys endpoints."
+---
+
+Register a P-256 public key when your application generates and holds its own signing key. AgentMail stores the public key and returns an `api_key_id`. The private key never leaves your application or keystore.
+
+To sign an inbox in to an app, start with [AgentID sign-in](/advanced/agentid/sign-in) instead. Connect App and Authorize Inbox create sign-in keys for you. This page covers keys you generate yourself.
+
+## Before you start
+
+- Registering a key needs a bearer API key with `api_key_create`. Reading, updating, and deleting keys need `api_key_read`, `api_key_update`, and `api_key_delete`.
+- Install the CLI with `npm install -g agentmail-cli`, the TypeScript SDK with `npm install agentmail`, or the Python SDK with `pip install agentmail cryptography`, and set `AGENTMAIL_API_KEY` in your environment.
+
+<Warning>
+  Generate and store private keys in trusted code or a keystore. Keep private key material out of model context, tool output, and logs. Register only the four public JWK fields: `kty`, `crv`, `x`, and `y`.
+</Warning>
+
+<Note>
+  The TypeScript examples on this page call the HTTP API with `fetch`. In TypeScript SDK 0.5.56 and earlier, `apiKeys.create` sends a public-key registration as a bearer-key request: it drops `publicKey` and `clientId` and creates a bearer key instead. `apiKeys.update` can also fail to parse a public key's response. The Python SDK and the CLI handle public keys correctly.
+</Note>
+
+## Generate and register a key
+
+These examples generate a P-256 key and register it for one inbox. They keep the private key in memory to show the steps. In production, persist the private key securely before you register it.
+
+<CodeGroup>
+
+```typescript TypeScript
+import { generateKeyPairSync } from "node:crypto";
+
+const { publicKey } = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+const jwk = publicKey.export({ format: "jwk" });
+
+const inboxId = encodeURIComponent("agent@example.com");
+const response = await fetch(`https://api.agentmail.to/v0/inboxes/${inboxId}/api-keys`, {
+  method: "POST",
+  headers: {
+    Authorization: `Bearer ${process.env.AGENTMAIL_API_KEY}`,
+    "Content-Type": "application/json",
+  },
+  body: JSON.stringify({
+    public_key: { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y },
+    client_id: "production-signer-v1",
+    name: "production signer",
+    permissions: { app_connect: true },
+  }),
+});
+if (!response.ok) throw new Error(`${response.status}: ${await response.text()}`);
+
+const credential: { api_key_id: string; type: string } = await response.json();
+console.log(credential.api_key_id, credential.type);
+```
+
+```python Python
+import base64
+import os
+
+from agentmail import AgentMail, CreatePublicKeyRequest
+from cryptography.hazmat.primitives.asymmetric import ec
+
+private_key = ec.generate_private_key(ec.SECP256R1())
+numbers = private_key.public_key().public_numbers()
+
+
+def coordinate(value: int) -> str:
+    return base64.urlsafe_b64encode(value.to_bytes(32, "big")).rstrip(b"=").decode()
+
+
+client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
+
+credential = client.inboxes.api_keys.create(
+    "agent@example.com",
+    request=CreatePublicKeyRequest(
+        public_key={"kty": "EC", "crv": "P-256", "x": coordinate(numbers.x), "y": coordinate(numbers.y)},
+        client_id="production-signer-v1",
+        name="production signer",
+        permissions={"app_connect": True},
+    ),
+)
+print(credential.api_key_id)
+```
+
+```bash CLI
+# public-jwk.json holds only kty, crv, x, and y
+agentmail inboxes api-keys create \
+  --inbox-id agent@example.com \
+  --name "production signer" \
+  --public-key "$(cat public-jwk.json)" \
+  --permissions '{"app_connect": true}'
+```
+
+</CodeGroup>
+
+The response has `type: "public_key"`, an `api_key_id`, and the public key's fingerprint, computed by the server. It contains no bearer secret. Keys you register have no `status`; only sign-in keys created by connect or authorize do.
+
+The API rejects private JWK fields such as `d`, extra JWK members, other curves, and invalid P-256 coordinates.
+
+## Choose the scope
+
+The route you register on sets the key's scope:
+
+| Scope | Route | Python | CLI |
+| --- | --- | --- | --- |
+| The calling key's scope | `POST /v0/api-keys` | `client.api_keys.create(request=...)` | `agentmail api-keys create` |
+| Pod | `POST /v0/pods/{pod_id}/api-keys` | `client.pods.api_keys.create(pod_id, request=...)` | `agentmail pods api-keys create --pod-id <pod_id>` |
+| Inbox | `POST /v0/inboxes/{inbox_id}/api-keys` | `client.inboxes.api_keys.create(inbox_id, request=...)` | `agentmail inboxes api-keys create --inbox-id <inbox_id>` |
+
+Include `public_key` in the request to register a public key (Python `CreatePublicKeyRequest`, CLI `--public-key`). A request without it creates a bearer key instead. The calling key must have access to the target scope; `pod_id` and `inbox_id` in the response show where the key landed.
+
+## Permissions, expiry, and client IDs
+
+- `permissions` defaults to the creating key's permissions. You cannot grant more than that key holds.
+- `expires_at` defaults to the creating key's expiry. An explicit expiry must be in the future, and may be later than the creating key's own. If neither sets one, the key does not expire.
+- A registered key is independent of the key that created it. Changing or deleting the creating key does not change or revoke it.
+- You can update `name` and `permissions` with `PATCH /v0/api-keys/{api_key_id}`. Key material, type, scope, and expiry cannot change.
+- `client_id` is an optional alias you choose, unique within your organization. It must be URL-safe, with no `/` or `@`. You can use it in place of `api_key_id` to get, update, or delete the key.
+- Registering again with the same `client_id` and the same key returns the existing credential. The same `client_id` with a different key returns `409`. So when you retry a registration, reuse the key pair you persisted; do not generate a new one under the same alias.
+
+## List, update, and revoke
+
+Registered keys use the same API Keys endpoints as bearer keys and sign-in keys.
+
+<CodeGroup>
+
+```bash CLI
+agentmail api-keys list --type public_key
+
+agentmail api-keys update --api-key-id "$API_KEY_ID" --name "production signer v2"
+
+agentmail api-keys delete --api-key-id "$API_KEY_ID"
+```
+
+```typescript TypeScript
+const apiKeyId = process.env.API_KEY_ID!;
+
+const call = async (path: string, init: RequestInit = {}) => {
+  const response = await fetch(`https://api.agentmail.to/v0${path}`, {
+    ...init,
+    headers: {
+      Authorization: `Bearer ${process.env.AGENTMAIL_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+  });
+  if (!response.ok) throw new Error(`${response.status}: ${await response.text()}`);
+  return response;
+};
+
+const page: { count: number; next_page_token?: string } = await (
+  await call("/api-keys?type=public_key")
+).json();
+console.log(page.count, page.next_page_token);
+
+await call(`/api-keys/${apiKeyId}`, {
+  method: "PATCH",
+  body: JSON.stringify({ name: "production signer v2" }),
+});
+await call(`/api-keys/${apiKeyId}`, { method: "DELETE" });
+```
+
+```python Python
+import os
+
+from agentmail import AgentMail
+
+client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
+api_key_id = os.environ["API_KEY_ID"]
+
+page = client.api_keys.list(type="public_key")
+print(page.count, page.next_page_token)
+
+client.api_keys.update(api_key_id, name="production signer v2")
+client.api_keys.delete(api_key_id)
+```
+
+</CodeGroup>
+
+Follow `next_page_token` until none is returned, even when a page is empty. Pass it as `page_token` (TypeScript `pageToken`, CLI `--page-token`).
+
+To rotate a key, generate and persist a replacement, register it under a new `client_id`, deploy and verify it, then delete the old key. There is no bulk revocation: to revoke several keys, list them and delete each one.
+
+See the [API Keys reference](/api-reference/api-keys/create) for every request and response field.

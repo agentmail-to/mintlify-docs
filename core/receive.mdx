@@ -20,7 +20,7 @@ Each entry is a summary: who sent it, who got it, the subject, its labels, and a
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list \
+agentmail inboxes messages list \
   --inbox-id "example@agentmail.to"
 ```
 
@@ -116,7 +116,7 @@ To act on a message, get it by its `inbox_id` and `message_id`; the response is 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages get \
+agentmail inboxes messages get \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>"
 ```
@@ -181,7 +181,7 @@ The message object carries only attachment metadata. To read a file, get the att
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages get-attachment \
+agentmail inboxes messages get-attachment \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --attachment-id "<attachment_id>"
@@ -248,9 +248,9 @@ AgentMail labels every message when it arrives, and the listing uses those label
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list \
+agentmail inboxes messages list \
   --inbox-id "example@agentmail.to" \
-  --label unread
+  --labels unread
 ```
 
 ```bash API
@@ -291,7 +291,7 @@ Once your agent has handled a message, mark it so the next `unread` poll skips i
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages update \
+agentmail inboxes messages update \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --remove-labels unread
@@ -393,10 +393,10 @@ pip install agentmail        # Python
 npm install -g agentmail-cli # CLI
 ```
 
-- List messages: TypeScript `client.inboxes.messages.list("example@agentmail.to", { labels: ["unread"] })`, Python `client.inboxes.messages.list(inbox_id="example@agentmail.to", labels=["unread"])`, CLI `agentmail inboxes:messages list --inbox-id "example@agentmail.to" --label unread`
-- Get one message: TypeScript `client.inboxes.messages.get(inboxId, messageId)`, Python `client.inboxes.messages.get(inbox_id=..., message_id=...)`, CLI `agentmail inboxes:messages get --inbox-id ... --message-id ...`
-- Get attachment links: TypeScript `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)`, Python `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)`, CLI `agentmail inboxes:messages get-attachment`
-- Update labels: TypeScript `client.inboxes.messages.update(inboxId, messageId, { removeLabels: ["unread"] })`, Python `client.inboxes.messages.update(inbox_id=..., message_id=..., remove_labels=["unread"])`, CLI `agentmail inboxes:messages update --remove-labels unread`
+- List messages: TypeScript `client.inboxes.messages.list("example@agentmail.to", { labels: ["unread"] })`, Python `client.inboxes.messages.list(inbox_id="example@agentmail.to", labels=["unread"])`, CLI `agentmail inboxes messages list --inbox-id "example@agentmail.to" --labels unread`
+- Get one message: TypeScript `client.inboxes.messages.get(inboxId, messageId)`, Python `client.inboxes.messages.get(inbox_id=..., message_id=...)`, CLI `agentmail inboxes messages get --inbox-id ... --message-id ...`
+- Get attachment links: TypeScript `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)`, Python `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)`, CLI `agentmail inboxes messages get-attachment`
+- Update labels: TypeScript `client.inboxes.messages.update(inboxId, messageId, { removeLabels: ["unread"] })`, Python `client.inboxes.messages.update(inbox_id=..., message_id=..., remove_labels=["unread"])`, CLI `agentmail inboxes messages update --remove-labels unread`
 
 The SDKs and CLI URL-encode `message_id` automatically. Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
