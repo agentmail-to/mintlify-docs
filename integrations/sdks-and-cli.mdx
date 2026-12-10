@@ -935,7 +935,9 @@ const key = await client.apiKeys.create({ name: "worker-key" });
 ```
 
 ```python Python
-key = client.api_keys.create(name="worker-key")
+from agentmail import CreateBearerApiKeyRequest
+
+key = client.api_keys.create(request=CreateBearerApiKeyRequest(name="worker-key"))
 ```
 
 </CodeGroup>
@@ -969,11 +971,11 @@ Mint scoped keys under an inbox or a pod. An inbox key can act only on its inbox
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:api-keys create \
+agentmail inboxes api-keys create \
   --inbox-id "example@agentmail.to" \
   --name "agent-key"
 
-agentmail pods:api-keys create \
+agentmail pods api-keys create \
   --pod-id "<pod_id>" \
   --name "tenant-key"
 ```
@@ -989,12 +991,17 @@ const podKey = await client.pods.apiKeys.create("<pod_id>", {
 ```
 
 ```python Python
+from agentmail import CreateBearerApiKeyRequest
+
 inbox_key = client.inboxes.api_keys.create(
     inbox_id="example@agentmail.to",
-    name="agent-key",
+    request=CreateBearerApiKeyRequest(name="agent-key"),
 )
 
-pod_key = client.pods.api_keys.create(pod_id="<pod_id>", name="tenant-key")
+pod_key = client.pods.api_keys.create(
+    pod_id="<pod_id>",
+    request=CreateBearerApiKeyRequest(name="tenant-key"),
+)
 ```
 
 </CodeGroup>
@@ -1269,9 +1276,9 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 | Create pod | `agentmail pods create` | `client.pods.create({ name, clientId })` | `client.pods.create(name=..., client_id=...)` |
 | List / get / delete pods | `agentmail pods list`, `agentmail pods get`, `agentmail pods delete` | `client.pods.list()`, `client.pods.get(podId)`, `client.pods.delete(podId)` | `client.pods.list()`, `client.pods.get(pod_id=...)`, `client.pods.delete(pod_id=...)` |
 | Pod-scoped resources | `agentmail pods:inboxes`, `agentmail pods:threads`, `agentmail pods:domains`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings |
-| Create org API key | `agentmail api-keys create` | `client.apiKeys.create({ name })` | `client.api_keys.create(name=...)` |
+| Create org API key | `agentmail api-keys create` | `client.apiKeys.create({ name })` | `client.api_keys.create(request=CreateBearerApiKeyRequest(name=...))` |
 | List / delete API keys | `agentmail api-keys list`, `agentmail api-keys delete` | `client.apiKeys.list()`, `client.apiKeys.delete(apiKeyId)` | `client.api_keys.list()`, `client.api_keys.delete(api_key_id=...)` |
-| Mint scoped API key | `agentmail inboxes:api-keys create`, `agentmail pods:api-keys create` | `client.inboxes.apiKeys.create(inboxId, { name })`, `client.pods.apiKeys.create(podId, { name })` | `client.inboxes.api_keys.create(inbox_id=..., name=...)`, `client.pods.api_keys.create(pod_id=..., name=...)` |
+| Mint scoped API key | `agentmail inboxes api-keys create`, `agentmail pods api-keys create` | `client.inboxes.apiKeys.create(inboxId, { name })`, `client.pods.apiKeys.create(podId, { name })` | `client.inboxes.api_keys.create(inbox_id=..., request=CreateBearerApiKeyRequest(name=...))`, `client.pods.api_keys.create(pod_id=..., request=CreateBearerApiKeyRequest(name=...))` |
 | Query event counts / usage totals | not shown on this page | `client.metrics.queryEvents({ eventTypes, period })`, `client.metrics.queryUsage({ usageTypes, period })` | `client.metrics.query_events(event_types=[...], period=...)`, `client.metrics.query_usage(usage_types=[...], period=...)` |
 | Get org limits and counts | `agentmail organizations get` | `client.organizations.get()` | `client.organizations.get()` |
 | Agent sign-up / verify | `agentmail agent sign-up`, `agentmail agent verify --otp-code` | `client.agent.signUp({ humanEmail, username })`, `client.agent.verify({ otpCode })` | `client.agent.sign_up(human_email=..., username=...)`, `client.agent.verify(otp_code=...)` |

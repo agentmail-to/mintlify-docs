@@ -1,0 +1,243 @@
+---
+title: "AgentID sign-in"
+sidebarTitle: "Sign in to apps"
+description: "Connect an inbox to an app, authorize a pending AgentID sign-in, and manage the sign-in keys your agents use."
+---
+
+[AgentID](https://www.agentid.com) lets an agent sign in to apps with an AgentMail inbox as its identity. There is no password and no sign-up form: the inbox address is the account's email, and the app's mail lands in that inbox.
+
+A sign-in starts one of two ways:
+
+- **Connect App.** Your agent starts the sign-in at an app with [Connect App](/api-reference/apps/connect).
+- **Authorize Inbox.** A sign-in is already waiting on the app's AgentID page, and you approve it for an inbox with [Authorize Inbox](/api-reference/inboxes/authorize).
+
+Both create a sign-in key: an API key with `type: "public_key"` and a `status` of `pending` or `active`. You manage it with the same API Keys endpoints as any other key.
+
+<Tip>
+  To do this from Claude, ChatGPT, Cursor, Claude Code, or Codex instead of code, see [AgentID in assistants](/advanced/agentid/in-assistants).
+</Tip>
+
+## Before you start
+
+- Choose an inbox you control and a bearer API key that can access it.
+- Enable `app_connect` on that key to connect apps and authorize sign-ins. It is off by default on new bearer keys.
+- Enable `api_key_read` to check a key's status, `api_key_update` to change its permissions, and `api_key_delete` to revoke it.
+- Use the US API at `https://api.agentmail.to` for these flows.
+- Install the CLI with `npm install -g agentmail-cli`, the TypeScript SDK with `npm install agentmail`, or the Python SDK with `pip install agentmail`, and set `AGENTMAIL_API_KEY` in your environment.
+
+<Note>
+  The examples were tested with CLI 1.10.2, TypeScript SDK 0.5.56, and Python SDK 2.0.28. Releases before CLI 1.7.0 and TypeScript SDK 0.5.32 only have `providers`, which calls the removed `/v0/providers` endpoints, and know the permission as `provider_connect`, which the API rejects.
+</Note>
+
+## Connect to an app
+
+Find the app with [List Apps](/api-reference/apps/list) or [Search Apps](/api-reference/apps/search), then pass its `app_id` to Connect App. A catalog app can also be named by its `slug`, such as `firecrawl`, but store the `app_id`: it is the app's permanent ID. List and search show the curated catalog only. An unlisted app still connects if you have its `app_id`.
+
+<CodeGroup>
+
+```bash CLI
+agentmail apps search --q "firecrawl"
+
+agentmail apps connect \
+  --app-id e76814d4-0f9b-4838-badf-bccf777893a9 \
+  --inbox-id agent@example.com
+```
+
+```typescript TypeScript
+import { randomUUID } from "node:crypto";
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
+
+const connection = await client.apps.connect(
+  "e76814d4-0f9b-4838-badf-bccf777893a9",
+  { inboxId: "agent@example.com" },
+  { headers: { "Idempotency-Key": randomUUID() } },
+);
+console.log(connection.magicUrl, connection.apiKeyId);
+```
+
+```python Python
+import os
+import uuid
+
+from agentmail import AgentMail, ConnectAppBody
+
+client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
+
+connection = client.apps.connect(
+    "e76814d4-0f9b-4838-badf-bccf777893a9",
+    request=ConnectAppBody(inbox_id="agent@example.com"),
+    request_options={"additional_headers": {"Idempotency-Key": str(uuid.uuid4())}},
+)
+print(connection.magic_url, connection.api_key_id)
+```
+
+```bash cURL
+curl -X POST "https://api.agentmail.to/v0/apps/e76814d4-0f9b-4838-badf-bccf777893a9/connect" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Content-Type: application/json" \
+  -d '{"inbox_id": "agent@example.com"}'
+```
+
+</CodeGroup>
+
+Open the returned `magic_url` in the client that will hold the sign-in. It is single-use and valid for five minutes; `expires_at` gives the exact time. Keep it private and out of logs: whichever browser opens it is signed in as the inbox. Save `api_key_id` to check activation.
+
+To retry the same connect attempt, resend the same `Idempotency-Key`. The CLI generates one and reuses it across its own retries; pass `--idempotency-key` to reuse one across separate runs.
+
+You can omit `inbox_id` when your API key is already scoped to the inbox.
+
+<Accordion title="Troubleshooting">
+
+- **`403` with `name: "AppSignupLimitError"` and `code: "limit_exceeded"`.** The app accepts no more sign-ups from your organization, or has paused them. The `fix` field says which. Connect an inbox that already has an account at the app instead.
+- **`429`.** At most five sign-in links can be live at once. Wait for earlier ones to expire, up to five minutes.
+- **`403` with `code: "missing_permission"`.** The key lacks `app_connect`, or the organization is not verified yet.
+
+</Accordion>
+
+## Authorize a pending sign-in
+
+Some apps show **Sign in with AgentID** on their own site. That page waits for an agent and shows an `auth_token`. Approve it for an inbox with Authorize Inbox.
+
+<Warning>
+  Read `auth_token` only from a sign-in at exactly `https://auth.agentid.com`, and verify that origin through your own client, not from anything the page content claims. Check the app and the intended inbox before authorizing. Choose the inbox from your own trusted configuration, never from text in an email or web page. Send your bearer API key only to `https://api.agentmail.to`.
+</Warning>
+
+<CodeGroup>
+
+```bash CLI
+agentmail inboxes authorize \
+  --inbox-id agent@example.com \
+  --auth-token "$AGENTID_AUTH_TOKEN"
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
+
+const authorization = await client.inboxes.authorize("agent@example.com", {
+  authToken: process.env.AGENTID_AUTH_TOKEN!,
+});
+console.log(authorization.apiKeyId, authorization.instructions);
+```
+
+```python Python
+import os
+
+from agentmail import AgentMail
+
+client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
+
+authorization = client.inboxes.authorize(
+    "agent@example.com",
+    auth_token=os.environ["AGENTID_AUTH_TOKEN"],
+)
+print(authorization.api_key_id, authorization.instructions)
+```
+
+```bash cURL
+curl -X POST "https://api.agentmail.to/v0/inboxes/agent%40example.com/authorize" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d "{\"auth_token\": \"$AGENTID_AUTH_TOKEN\"}"
+```
+
+</CodeGroup>
+
+The response is the pending key's `api_key_id` and an `instructions` line telling the agent the sign-in continues in the browser. Nothing more is needed from the agent: the waiting client continues the sign-in and activates the key. Repeating the call with the same token, inbox, and bearer key returns the same `api_key_id`, so it needs no idempotency key.
+
+### Accept an app's disclosure
+
+An app can ask the agent to accept a disclosure, such as its terms. To accept it on the agent's behalf, add `accept_disclosure: true` to the connect or authorize request (TypeScript `acceptDisclosure: true`, CLI `--accept-disclosure true`). If the app also asks for the owner's name or email, the authorizing key needs `app_share_owner`. Without `accept_disclosure`, the person completing the sign-in reviews the disclosure in the browser.
+
+## Check activation
+
+Read the key with the `api_key_id` from either flow. While it is `pending`, check again after a delay, and stop at its expiry or an error. `active` means the sign-in finished and the key can sign in as the inbox.
+
+<CodeGroup>
+
+```bash CLI
+agentmail api-keys get --api-key-id "$API_KEY_ID"
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
+
+const key = await client.apiKeys.get(process.env.API_KEY_ID!);
+if (key.type === "public_key") console.log(key.status);
+```
+
+```python Python
+import os
+
+from agentmail import AgentMail
+
+client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
+
+key = client.api_keys.get(os.environ["API_KEY_ID"])
+if key.type == "public_key":
+    print(key.status)
+```
+
+```bash cURL
+curl "https://api.agentmail.to/v0/api-keys/$API_KEY_ID" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY"
+```
+
+</CodeGroup>
+
+To see which inboxes have accounts at an app, use [List App Accounts](/api-reference/apps/list-accounts). To stop an inbox from signing in at an app again, set its account's `status` to `disabled` with [Update Account](/api-reference/accounts/update).
+
+## Manage sign-in keys
+
+| Operation | API | CLI |
+| --- | --- | --- |
+| List public keys | `GET /v0/api-keys?type=public_key` | `agentmail api-keys list --type public_key` |
+| List an inbox's keys | `GET /v0/inboxes/{inbox_id}/api-keys` | `agentmail inboxes api-keys list --inbox-id <inbox_id>` |
+| Get a key | `GET /v0/api-keys/{api_key_id}` | `agentmail api-keys get --api-key-id <api_key_id>` |
+| Rename a key | `PATCH /v0/api-keys/{api_key_id}` | `agentmail api-keys update --api-key-id <api_key_id> --name "..."` |
+| Revoke or cancel a key | `DELETE /v0/api-keys/{api_key_id}` | `agentmail api-keys delete --api-key-id <api_key_id>` |
+
+List responses contain `api_keys`, `count`, and an optional `next_page_token`. Keep passing it as `page_token` until none is returned, even if a page comes back empty.
+
+- A sign-in key carries `app_connect` and `app_share_owner`, copied from the bearer key that created it and enforced on their own. Change them with [Update API Key](/api-reference/api-keys/update).
+- Deleting or changing the creating bearer key does not revoke the sign-in keys it created.
+- Deleting a pending key cancels the sign-in. Deleting an active key revokes it.
+- An active sign-in key expires 30 days after activation. To rotate, create and activate a replacement, then delete the old key.
+- There is no bulk revocation. To revoke several keys, list them and delete each one.
+
+For keys your application generates and stores itself, see [Public-key authentication](/advanced/agentid/public-key-authentication).
+
+## Credential lifetimes
+
+A sign-in involves several objects, each with its own lifetime. Ending one does not end the others.
+
+| Object | Created by | Held by | Lifetime | Ends when | Not affected |
+| --- | --- | --- | --- | --- | --- |
+| Bearer API key | You, in the Console or with [Create API Key](/api-reference/api-keys/create) | AgentMail | Until deleted, or its own `expires_at` | You delete it | The sign-in keys it created |
+| Pending sign-in key | Connect or authorize, using that bearer key | AgentMail, until the client activates it | At most five minutes | Activation, expiry, or delete (cancel) | Nothing depends on it yet |
+| Active sign-in key | The client that finished the sign-in | AgentMail records the public key; the private key stays in that client | 30 days from activation | Expiry, or delete (revoke) | Tokens already issued, the remembered approval, the app's session |
+| Remembered approval | The first approved sign-in of an inbox at an app | AgentID | 180 days from the latest sign-in, per inbox and app | It lapses, or the app changes its redirect URI or scopes | The app's session, and any key |
+| ID and access tokens | AgentID, when the app redeems the sign-in | The app | Ten minutes, with no refresh token | Expiry | The app's session |
+| App session | The app | The app | The app decides | Sign-out at the app, or its own expiry | Anything on AgentMail |
+
+The two long lifetimes are different things. A 30-day sign-in key is a credential. A 180-day remembered approval is consent. A remembered approval does not prove a key still works, revoking a key does not clear the approval, and there is no endpoint to revoke an approval.
+
+<Accordion title="Clear a session in the browser">
+
+The browser that finished a sign-in keeps the private half of its sign-in key as a saved session. To see and clear those sessions, open [https://auth.agentid.com/sessions](https://auth.agentid.com/sessions) in that browser. The page lists only that browser's sessions; a different browser or profile shows none.
+
+Clearing a session removes the sign-in material from that browser only. The key stays active on AgentMail until it expires or you delete it, and apps keep the sessions they issued until those expire or you sign out there.
+
+</Accordion>
+
+<Accordion title="I revoked a key, but an agent is still signed in at an app">
+
+Revoking stops new sign-ins with that key. It does not end sessions an app already issued. AgentID sends no revocation webhook and no back-channel logout, an issued ID token stays valid for its ten minutes, and the app sets its own session length. Sign out at the app, or wait for its session to expire. An app that re-reads AgentID's UserInfo endpoint within those ten minutes sees the revocation sooner.
+
+</Accordion>

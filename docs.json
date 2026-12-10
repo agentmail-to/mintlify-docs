@@ -92,7 +92,14 @@
               "advanced/custom-domains",
               "advanced/deliverability",
               "advanced/multi-tenant",
-              "advanced/agentid",
+              {
+                "group": "AgentID",
+                "pages": [
+                  "advanced/agentid/sign-in",
+                  "advanced/agentid/public-key-authentication",
+                  "advanced/agentid/in-assistants"
+                ]
+              },
               "advanced/errors",
               "advanced/plans-and-usage",
               "advanced/eu-region"
@@ -232,7 +239,7 @@
     },
     {
       "source": "/agentid-public-key-authentication",
-      "destination": "/advanced/agentid",
+      "destination": "/advanced/agentid/public-key-authentication",
       "permanent": true
     },
     {
@@ -678,6 +685,26 @@
     {
       "source": "/integrations/frameworks/grokbot",
       "destination": "/integrations/grok"
+    },
+    {
+      "source": "/agentid-sign-in",
+      "destination": "/advanced/agentid/sign-in",
+      "permanent": true
+    },
+    {
+      "source": "/agentid-browser-enrollment",
+      "destination": "/advanced/agentid/sign-in",
+      "permanent": true
+    },
+    {
+      "source": "/agentid-in-assistants",
+      "destination": "/advanced/agentid/in-assistants",
+      "permanent": true
+    },
+    {
+      "source": "/advanced/agentid",
+      "destination": "/advanced/agentid/sign-in",
+      "permanent": true
     }
   ]
 }

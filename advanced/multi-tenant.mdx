@@ -290,7 +290,7 @@ agentmail pods:inboxes create \
   --display-name "Acme Support"
 
 # 4. an API key that can only act inside this pod
-agentmail pods:api-keys create --pod-id "<pod_id>" --name "acme-tenant-key"
+agentmail pods api-keys create --pod-id "<pod_id>" --name "acme-tenant-key"
 ```
 
 ```bash API
@@ -343,6 +343,9 @@ async function onboardTenant(tenantId: string, domainName: string) {
 ```
 
 ```python Python
+from agentmail import CreateBearerApiKeyRequest
+
+
 def onboard_tenant(tenant_id: str, domain_name: str):
     pod = client.pods.create(client_id=tenant_id)
 
@@ -355,7 +358,10 @@ def onboard_tenant(tenant_id: str, domain_name: str):
         display_name="Acme Support",
     )
 
-    key = client.pods.api_keys.create(pod_id=pod.pod_id, name=f"{tenant_id}-key")
+    key = client.pods.api_keys.create(
+        pod_id=pod.pod_id,
+        request=CreateBearerApiKeyRequest(name=f"{tenant_id}-key"),
+    )
 
     return {
         "pod_id": pod.pod_id,
@@ -413,8 +419,8 @@ Then delete the pod itself. Success is a `204` with no body, and the pod disappe
 agentmail pods:inboxes list --pod-id "<pod_id>"
 agentmail pods:inboxes delete --pod-id "<pod_id>" --inbox-id "<inbox_id>"
 
-agentmail pods:api-keys list --pod-id "<pod_id>"
-agentmail pods:api-keys delete --pod-id "<pod_id>" --api-key-id "<api_key_id>"
+agentmail pods api-keys list --pod-id "<pod_id>"
+agentmail pods api-keys delete --pod-id "<pod_id>" --api-key-id "<api_key_id>"
 
 agentmail pods:domains list --pod-id "<pod_id>"
 agentmail pods:domains delete --pod-id "<pod_id>" --domain-id "<domain_id>"
@@ -565,10 +571,10 @@ Install: `npm install -g agentmail-cli` (CLI), `npm install agentmail` (TypeScri
 | List and get pods | `agentmail pods list` and `agentmail pods get --pod-id "..."` | `client.pods.list()` and `client.pods.get("<pod_id>")` | `client.pods.list()` and `client.pods.get(pod_id=...)` |
 | Add domain | `agentmail pods:domains create --pod-id "..." --domain "example.com"` | `client.pods.domains.create(podId, { domain })` | `client.pods.domains.create(pod_id=..., domain=...)` |
 | Create inbox | `agentmail pods:inboxes create --pod-id "..." --username "..."` | `client.pods.inboxes.create(podId, { username, displayName })` | `client.pods.inboxes.create(pod_id=..., username=..., display_name=...)` |
-| Mint pod key | `agentmail pods:api-keys create --pod-id "..." --name "..."` | `client.pods.apiKeys.create(podId, { name })` | `client.pods.api_keys.create(pod_id=..., name=...)` |
+| Mint pod key | `agentmail pods api-keys create --pod-id "..." --name "..."` | `client.pods.apiKeys.create(podId, { name })` | `client.pods.api_keys.create(pod_id=..., request=CreateBearerApiKeyRequest(name=...))` |
 | Tenant thread view | `agentmail pods:threads list --pod-id "..." --label unread` | `client.pods.threads.list(podId, { labels })` | `client.pods.threads.list(pod_id=..., labels=[...])` |
 | Tenant webhook | `agentmail webhooks create --url "..." --event-type message.received --pod-id '["<pod_id>"]'` | `client.webhooks.create({ url, eventTypes, podIds })` | `client.webhooks.create(url=..., event_types=[...], pod_ids=[...])` |
-| Empty the pod | `agentmail pods:inboxes delete`, `pods:api-keys delete`, `pods:domains delete` | `client.pods.inboxes.delete(podId, inboxId)`, same shape for `apiKeys` and `domains` | `client.pods.inboxes.delete(pod_id=..., inbox_id=...)`, same shape for `api_keys` and `domains` |
+| Empty the pod | `agentmail pods:inboxes delete`, `pods api-keys delete`, `pods:domains delete` | `client.pods.inboxes.delete(podId, inboxId)`, same shape for `apiKeys` and `domains` | `client.pods.inboxes.delete(pod_id=..., inbox_id=...)`, same shape for `api_keys` and `domains` |
 | Delete pod | `agentmail pods delete --pod-id "..."` | `client.pods.delete(podId)` | `client.pods.delete(pod_id=...)` |
 
 Client setup and the full surface reference: /integrations/sdks-and-cli
