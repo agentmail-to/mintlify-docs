@@ -75,10 +75,10 @@ print(sent.message_id, sent.thread_id)
 | `html` | string | The HTML body. Send both `text` and `html` when you can: clients that cannot render HTML fall back to the text version, and having both helps deliverability. |
 | `reply_to` | string or string[] | Address or list of addresses that replies should go to instead of the sending inbox. |
 | `attachments` | object[] | Files to attach. Each entry takes a `filename` plus exactly one source: `content` (the Base64-encoded file bytes) or `url` (a link AgentMail downloads at send time). |
-| `labels` | string[] | Your own labels to store on the sent message, so you can find or filter it later. AgentMail adds `sent` on top. In the CLI, pass them as a JSON array: `--labels '["orders"]'`. |
+| `labels` | string[] | Your own labels to store on the sent message, so you can find or filter it later. AgentMail stores them lowercased and adds `sent` on top. In the CLI, pass them as a JSON array: `--labels '["orders"]'`. |
 | `headers` | object | Custom SMTP headers to set on the outgoing email, as a map of header name to string value. Immediate sends only (send, reply, reply-all, forward); drafts silently ignore it. |
 
-One message can reach up to 50 recipients across `to`, `cc`, and `bcc` combined.
+One message can reach up to 50 recipients across `to`, `cc`, and `bcc` combined. BCC recipients get the email, but their addresses never appear in what other recipients see. Only the sent copy in your inbox lists them, under `bcc`.
 
 <Note>
 Every value in the `headers` map must be a string. The only way to leave a custom header off a send is to omit it from the map. Sends from shared-domain inboxes (addresses on `agentmail.to`) always carry AgentMail's `List-Unsubscribe` headers, and the `headers` map cannot override or suppress them. To control unsubscribe headers yourself, send from a [verified custom domain](/advanced/custom-domains), which passes your own headers through.
@@ -658,7 +658,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `limit_exceeded` | 403 | The plan's inbox cap is reached. This check runs before the collision check, so a duplicate `username` can surface as this error. | Resolve the cap, then retry. |
 | `Message not found` | 404 | No message with that id is visible to the credential, most often the `message_id` belongs to a different inbox. | Reply from the inbox that holds the message. |
 | `Draft not found` | 404 | The draft already sent, by its schedule or an earlier call, and was deleted with the send. | Use the `message_id` and `thread_id` the send returned. |
-| `IdempotencyKeyConflictError` | 409 | The same `Idempotency-Key` was used for a different request, or a simultaneous duplicate is still in flight. | Retry the identical request, or generate a new key for a new message. |
+| `conflict` (`IdempotencyKeyConflictError`) | 409 | The same `Idempotency-Key` was used for a different request, or a simultaneous duplicate is still in flight. | Retry the identical request, or generate a new key for a new message. |
 
 ## Verify
 
