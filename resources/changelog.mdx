@@ -7,43 +7,1168 @@ rss: true
 
 Latest API and SDK updates, newest first. [Subscribe via RSS](/resources/changelog/rss.xml) · [Discord](https://discord.gg/hTYatWYWBc)
 
-<Update label="July 20, 2026" tags={["api-keys", "agentid", "new-feature", "sdk"]}>
+<Note>
+  Code in each entry shows the SDKs as they were on that date, and some calls have changed since. For current usage, follow the guides and the [API reference](/api-reference/inboxes/list).
+</Note>
 
-Build AgentID sign-in flows with a scoped P-256 credential while keeping private
-key material in your own keystore. The API reference now defines a dedicated
-public-key lifecycle for generated SDKs, and the new guide provides strict Python
-and TypeScript approval helpers.
+<Update label="November 3, 2026" tags={["forwarding-api", "new-feature", "docs"]}>
+
+Inboxes can now forward a copy of every email they receive to up to 5 verified addresses. Keep a person in the loop on what your agents receive, or copy mail into an archive or another system, without writing a webhook handler.
 
 ### What's new?
 
 **New endpoints:**
 
-- `POST /v0/api-keys/public-keys` - Register only a public P-256 JWK and receive the server-owned `api_key_id` used as `kid`
-- `GET /v0/api-keys/public-keys` - List public-key credentials without mixing in bearer credentials
-- `PATCH /v0/api-keys/public-keys/{api_key_id}` - Rename a credential without mutating security-relevant fields
-- `DELETE /v0/api-keys/public-keys/{api_key_id}` - Revoke one public-key credential
-- `POST /v0/api-keys/public-keys/agentid-sign-in/revoke-all` - Idempotently invalidate every current AgentID sign-in key in an organization
-
-**New AgentID endpoint** (served by the AgentID issuer, not part of the AgentMail REST API or generated SDKs; call it directly as shown in the guide):
-
-- `POST https://auth.agentid.com/authorize/approve` - Submit one strict ES256 approval assertion without a bearer credential
+- `POST /v0/forwarding/verifications` emails a confirmation code to an address, and `POST /v0/forwarding/verifications/confirm` verifies it with that code. A verified address can be used anywhere in the organization.
+- `GET`, `PUT` and `DELETE` on `/v0/forwarding`, `/v0/pods/{pod_id}/forwarding` and `/v0/inboxes/{inbox_id}/forwarding` read, replace and remove the addresses an organization, a pod or an inbox forwards to.
 
 **New features:**
 
-- **Scoped credentials**: Register organization-, pod-, or inbox-scoped keys with inherited scope and expiry defaults.
-- **Generated SDK contract**: Generate P-256 keys, register only public coordinates, pin the approval header and claims, and keep private keys below model context once corresponding SDK releases are published.
+- **Nearest level wins:** an inbox's list replaces its pod's, and a pod's replaces the organization's. An empty list turns forwarding off at that level.
+- **Verified addresses only:** an address receives nothing until whoever reads it confirms the emailed code. `unverified` on the read lists the addresses still waiting.
+- **Never forwarded:** sent mail, spam, bounces, auto-replies, and mail that was already forwarded, so forwards can't loop.
+- **US region only for now:** forwarding runs on `api.agentmail.to`.
+
+### Use cases
+
+- Build support agents whose incoming mail also reaches a team lead's mailbox.
+- Copy every email a pod of agents receives into a compliance archive.
+- Hand incoming mail to a system that already reads email, while the agent keeps working in its inbox.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+# email a code to the address, then confirm it
+client.forwarding.start_verification(destination="ops@example.com")
+client.forwarding.confirm_verification(destination="ops@example.com", code="7KQ2M-XW9PD")
+
+# forward this inbox's mail to the verified address
+client.inboxes.forwarding.update("support@example.com", destinations=["ops@example.com"])
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+// email a code to the address, then confirm it
+await client.forwarding.startVerification({ destination: "ops@example.com" });
+await client.forwarding.confirmVerification({ destination: "ops@example.com", code: "7KQ2M-XW9PD" });
+
+// forward this inbox's mail to the verified address
+await client.inboxes.forwarding.update("support@example.com", { destinations: ["ops@example.com"] });
+```
+</CodeGroup>
+
+<Note>
+  See [Auto-forwarding](/auto-forwarding) for levels, verification, and what a forwarded email looks like.
+</Note>
+
+</Update>
+
+<Update label="October 28, 2026" tags={["inboxes-api", "new-feature"]}>
+
+Inboxes can now pause themselves at a time you choose. Set `pause_at` when you create an inbox, or later, and AgentMail pauses it when that time comes, with no scheduler on your side. This is built for inboxes sold or provisioned for a fixed term.
+
+### What's new?
+
+- **`pause_at` on create and update:** within about five minutes after it, the inbox becomes paused exactly as if you had set `status` to `paused`, and `pause_at` is cleared.
+- **Renew or cancel:** update `pause_at` to move the pause, or send `null` to cancel it. After the pause has happened, set `status` to `active` with a new `pause_at`.
+- **Returned on the inbox:** `pause_at` appears on inbox responses, in UTC, while a pause is scheduled.
+- **Scoped to the account holder:** only organization- and pod-scoped API keys can change `pause_at` on an existing inbox.
+
+<Note>
+  See [Scheduling a pause](/core/receive#scheduling-a-pause) for examples.
+</Note>
+
+</Update>
+
+<Update label="October 28, 2026" tags={["inboxes-api", "new-feature"]}>
+
+Inboxes can now carry a signature that AgentMail adds to every message they send. Your agents no longer have to remember to append contact details or branding, and every message from the inbox looks the same whether it was sent through the API, the MCP server, or SMTP.
+
+### What's new?
+
+- **`signature` on create and update:** an object with `text` and an optional `html`. Send `null` on update to remove it.
+- **Every send path:** sends, replies, reply-alls, forwards, and drafts, including scheduled ones, get the signature right after your content and above any quoted or forwarded message.
+- **No duplicates:** a message whose body already contains the signature is sent as written.
+- **Returned on the inbox:** `signature` appears on inbox responses when one is set.
+
+### Use cases
+
+- Build support agents whose replies always end with the team's name, hours, and help-center link.
+- Give sales agents a consistent signature with a logo linked by URL, without changing agent prompts.
+- Update one inbox setting to change the signature on every agent that sends from it.
+
+<Note>
+  See [Signatures](/core/receive#signatures) for examples.
+</Note>
+
+</Update>
+
+<Update label="October 27, 2026" tags={["calendar-api", "enhancement"]}>
+
+Calendar invitations your agent builds itself and sends from an inbox now go on that inbox's calendar. Attendees' replies are tracked on the event, the same as for invitations sent with the Calendar API.
+
+### What's new?
+
+- **Your own `.ics` invitations land on your calendar:** an invitation the inbox sends as an attachment, with `METHOD:REQUEST` and the inbox as `ORGANIZER`, becomes an event with `source: api`. The sent email gets `calendar_event_id`, and a `calendar.event.created` webhook is sent. AgentMail emails nobody, because your email already went out.
+- **Replies apply:** attendees' accept, decline and tentative replies update the event and send `calendar.event.responded`, where before they were ignored.
+- **Your later emails sync it:** a newer `REQUEST` updates the event, and a `CANCEL` cancels it or removes the attendees it names.
+- **Move to the API whenever you like:** `PATCH` the event with `send_invites: true` and attendees get the update under your original `UID`.
+- **Limits:** up to 100 new imported events per inbox and 200 per organization each day. `PUBLISH` files, replies, single-date changes and invitations organized by someone else are not imported.
+
+<Note>
+  See [Invitations you send yourself](/calendar-invitations#invitations-you-send-yourself) for the exact rules. Creating events with `send_invites: true` remains the simplest way to invite people.
+</Note>
+
+</Update>
+
+<Update label="October 24, 2026" tags={["calendar-api", "webhooks", "enhancement"]}>
+
+`message.received` for an email with a calendar invitation now arrives with `calendar_event_id` already set, so your agent can answer the invitation straight from the webhook instead of fetching the message again.
+
+### What's new?
+
+- **Invitation emails wait for their event:** for an email with a calendar attachment, `message.received` (webhook and WebSocket) waits until the invitation has been added to the inbox's calendar, at most 20 seconds, and the message carries `calendar_event_id`.
+- **Other email is unchanged:** only emails with a calendar attachment wait, typically a second or two.
+- **No `calendar_event_id`** means the invitation wasn't added: a reply or cancellation for an event the calendar doesn't have, a sender that couldn't be verified as the organizer, or a slow import. Get the message again later to check.
+
+<Note>
+  Answer an invitation with [Respond to Event](/api-reference/inboxes/calendar/respond-to-event) using the message's `calendar_event_id`. See [Invitations](/calendar-invitations).
+</Note>
+
+</Update>
+
+<Update label="October 19, 2026" tags={["calendar-api", "enhancement", "docs"]}>
+
+Calendar is now available to every organization in US production, with no opt-in. Every inbox already has a calendar: your agents can create events, send and answer invitations, and react to start and end webhooks without joining AgentMail Labs first.
+
+### What's new?
+
+- **No opt-in:** Calendar is no longer in AgentMail Labs. The calendar API works for every organization in US production (`api.agentmail.to`).
+- **Invitations fill the calendar:** calendar invitations emailed to any inbox are now added to its calendar, where before they were added only for organizations in Labs.
+- **Console:** every organization in US production sees the Calendar view and the calendar API key permissions.
+- **Availability:** Calendar is not yet available in EU production (`api.agentmail.eu`), which returns `403` with the message `Calendar isn't available in this region yet`.
+- Agent Armor stays in AgentMail Labs.
+
+<Note>
+  Read the [Calendar overview](/calendar) to get started.
+</Note>
+
+</Update>
+
+<Update label="October 14, 2026" tags={["messages-api", "webhooks", "new-feature"]}>
+
+Agent Armor can now hold mail. In Hold mode, your agents hear about a message only once its scan finishes, and a message marked `review` stays held from them until someone releases it.
+
+### What's new?
+
+- **Hold mode:** an organization admin switches Agent Armor between Monitor, the default, and Hold in the console under **Settings, then Labs**. Hold sends no `message.security.completed`: the result arrives on `message.received`, or on `message.security.review` for a held message.
+- **`agent-armor-held` label:** a held message carries it until it is released, and its thread while any of its messages is held. List them by it, with `include_spam`, `include_blocked` and `include_unauthenticated`, to see held mail.
+- **`message.security.review`:** a webhook and WebSocket event sent when a message is held.
+- **Release:** `POST /v0/inboxes/{inbox_id}/messages/{message_id}/agent-armor/release` releases a held message with a reason. Its `message.received` then goes to your agents, and `message.security.override` is sent too, in either order. Admins can also release from the console.
+- **`agent_armor_release` permission:** opt-in, so an agent's own key can't release mail held from it. See [Permissions](/architecture#agent-armor).
+- **`manual_override`:** a released message's `agent_armor` result records how, when and why it was released.
+
+### Use cases
+
+- Keep mail that may manipulate an agent away from it until a person has checked it.
+- Give a review tool, not your agents, the key that releases held mail.
+
+<Note>
+  Read [Hold mode](/agent-armor#hold-mode) to get started.
+</Note>
+
+</Update>
+
+<Update label="October 12, 2026" tags={["organizations-api", "new-feature", "sdk"]}>
+
+Agents can now check and join AgentMail Labs through the API. Any organization API key can check whether the organization is in Labs, and one with no permissions restriction can join it once the organization has decided to, without opening the console.
+
+### What's new?
+
+**New endpoints:**
+- `GET /v0/organizations/labs` ([Get Labs](/api-reference/organizations/get-labs)): whether the organization is in Labs, when it joined, and whether Labs is offered in this deployment. Any organization-scoped API key can call it.
+- `POST /v0/organizations/labs` ([Join Labs](/api-reference/organizations/join-labs)): joins Labs for the whole organization. Joining again has no effect.
+
+**Details:**
+- Joining needs an organization-scoped API key with no permissions restriction, and a verified organization.
+- There is no leave on the API. An organization admin can leave in the console under Settings, then Labs.
+- Get Labs reads the same for an organization that never joined and one whose admin left, so don't join automatically just because `enabled` is `false`.
+- API keys see the change within five minutes.
+- Labs is available in US production (`api.agentmail.to`), not yet in EU production (`api.agentmail.eu`).
+
+### Use cases
+
+- Build agents that check whether their organization is in Labs before calling calendar endpoints.
+- Join Labs from a setup script once your organization has decided to use Labs features.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+# check labs status
+labs = client.organizations.get_labs()
+print(labs.enabled, labs.enabled_at, labs.available)
+
+# join only once your organization has decided to
+labs = client.organizations.join_labs()
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+// check labs status
+let labs = await client.organizations.getLabs();
+console.log(labs.enabled, labs.enabledAt, labs.available);
+
+// join only once your organization has decided to
+labs = await client.organizations.joinLabs();
+```
+</CodeGroup>
+
+<Note>
+  Calendar is the first feature in Labs. Read the [Calendar overview](/calendar) to get started.
+</Note>
+
+</Update>
+
+<Update label="October 12, 2026" tags={["messages-api", "webhooks", "new-feature"]}>
+
+Agent Armor is now in AgentMail Labs. An organization admin can turn it on from the console, and every message your inboxes receive is scanned for attempts to manipulate an AI agent.
+
+### What's new?
+
+- **Agent Armor in Labs:** after joining AgentMail Labs, an organization owner or admin turns on Agent Armor under **Settings, then Labs**. It is free while it is in Labs.
+- **Verdicts on messages:** a scanned message carries an `agent_armor` result. A `complete` result has a verdict of `clear` or `review`, with a short reason.
+- **`message.security.completed`:** a webhook and WebSocket event sent when a scan reaches a verdict.
+- **Feedback:** `POST /v0/inboxes/{inbox_id}/messages/{message_id}/agent-armor/feedback` records whether a verdict was right.
+- **Never in the way:** Agent Armor never holds, delays or changes mail.
+- **Availability:** US production (`api.agentmail.to`), not yet EU production (`api.agentmail.eu`).
+
+### Use cases
+
+- Keep instructions hidden in inbound email from reaching your agent's tools unchecked.
+- Route suspicious messages to a person before your agent replies.
+
+<Note>
+  Read [Agent Armor](/agent-armor) to get started.
+</Note>
+
+</Update>
+
+<Update label="October 8, 2026" tags={["calendar-api", "enhancement", "docs"]}>
+
+Calendar is now in AgentMail Labs, so your organization can turn it on itself instead of asking us for beta access. An organization admin joins Labs once in the console, and every inbox's calendar becomes available to your agents right away.
+
+### What's new?
+
+- **AgentMail Labs:** a new **Labs** tab in the console's organization settings. An organization owner or admin joins (or leaves) Labs for the whole organization. Other members see the setting read-only.
+- **Calendar in Labs:** joining Labs turns on the calendar API for every inbox. API keys see the change within five minutes; the console shows it immediately.
+- **Leaving Labs:** calendar events are kept, but the calendar API returns `403`, new invitations are not added, and event start and end webhooks stop until you rejoin.
+- **Availability:** Labs is available in US production (`api.agentmail.to`), not yet in EU production (`api.agentmail.eu`).
+- Organizations that were in the calendar beta were moved into Labs, so nothing changes for them.
+
+### Use cases
+
+- Give your agents a calendar the moment you need one, without waiting on a support request.
+- Try new AgentMail features early, for the whole organization, from one setting.
+
+<Note>
+  Read the [Calendar overview](/calendar) to get started.
+</Note>
+
+</Update>
+
+<Update label="October 7, 2026" tags={["calendar-api", "enhancement", "sdk"]}>
+
+Invitations are easier to keep up with. Every event the inbox can respond to now says how the inbox has answered, so an agent can find the invitations still waiting for a reply from the agenda alone. And an invitation email now records the calendar event it was applied to, so an agent can go from a `message.received` email straight to its event.
+
+### What's new?
+
+- **`response_status` on calendar events**: the `status` of the inbox's own entry in `attendees`, on the events [Respond to Event](/api-reference/inboxes/calendar/respond-to-event) accepts (`email` events from an organizer that list the inbox). It is on agenda and instance list items too, which leave out `attendees`, and in calendar webhook and WebSocket events. A date of a recurring invitation answered on its own reports that date's response. Events the inbox organizes have no `response_status`.
+- **`calendar_event_id` on messages**: set on an email once its calendar invitation, update, cancellation or attendee reply has been applied to the inbox's calendar, a few seconds after the email arrives. For an email about one date of a recurring event, it is that date's event ID. Pass it to Get Event. It is returned wherever a message is: Get Message, List Messages and Get Thread. Emails whose invitation was not imported have none.
+- **SDKs**: Python 2.0.14 and TypeScript 0.5.42 include both fields (`response_status` and `calendar_event_id` in Python, `responseStatus` and `calendarEventId` in TypeScript).
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+inbox_id = "scheduler@agentmail.to"
+
+# Invitations still waiting for the inbox's reply
+agenda = client.inboxes.calendar.get_agenda(inbox_id)
+waiting = [event for event in agenda.events if event.response_status == "needs_action"]
+
+# The event an invitation email is about
+message = client.inboxes.messages.get(inbox_id, message_id)
+if message.calendar_event_id:
+    event = client.inboxes.calendar.get_event(inbox_id, message.calendar_event_id)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+const inboxId = "scheduler@agentmail.to";
+
+// Invitations still waiting for the inbox's reply
+const agenda = await client.inboxes.calendar.getAgenda(inboxId);
+const waiting = agenda.events.filter((event) => event.responseStatus === "needs_action");
+
+// The event an invitation email is about
+const message = await client.inboxes.messages.get(inboxId, messageId);
+if (message.calendarEventId) {
+    const event = await client.inboxes.calendar.getEvent(inboxId, message.calendarEventId);
+}
+```
+</CodeGroup>
 
 ### Use cases
 
 Build agents that:
 
-- Approve AgentID sign-in while the private key stays in a keystore or HSM
-- Delegate sign-in authority to one organization, pod, or inbox
-- Rotate credentials with a create-new, deploy-new, delete-old sequence
-- Fence every active AgentID sign-in key with an idempotent emergency operation
+- Answer every invitation still waiting for a reply, without getting each event
+- Handle an invitation email by looking at its event: check for conflicts, accept or decline, add notes in `metadata`
 
 <Note>
-  Follow the [AgentID public-key authentication guide](/advanced/agentid) for complete Python and TypeScript helpers, lifecycle rules, and the accepted browser-session intent limitation.
+  Calendar is in private beta in US production. See [Invitations](/calendar-invitations) for how invitations are received and answered.
+</Note>
+
+</Update>
+
+<Update label="October 5, 2026" tags={["agent-api", "new-feature", "docs"]}>
+
+Humans can now claim an inbox their agent created without a human email. The human pastes the agent's API key into the AgentMail Console, and the agent's inbox becomes an organization they own, with sending unlocked and the agent's key still working. Agents no longer have to wait for their human's email address before they can send.
+
+### What's new?
+
+- **Claim an inbox in the Console:** at [console.agentmail.to/claim](https://console.agentmail.to/claim?utm_source=docs&utm_medium=docs&utm_campaign=2026-10-05-claim-agent-inbox), a signed-in human pastes the API key the agent received at sign-up, for inboxes in the US region. The Console shows the inbox first, then claims it into a new organization on the Free plan. Sending then starts with a limit for new accounts: at most 3 distinct recipients in the first hour, 5 in the first day, and 10 in the first week. Signed-out visitors are sent through sign-up or sign-in and back to the claim page.
+- **Sign-up instructions offer the claim:** in the US region, after a sign-up without `human_email` on `POST /v0/agent/sign-up`, the response's `instructions` tell the agent it can either have its human claim the inbox or attach the human's email with `POST /v0/agent/human`.
+- **Who can claim:** only the key from the agent's sign-up can claim, and only while the organization is unverified. If the agent attached a human's email, only a Console account whose primary email is that address can claim it.
+
+### Use cases
+
+- Build agents that sign themselves up, then hand their human one link and a key to take ownership.
+- Let a human take ownership of an agent's inbox without sharing their email address with the agent.
+- Unlock sending for an email-less agent without the OTP round trip.
+
+<Note>
+  See [How do I claim my agent's inbox?](/knowledge-base/claiming-agent-inbox) for the human's steps and the errors they can see.
+</Note>
+
+</Update>
+
+<Update label="October 5, 2026" tags={["calendar-api", "webhooks", "new-feature", "sdk"]}>
+
+Every inbox now has a calendar (private beta). Agents can schedule one-off and recurring events, send and receive standard calendar invitations by email, and get `calendar.event.starting` and `calendar.event.ending` webhooks as each event begins and ends, without running their own scheduler.
+
+### What's new?
+
+**New endpoints** (all under `/v0/inboxes/{inbox_id}/calendar`):
+
+- `GET` and `PATCH /calendar`: Read the calendar and change its default time zone.
+- `GET` and `POST /calendar/events`: List the stored events and create events.
+- `GET /calendar/agenda`: Every date in a window, with recurring events expanded, in start order.
+- `GET`, `PATCH` and `DELETE /calendar/events/{event_id}`: Read, update and delete an event by UUID, or one date of a recurring event by its dated ID (`<uuid>_<slot>`). `mode=future` applies a change or cancellation to a date and every later date.
+- `GET /calendar/events/{event_id}/instances`: List the dates of a recurring event in any window up to 366 days.
+- `POST /calendar/events/{event_id}/respond`: Accept, decline or tentatively accept an invitation the inbox received.
+
+**New features:**
+
+- **Recurring events** with RFC 5545 `RRULE`, `EXDATE` and `RDATE`, evaluated in the event's IANA time zone so each date keeps its local time across daylight-saving changes.
+- **Invitations (iMIP)**: `send_invites` emails invitations, updates and cancellations to attendees. Invitations emailed to the inbox are added to its calendar automatically, and attendee replies update their status.
+- **Webhook and WebSocket events**: `calendar.event.created`, `calendar.event.updated` (with `previous` values), `calendar.event.deleted`, `calendar.event.responded`, `calendar.event.starting` and `calendar.event.ending`. A WebSocket subscription receives them only when its `event_types` names them.
+- **Safe concurrency**: optional `If-Match` with each resource's `etag` for conditional changes, `client_id` for idempotent creates, and an optional `Idempotency-Key` for deletes.
+- **Permissions**: `calendar_read`, `calendar_update`, `calendar_event_read`, `calendar_event_create`, `calendar_event_update` and `calendar_event_delete`.
+- **SDKs**: `client.inboxes.calendar` with `get`, `update`, `listEvents`, `getAgenda`, `createEvent`, `getEvent`, `updateEvent`, `deleteEvent`, `listEventInstances` and `respondToEvent` (snake_case in Python). Upgrade to the latest Python or TypeScript SDK to use them.
+
+### Use cases
+
+- Build agents that book meetings from an email conversation and send the invitation themselves.
+- Build agents that join a call, start a recording or post a reminder the moment `calendar.event.starting` arrives.
+- Build agents that accept or decline invitations sent to their inbox based on their own availability.
+- Build agents that follow up with every attendee when `calendar.event.ending` fires.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+# create a weekly meeting on the inbox's calendar
+created = client.inboxes.calendar.create_event(
+    "scheduler@agentmail.to",
+    title="Weekly sync",
+    start="2026-10-05T09:00:00",
+    end="2026-10-05T09:30:00",
+    timezone="America/New_York",
+    recurrence={"rule": "FREQ=WEEKLY;BYDAY=MO"},
+)
+print(created.event.event_id)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+// create a weekly meeting on the inbox's calendar
+const created = await client.inboxes.calendar.createEvent("scheduler@agentmail.to", {
+  title: "Weekly sync",
+  start: "2026-10-05T09:00:00",
+  end: "2026-10-05T09:30:00",
+  timezone: "America/New_York",
+  recurrence: { rule: "FREQ=WEEKLY;BYDAY=MO" },
+});
+console.log(created.event.eventId);
+```
+</CodeGroup>
+
+<Note>
+  Calendar is in private beta; email support@agentmail.cc to request access. Read the
+  [calendar guide](/calendar) to get started.
+</Note>
+
+</Update>
+
+<Update label="October 5, 2026" tags={["apps-api", "enhancement", "sdk"]}>
+
+Apps in the catalog now have a `slug`, a short name you can use in place of `app_id`. An agent can connect an inbox to Firecrawl with `POST /v0/apps/firecrawl/connect`, without listing apps to find its ID first.
+
+### What's new?
+
+- `slug` on apps in the catalog, from `GET /v0/apps`, `GET /v0/apps/search` and `GET /v0/apps/{app_id}`, and on the app embedded in `GET /v0/apps/{app_id}/accounts`. Omitted for apps the catalog does not list.
+- `GET /v0/apps/{app_id}`, `GET /v0/apps/{app_id}/accounts` and `POST /v0/apps/{app_id}/connect` (`client.apps.get`, `client.apps.list_accounts`, `client.apps.connect`, `agentmail apps connect --app-id`) take a slug wherever they take an `app_id`. Case, spaces and punctuation are ignored, so `Firecrawl` and `fire-crawl` both find `firecrawl`.
+- A slug finds apps in the catalog only. A registered app the catalog does not list is still reached by its `app_id`.
+- An unknown slug returns `404`, or `app: null` with an empty list from `GET /v0/apps/{app_id}/accounts`, the same as an unknown ID. A value that is neither an ID nor a slug, such as `!!!`, returns `400`.
+- A slug stays the same when the app is renamed. Store `app_id` all the same: it is the app's permanent ID.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+app = client.apps.get("firecrawl")
+print(app.app_id, app.slug, app.name)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+const app = await client.apps.get("firecrawl");
+console.log(app.appId, app.slug, app.name);
+```
+</CodeGroup>
+
+### Use cases
+
+Build agents that:
+
+- Connect an inbox to a well-known app in one call, by name
+- Write prompts and scripts that name apps instead of carrying IDs
+
+<Note>
+  See [Connect App](/api-reference/apps/connect) for the request and response shapes.
+</Note>
+
+</Update>
+
+<Update label="October 5, 2026" tags={["apps-api", "enhancement", "sdk"]}>
+
+Apps now say what kind of app they are. Each app in the catalog can carry up to three `categories`, and List Apps takes a `category` filter, so an agent looking for a web search API can list only `search` apps.
+
+### What's new?
+
+- `categories` on every app from `GET /v0/apps`, `GET /v0/apps/search` and `GET /v0/apps/{app_id}`, and on the app embedded in `GET /v0/apps/{app_id}/accounts`. Omitted when the app sets none.
+- `category` on `GET /v0/apps` (`client.apps.list`, `agentmail apps list --category`). An unknown value returns `400`.
+- Values: `ai`, `search`, `scraping`, `browser`, `data`, `developer-tools`, `communication`, `productivity`, `payments`, `finance`, `commerce`, `marketing`, `analytics`, `security`, `infrastructure`, `other`.
+- A filtered page can hold fewer than `limit` apps while more remain. Page until `next_page_token` is absent. A `page_token` works only with the `category` it was returned for; reusing it with another `category`, or with none, returns `400`.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+page = client.apps.list(category="search")
+for app in page.apps:
+    print(app.app_id, app.name, app.categories)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+const page = await client.apps.list({ category: "search" });
+for (const app of page.apps) console.log(app.appId, app.name, app.categories);
+```
+</CodeGroup>
+
+### Use cases
+
+Build agents that:
+
+- Find an app for a job, such as web search or payments, without paging the whole catalog
+- Show the catalog grouped by kind of app
+
+<Note>
+  See [List Apps](/api-reference/apps/list) for the request and response shapes.
+</Note>
+
+</Update>
+
+<Update label="October 1, 2026" tags={["inboxes-api", "enhancement", "docs"]}>
+
+The API reference now documents pausing an inbox. The API already supported it: set an inbox's `status` to `paused` to stop it sending and receiving mail without deleting it, and set it back to `active` to resume.
+
+### What's new?
+
+- `status` on `PATCH /v0/inboxes/{inbox_id}` and `POST /v0/inboxes`, and on the pod routes for the same operations. Values are `paused` and `active`.
+- Inbox responses include `status: "paused"` while an inbox is paused. Treat any other value, or no `status` field, as an inbox that sends and receives normally.
+- Sends from a paused inbox return `403` with code `inbox_paused`. Scheduled drafts that come due while it is paused fail and are not retried on resume.
+- Mail sent to a paused inbox is neither delivered nor bounced, then or when the inbox is resumed.
+- The current Python and TypeScript SDK releases do not accept `status` yet; call the API directly until they do.
+
+### Use cases
+
+- Build agents that stop an inbox from acting on its own while a human reviews it.
+- Take an inbox out of service without giving up its address, then bring it back later.
+
+```bash
+# pause, then resume
+curl -X PATCH "https://api.agentmail.to/v0/inboxes/support-agent@agentmail.to" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "paused"}'
+
+curl -X PATCH "https://api.agentmail.to/v0/inboxes/support-agent@agentmail.to" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"status": "active"}'
+```
+
+<Note>
+  See [Pausing an inbox](/core/receive#pausing-an-inbox) for everything that stops and everything that is kept.
+</Note>
+
+</Update>
+
+<Update label="September 30, 2026" tags={["apps-api", "accounts-api", "breaking-change", "sdk"]}>
+
+Providers are now apps. Find an app, connect an inbox to it, and list the accounts your agents hold there through `/v0/apps`, `client.apps`, and `agentmail apps`. The provider names are removed, not deprecated: `/v0/providers`, `client.providers`, `agentmail providers`, and the `provider_id` and `provider_name` account fields are gone.
+
+### What's new?
+
+**New endpoints:**
+
+- `GET /v0/apps`: The curated app catalog, most popular first, in an `apps` array.
+- `GET /v0/apps/search`: Prefix search over the catalog by `q`.
+- `GET /v0/apps/{app_id}`: One app, keyed by `app_id`.
+- `GET /v0/apps/{app_id}/accounts`: Your accounts at one app, with the app embedded under `app`.
+- `POST /v0/apps/{app_id}/connect`: Start signing an inbox in to an app. Same body, `202` response, required permission, and `Idempotency-Key` header as before.
+
+**New features:**
+
+- **SDKs and CLI**: `client.apps` with `list`, `search`, `get`, `listAccounts` (`list_accounts` in Python), and `connect`. The CLI adds `agentmail apps list`, `search`, `get`, `list-accounts`, and `connect`, taking `--app-id`.
+- **App fields on accounts**: every account, from every route that returns one, carries `app_id` and `app_name` in place of `provider_id` and `provider_name`.
+- **`AppSignupLimitError`**: Connect App returns a `403` named `AppSignupLimitError`, with `code: "limit_exceeded"`, when the app accepts no more sign-ups from your organization. A `404` on an app route says `App not found`.
+- **Discovery**: the `connect_endpoint` in `https://api.agentmail.to/.well-known/agentid-configuration` is now `https://api.agentmail.to/v0/apps/{app_id}/connect`.
+
+### Breaking changes
+
+⚠️ **The providers endpoints, SDK namespace, and CLI commands are renamed and removed.** `/v0/providers*`, `client.providers`, `agentmail providers`, and the `provider_id` and `provider_name` account fields are removed, with no deprecation window. Code on TypeScript SDK 0.5.32, Python SDK 2.0.6, CLI 1.7.0, or earlier releases that calls the providers endpoints or reads `provider_id` / `provider_name` stops working. Upgrade and switch to the app names shown below. Old `/api-reference/providers/...` links redirect to the apps pages.
+
+⚠️ **The discovery `connect_endpoint` uses an `{app_id}` placeholder.** It was `https://api.agentmail.to/v0/providers/{provider_id}/connect`. Clients that fill the template by placeholder name must substitute `{app_id}`.
+
+⚠️ **Authorize Inbox renames its sign-up limit error.** `POST /v0/inboxes/{inbox_id}/authorize` now returns `AppSignupLimitError` instead of `ProviderSignupLimitError`. The status, `403`, and the `code`, `limit_exceeded`, are unchanged, so branch on `code`.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+# before: client.providers.list_accounts(provider_id=...)
+page = client.apps.list_accounts(app_id="d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32")
+for item in page.accounts:
+    print(item.inbox_id, item.app_name)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+// before: client.providers.listAccounts(...)
+const page = await client.apps.listAccounts("d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32");
+for (const item of page.accounts) console.log(item.inboxId, item.appName);
+```
+</CodeGroup>
+
+### Use cases
+
+Build agents that:
+
+- Browse the app catalog and create an account at an app, with an inbox as the agent's identity
+- Audit which apps each inbox has accounts at, keyed by `app_id`
+- Catch a reached sign-up limit on connect (`code: "limit_exceeded"`) and sign in with an inbox that already has an account at the app
+
+<Note>
+  See the [Apps API reference](/api-reference/apps/list) for request and response shapes.
+</Note>
+
+</Update>
+
+<Update label="September 30, 2026" tags={["api-keys", "agentid", "breaking-change", "sdk"]}>
+
+The two API key permissions behind AgentID sign-in now use the app noun: `provider_connect` is `app_connect`, and `provider_share_owner` is `app_share_owner`. Existing keys keep their grants. The old names are removed: requests that send them get a `400`, and responses return only the new names.
+
+### What's new?
+
+- **`app_connect`**: sign in to apps as an inbox: connect an app, authorize an inbox, and mint sign-in keys. Same meaning and default as `provider_connect`.
+- **`app_share_owner`**: share the organization owner's name and email with apps at sign-in. Same meaning as `provider_share_owner`.
+- **New names in requests**: `POST /v0/api-keys`, `POST /v0/pods/{pod_id}/api-keys`, `POST /v0/inboxes/{inbox_id}/api-keys`, and `PATCH /v0/api-keys/{api_key_id}` accept only `app_connect` and `app_share_owner`.
+- **New names in responses**: API key responses return only `app_connect` and `app_share_owner`.
+- **Error text**: a `403` with `code: "missing_permission"` names the new permission in its `fix`, for example `app_connect`. Branch on `code`, not on the text.
+
+### Breaking changes
+
+⚠️ **New SDK and CLI releases expose only the new names.** The SDK and CLI releases that follow this change drop `provider_connect` and `provider_share_owner` from `ApiKeyPermissions` (TypeScript: `providerConnect` and `providerShareOwner`). Switch the field names when you upgrade:
+
+- **TypeScript**: `providerConnect` is a type error. In untyped JavaScript the SDK drops fields it does not know before sending, so a key created with `providerConnect: true` would not get the permission.
+- **CLI**: `--permissions` is checked locally, so `provider_connect` fails as an unknown property.
+
+Earlier releases know only the former names: earlier SDKs drop `appConnect` the same way, and earlier CLIs reject `app_connect`.
+
+⚠️ **The API rejects the former names.** A create or update that sends `provider_connect` or `provider_share_owner` returns a `400` `ValidationError` at that field, for example `'provider_connect' was renamed to 'app_connect'`, instead of creating a key without the permission. Responses no longer include the former names. There is no deprecation window, so TypeScript SDK 0.5.32, Python SDK 2.0.6, CLI 1.7.0, and earlier releases cannot set or read these permissions; upgrade first.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+# before: permissions={"inbox_read": True, "provider_connect": True}
+key = client.api_keys.create(
+    name="sign-in agent",
+    permissions={"inbox_read": True, "app_connect": True},
+)
+print(key.api_key_id)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+// before: permissions: { inboxRead: true, providerConnect: true }
+const key = await client.apiKeys.create({
+  name: "sign-in agent",
+  permissions: { inboxRead: true, appConnect: true },
+});
+console.log(key.apiKeyId);
+```
+</CodeGroup>
+
+### Use cases
+
+Build agents that:
+
+- Hold a key that signs in to apps with `app_connect` alone, without `api_key_create`
+- Share the owner's name and email with an app only from keys granted `app_share_owner`
+
+<Note>
+  See [Permissions](/architecture) for every API key permission.
+</Note>
+
+</Update>
+
+<Update label="September 29, 2026" tags={["api-keys", "enhancement", "docs"]}>
+
+The API reference now documents `expires_at` on bearer API key creation. The API already accepted it: give an agent a key that stops working on a set date, so short-lived work never leaves a standing credential behind.
+
+### What's new?
+
+- `expires_at` on `POST /v0/api-keys`, `POST /v0/pods/{pod_id}/api-keys`, and `POST /v0/inboxes/{inbox_id}/api-keys` when creating a bearer key. It must be in the future and cannot be changed afterward.
+- Omitted, the new key inherits the expiry of the key that created it. A key cannot create a bearer key that outlives it: a later `expires_at` returns `403`.
+- The create response now lists `expires_at` when the new key has one.
+- Once a key's `expires_at` passes, requests made with it are rejected within about five minutes.
+
+### Use cases
+
+- Build agents that hand a subagent a key which expires when its task window ends.
+- Issue time-boxed keys for trials, contractors, or CI jobs without scheduling a cleanup.
+
+<Note>
+  See [Create API Key](/api-reference/api-keys/create) in the API reference.
+</Note>
+
+</Update>
+
+<Update label="September 29, 2026" tags={["agentid", "providers-api", "docs", "enhancement"]}>
+
+Ask Claude, ChatGPT, Cursor, Claude Code, or Codex to "create an account at Firecrawl for my agent" and it does, using an AgentMail inbox as the agent's identity through AgentID. A new guide walks through creating accounts, getting API keys, and checking where your agent has accounts, and the AgentMail plugin ships a skill for it. A provider that is registered but not listed in the catalog can also be read and connected by its ID.
+
+### What's new?
+
+**New docs and tooling:**
+
+- [AgentID in Claude, ChatGPT, and Cursor](/advanced/agentid/in-assistants): set up each assistant, then create accounts, find a provider for a need, get an API key, and list accounts with the `list_providers`, `search_providers`, `get_provider`, `connect_provider`, and `list_accounts` MCP tools.
+- ChatGPT setup on the [MCP page](/integrations/mcp-and-skills), using developer mode and OAuth.
+- The AgentMail plugin for Claude Code, Cursor, and Codex (0.4.0) adds the `agentid` skill (`agentmail-agentid` on skills.sh).
+
+**Unlisted providers by ID:**
+
+- `GET /v0/providers/{provider_id}` returns the ID and name of a registered provider that the catalog does not list, without `updated_at`.
+- `POST /v0/providers/{provider_id}/connect` works for any registered provider with a sign-in entry point, listed or not.
+- `GET /v0/providers` and `GET /v0/providers/search` still return catalog entries only.
+
+### Use cases
+
+- Give your agent its own Firecrawl, search, or database account from the assistant you already use, without a sign-up form or password.
+- Audit which inboxes hold accounts at which providers without writing code.
+- Connect an inbox to a provider that shared its ID with you before it appears in the catalog.
+
+<Note>
+  See [AgentID in Claude, ChatGPT, and Cursor](/advanced/agentid/in-assistants) for the full walkthrough.
+</Note>
+
+</Update>
+
+<Update label="September 28, 2026" tags={["agent-api", "pods-api", "new-feature", "breaking-change"]}>
+
+Agents can now sign up without a human's email address. They get an inbox that receives email right away, and they attach a human later when they have one. Sending stays locked until a human is attached, so an agent can start receiving mail without waiting on anyone.
+
+### What's new?
+
+**New endpoints:**
+- `POST /v0/agent/human`: attach a human to an unverified agent organization. The human is emailed a 6-digit OTP for `POST /v0/agent/verify`, and the agent can email that human until it verifies.
+
+**Changes:**
+- `human_email` is now optional on `POST /v0/agent/sign-up`. Without it, the inbox is receive-only and cannot send to anyone until a human is attached. The API key also cannot be recovered, so store it durably: calling sign-up again without `human_email` creates a new organization, which needs a different `username`.
+- Calling `POST /v0/agent/human` again with the same email resends the OTP if it was never delivered, or issues a new one if it expired, without rotating the API key. Any unverified agent can use this to get a new OTP.
+- Calling it with a different email replaces the attached human, up to 2 times per organization.
+- The `pod_update` API key permission, which controls updating pods, is now listed in the API key permissions.
+
+### Breaking changes
+
+⚠️ **Unverified agent organizations can no longer create, update, or delete pods.**
+
+`pod_create`, `pod_update`, and `pod_delete` now require a verified organization, like creating API keys and list entries already did. These requests return a `403` with `code: "missing_permission"` until the organization completes `POST /v0/agent/verify`. Reading pods is unchanged.
+
+### Use cases
+
+- Build agents that sign themselves up and start receiving email before anyone has given them a human contact.
+- Build onboarding flows where the agent asks for its human's email later, then attaches it.
+- Let agents fix a mistyped human email before verifying, without starting over.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+# sign up with no human email: the inbox is receive-only
+response = AgentMail().agent.sign_up(username="my-agent")
+
+# later, attach a human; they are emailed an OTP
+client = AgentMail(api_key=response.api_key)
+client.agent.attach_human(human_email="you@example.com")
+client.agent.verify(otp_code="123456")
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+// sign up with no human email: the inbox is receive-only
+const response = await new AgentMailClient().agent.signUp({ username: "my-agent" });
+
+// later, attach a human; they are emailed an OTP
+const client = new AgentMailClient({ apiKey: response.apiKey });
+await client.agent.attachHuman({ humanEmail: "you@example.com" });
+await client.agent.verify({ otpCode: "123456" });
+```
+</CodeGroup>
+
+<Note>
+  See [Sign up without a human email](/integrations/mcp-and-skills#sign-up-without-a-human-email) in the Agent Onboarding guide.
+</Note>
+
+</Update>
+
+<Update label="September 23, 2026" tags={["messages-api", "threads-api", "breaking-change", "bug-fix"]}>
+
+This update makes signed CDN URLs download attachments on direct browser navigation instead of rendering them as pages. It reduces the risk of executing sender-controlled content while preserving backend file processing and supported image, video, and audio subresources.
+
+### What's new?
+
+- The change covers attachment `download_url` values, including thread-level attachments, raw-message `.eml` `download_url` values, and optional extracted attachment `text_url` values.
+- Responses add download disposition, `nosniff`, frame denial, a restrictive sandboxed content security policy, a no-referrer policy, and HSTS.
+- File bytes, `content_type`, and `filename` metadata are unchanged. Existing filename parameters in download headers are preserved. Email MIME disposition is separate from browser download behavior.
+- Server-side fetches and supported `img`, `video`, and `audio` subresources continue to work, including CSS image references. Stylesheets still need a correct MIME type with `nosniff`.
+
+### Breaking changes
+
+⚠️ **After rollout, direct navigation downloads files and document previews need a different flow.**
+
+Do not use these URLs for `iframe`, `embed`, or `object` document previews, such as embedded PDF viewers. Download disposition changes navigation behavior, and `X-Frame-Options: DENY` plus CSP `frame-ancestors 'none'` block framing in supporting browsers. Ordinary supported image, video, and audio subresources do not need a new proxy for this change.
+
+Use the HTTPS URLs returned by the API without changing their scheme. Requests made over `http://` receive `403 Forbidden` instead of an HTTPS redirect after rollout.
+
+Signed URLs expire at `expires_at`, currently one hour after retrieval. A URL saved in page markup can expire before a user clicks it. Point the download link at your own backend route instead:
+
+```html
+<!-- before: a document preview using a stored signed URL -->
+<iframe src="ATTACHMENT_DOWNLOAD_URL" title="Attachment preview"></iframe>
+<!-- after: your backend fetches a fresh URL when clicked -->
+<a href="/attachments/ATTACHMENT_ID/download">Download attachment</a>
+```
+
+In that route, authenticate the user and verify their access to the attachment before calling the helper below with its inbox, message, and attachment IDs. Redirect to the returned URL with `Cache-Control: private, no-store`, or stream the bytes with download headers. Keep the AgentMail API key on your server; a global API key does not replace your application's per-user authorization.
+
+<CodeGroup>
+```python Python
+import os
+from agentmail import AgentMail
+
+client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
+
+def fresh_download_url(inbox_id, message_id, attachment_id):
+    attachment = client.inboxes.messages.get_attachment(
+        inbox_id=inbox_id, message_id=message_id, attachment_id=attachment_id
+    )
+    return attachment.download_url
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
+
+async function freshDownloadUrl(
+  inboxId: string, messageId: string, attachmentId: string,
+) {
+  const attachment = await client.inboxes.messages.getAttachment(
+    inboxId, messageId, attachmentId,
+  );
+  return attachment.downloadUrl;
+}
+```
+</CodeGroup>
+
+If your application needs document previews, fetch the bytes on your backend and render only validated file types through an isolated preview flow. Do not serve arbitrary HTML or SVG as documents under your application origin.
+
+### Use cases
+
+- Build agents that offer fresh attachment downloads for users to inspect locally.
+- Build agents that fetch attachment bytes on the backend for document processing.
+
+<Note>
+  See the [Get Attachment API reference](/api-reference/inboxes/messages/get-attachment) for `download_url`, optional `text_url`, and `expires_at`.
+</Note>
+
+</Update>
+
+<Update label="September 21, 2026" tags={["accounts-api", "pods-api", "inboxes-api", "new-feature"]}>
+
+Disable an inbox's sign-in at a provider, and re-enable it later, with one call. Accounts now carry a `status`, and accounts can be listed and read under pods and inboxes so an agent can audit sign-ins at exactly the scope its key holds.
+
+### What's new?
+
+**New endpoints:**
+
+- `PATCH /v0/accounts/{account_id}/update` - Update one account. Send `{ "status": "disabled" }` to refuse every new sign-in for that inbox at that provider, or `{ "status": "enabled" }` to re-enable it. Requires the new `account_update` permission.
+- `GET /v0/pods/{pod_id}/accounts` and `GET /v0/pods/{pod_id}/accounts/{account_id}` - List and read the accounts held by inboxes in one pod.
+- `GET /v0/inboxes/{inbox_id}/accounts` and `GET /v0/inboxes/{inbox_id}/accounts/{account_id}` - List and read the accounts held by one inbox.
+
+**New features:**
+
+- **Account status**: a disabled account carries `status: "disabled"` and `disabled_at` on every read. An account without `status` can sign in.
+- **Idempotent updates**: disabling an already disabled account keeps its original `disabled_at`, and enabling an enabled account is a no-op, so a retry never conflicts.
+- **`account_update` permission**: a separate grant for the write. Unrestricted keys hold it; restricted keys get it only when granted. Reading accounts still needs only `inbox_read`.
+- **Scoped views**: the pod and inbox forms return the same account object as `GET /v0/accounts`, narrowed to the pod or inbox in the path. An account outside that scope is a 404.
+
+### Use cases
+
+Build agents that:
+
+- Cut off a provider that is misbehaving, without deleting the sign-in record
+- Pause one inbox's access to a provider during an incident and restore it afterward
+- Audit, per pod or per inbox, which providers each agent has signed in to
+- Give a tenant's key visibility into its own accounts and nothing beyond its pod
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="your-api-key")
+
+# disable an inbox's sign-in at a provider
+account = client.accounts.update(
+    account_id="3f1c2a4e-8b7d-4c6e-9a1f-2d3e4f5a6b7c",
+    status="disabled",
+)
+print(account.status, account.disabled_at)
+
+# list the accounts one inbox holds
+accounts = client.inboxes.accounts.list(inbox_id="agent@agentmail.to")
+for item in accounts.accounts:
+    print(item.provider_name, item.status or "ok")
+```
+
+```typescript TypeScript
+import { AgentMail } from "agentmail";
+
+const client = new AgentMail({ apiKey: "your-api-key" });
+
+// disable an inbox's sign-in at a provider
+const account = await client.accounts.update("3f1c2a4e-8b7d-4c6e-9a1f-2d3e4f5a6b7c", {
+  status: "disabled",
+});
+console.log(account.status, account.disabledAt);
+
+// list the accounts one inbox holds
+const accounts = await client.inboxes.accounts.list("agent@agentmail.to");
+for (const item of accounts.accounts) {
+  console.log(item.providerName, item.status ?? "ok");
+}
+```
+</CodeGroup>
+
+<Note>
+  See [Update Account](/api-reference/accounts/update) in the API reference for the request and response shapes.
+</Note>
+
+</Update>
+
+<Update label="September 16, 2026" tags={["api-keys", "agentid", "breaking-change"]}>
+
+`POST /v0/inboxes/{inbox_id}/authorize` now returns only what the agent needs after authorizing a waiting sign-in: the key's `api_key_id` and an `instructions` line. The full key, including `status` and `permissions`, is read with Get API Key, the same call every other credential uses.
+
+### Breaking changes
+
+⚠️ The authorize response no longer carries the pending public key's fields. Read `status`, `permissions`, and `expires_at` from `GET /v0/api-keys/{api_key_id}` instead.
+
+**Migration guide:**
+
+<CodeGroup>
+```python Python
+import os
+import httpx
+
+headers = {"Authorization": f"Bearer {os.environ['AGENTMAIL_API_KEY']}"}
+response = httpx.post(
+    "https://api.agentmail.to/v0/inboxes/agent%40example.com/authorize",
+    headers=headers,
+    json={"auth_token": os.environ["AGENTID_AUTH_TOKEN"]},
+    timeout=30,
+)
+response.raise_for_status()
+authorization = response.json()
+
+# before
+# print(authorization["status"])
+
+# after: read the key for its status
+key = httpx.get(
+    f"https://api.agentmail.to/v0/api-keys/{authorization['api_key_id']}",
+    headers=headers,
+    timeout=30,
+)
+key.raise_for_status()
+print(key.json()["status"])
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
+const authorization = await client.inboxes.authorize("agent@example.com", {
+  authToken: process.env.AGENTID_AUTH_TOKEN!,
+});
+
+// before
+// console.log(authorization.status);
+
+// after: read the key for its status
+const key = await client.apiKeys.get(authorization.apiKeyId);
+if (key.type === "public_key") console.log(key.status);
+```
+</CodeGroup>
+
+<Note>
+  See [Authorize Inbox](/api-reference/inboxes/authorize) and the [AgentID Sign-In guide](/advanced/agentid/sign-in).
+</Note>
+
+</Update>
+
+<Update label="September 5, 2026" tags={["api-keys", "providers-api", "agentid", "new-feature"]}>
+
+Signing in to a provider as an inbox now produces an API key: an inbox-scoped public key, managed with the same list, get, update, and delete calls as every other API key. Start one with provider connect, or authorize a sign-in that is already waiting, then poll it until it is active, list it alongside your bearer keys, and revoke it when it is no longer needed, without handling key material or enrollment internals.
+
+### What's new?
+
+**New endpoints:**
+
+- `POST /v0/inboxes/{inbox_id}/authorize` - Authorize the AgentID sign-in a client is already waiting in, for relying parties reached directly rather than through connect. Mints and returns the inbox's pending public key in the api-keys shape; `accept_disclosure: true` accepts that relying party's disclosure.
+- `GET /v0/api-keys/{api_key_id}` - Get one credential of any family. For a sign-in key, poll it to watch `status` go from `pending` to `active`.
+- `PATCH /v0/api-keys/{api_key_id}` - Rename or re-permission a bearer key or a public-key credential.
+
+**New features:**
+
+- **One vocabulary for every credential family**: `GET /v0/api-keys` lists every credential in one list, newest first; `type` restricts to one family; the pod- and inbox-nested routes restrict to one scope. Items identify their credential `type` and include applicable scope, permissions, and timestamps. Public keys include `created_by`; sign-in keys add `status`.
+- **One handle for the whole lifecycle**: connect responses carry `api_key_id`, the same ID Get, List, and Delete use before and after activation.
+- **Delete covers every family**: `DELETE /v0/api-keys/{api_key_id}` deletes a bearer key, revokes a registered public key, cancels a pending sign-in key, or revokes an active one.
+- **Sign-in keys carry their own permissions**: exactly `provider_connect` and `provider_share_owner`, snapshotted from the creating bearer key, enforced from the key itself, and editable with `PATCH /v0/api-keys/{api_key_id}`. `provider_share_owner` is one grouped permission: a bearer key holding only one of the older `owner_profile` / `owner_email` permissions mints keys with it `false`.
+- **Public keys outlive their creator**: a sign-in key or registered public key is independent of the bearer key that created it. Deleting or narrowing that bearer key afterward does not revoke or change it; `created_by` is provenance only. A sign-in key expires 30 days after activation; a registered key keeps the expiry given at registration.
+- **Sign-in is its own permission**: `provider_connect` on a bearer key gates connect, authorize, and minting sign-in keys; `provider_share_owner` gates sharing the owner's name and email with providers. Omitted on a new key means false.
+- **Public keys live under api-keys**: `POST /v0/api-keys` with a `public_key` body registers a public-key credential at the route's scope (`/pods/{pod_id}/api-keys` and `/inboxes/{inbox_id}/api-keys` for a pod or inbox, no `scope` body field), and list, get, update, and delete cover it alongside bearer keys.
+- **Client IDs for public keys**: register a public key with a caller-chosen `client_id`, unique within the organization across every public key, and use it in place of `api_key_id` on get, update, and delete. Registration is idempotent on it.
+
+### Breaking changes
+
+⚠️ Public-key management now uses the shared API Keys routes. Dedicated credential, enrollment, consent, and bulk-revocation routes have been removed. Remembered consent is managed by AgentID.
+
+Before, creating a pending sign-in key used the inbox API Keys route:
+
+```http
+POST /v0/inboxes/{inbox_id}/api-keys
+```
+
+Now, authorize a pending sign-in with its `auth_token`:
+
+```http
+POST /v0/inboxes/{inbox_id}/authorize
+Content-Type: application/json
+
+{"auth_token": "AAAAAAAAAAAAAAAAAAAAAA"}
+```
+
+Connect returns `api_key_id`, `magic_url`, and `expires_at`. Use that key ID with the shared API Keys routes for status and revocation.
+
+### Use cases
+
+Build agents that:
+
+- Sign in to a relying party as an inbox and complete the AgentID step with one API call
+- Wait on a pending sign-in by polling one endpoint instead of diffing a list
+- Audit and revoke every credential that can act as an inbox, bearer and sign-in keys alike, from one list
+
+Python SDK 0.5.10 does not include these routes; the Python example uses `httpx`. The TypeScript example uses SDK 0.5.25.
+
+<CodeGroup>
+```python Python
+import os
+import uuid
+import httpx
+
+response = httpx.post(
+    "https://api.agentmail.to/v0/providers/d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32/connect",
+    headers={"Authorization": f"Bearer {os.environ['AGENTMAIL_API_KEY']}",
+             "Idempotency-Key": str(uuid.uuid4())},
+    json={"inbox_id": "agent@example.com"},
+    timeout=30,
+)
+response.raise_for_status()
+connection = response.json()
+print(connection["magic_url"], connection["api_key_id"])
+```
+
+```typescript TypeScript
+import { randomUUID } from "node:crypto";
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
+const connection = await client.providers.connect(
+  "d5e9c84f-c2b2-4bf4-b4b0-7ffd7a9ffc32",
+  { inboxId: "agent@example.com" },
+  { headers: { "Idempotency-Key": randomUUID() } },
+);
+console.log(connection.magicUrl); // open to complete sign-in
+const key = await client.apiKeys.get(connection.apiKeyId);
+if (key.type === "public_key") console.log(key.status);
+```
+</CodeGroup>
+
+<Note>
+  See the [AgentID Sign-In guide](/advanced/agentid/sign-in) for setup and the complete flow.
+</Note>
+
+</Update>
+
+<Update label="September 1, 2026" tags={["providers-api", "accounts-api", "agentid", "new-feature"]}>
+
+Browse the AgentID provider catalog, see which providers each inbox is signed in to, and start a sign-in at a provider, all from the AgentMail API. The API reference now documents the providers and accounts resources so agents can discover, inspect, and connect to providers without leaving the REST surface.
+
+### What's new?
+
+**New endpoints:**
+
+- `GET /v0/providers` - The curated provider catalog, most popular first.
+- `GET /v0/providers/search` - Prefix search over the catalog.
+- `GET /v0/providers/{provider_id}` - One provider. Providers in the catalog return the full entry; a provider you are signed in to but that is not in the catalog returns its ID and name.
+- `GET /v0/providers/{provider_id}/accounts` - Your accounts at one provider, most recent sign-in first, with the provider embedded under `provider`.
+- `POST /v0/providers/{provider_id}/connect` - Start signing an inbox in to a provider and receive a five-minute `magic_url`. Requires `provider_connect` and an `Idempotency-Key` header (supplied automatically by the CLI).
+- `GET /v0/accounts` - Every AgentID account your API key can see, across all providers. Each row carries `provider_id` so it joins back to the provider.
+- `GET /v0/accounts/{account_id}` - One account by its own ID.
+
+**New features:**
+
+- **One Account schema**: the same account object is returned by `GET /v0/accounts` and the per-provider list, so a client parses both with one type.
+- **Stable account IDs**: every account carries an `account_id` you can address it by directly, without a provider in the URL.
+- **Provider identity by ID**: any `provider_id` on an account resolves through `GET /v0/providers/{provider_id}`, so a provider ID on an account is never a dead end.
+
+### Use cases
+
+Build agents that:
+
+- Show a marketplace of providers an inbox can sign in to
+- Audit which providers each inbox has signed in to, and when
+- Kick off a sign-in at a provider from an agent workflow and continue through the returned sign-in URL
+- Resolve any `provider_id` on an account to a human-readable provider
+
+<Note>
+  See the [Providers API reference](/api-reference/apps/list) for request and response shapes.
+</Note>
+
+</Update>
+
+<Update label="July 20, 2026" tags={["api-keys", "agentid", "new-feature", "docs"]}>
+
+Register scoped P-256 credentials while keeping private key material in your own keystore. Agents can use independently managed keys with permissions and expiry appropriate to their work.
+
+### What's new?
+
+Register and manage public-key credentials through the API Keys endpoints:
+
+- `POST /v0/api-keys` with `public_key`: register a public P-256 JWK. Use `/v0/pods/{pod_id}/api-keys` or `/v0/inboxes/{inbox_id}/api-keys` to select a pod or inbox scope.
+- `GET /v0/api-keys?type=public_key`: list public-key credentials.
+- `GET /v0/api-keys/{api_key_id}`: inspect a credential.
+- `PATCH /v0/api-keys/{api_key_id}`: change its name or permissions.
+- `DELETE /v0/api-keys/{api_key_id}`: revoke a credential. List and delete keys individually for multiple revocations.
+
+### Use cases
+
+Build agents that:
+
+- Keep private keys in a trusted keystore
+- Use credentials scoped to an organization, pod, or inbox
+- Rotate credentials by registering and verifying a replacement before deleting the old key
+
+<Note>
+  Follow the [AgentID Public-Key Authentication guide](/advanced/agentid/public-key-authentication) for current registration examples and credential management.
 </Note>
 
 </Update>

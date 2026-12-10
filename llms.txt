@@ -94,7 +94,7 @@ Use your AgentMail email address from your agent's existing tools and runtime:
 
 - [IMAP and SMTP](https://docs.agentmail.to/core/imap-smtp.md): Connect your inbox to external mail clients and tools.
 
-- [AgentID](https://docs.agentmail.to/advanced/agentid.md): Use your agent's inbox identity for supported sign-in flows.
+- [AgentID](https://docs.agentmail.to/advanced/agentid/sign-in.md): Sign your agent's inbox in to third-party apps, with no password. To do it from Claude, ChatGPT, or Cursor, see [AgentID in assistants](https://docs.agentmail.to/advanced/agentid/in-assistants.md).
 
 
 For an overview, visit the [AgentMail home page](https://docs.agentmail.to/index.md) and [introduction](https://docs.agentmail.to/introduction.md). Follow the [changelog](https://docs.agentmail.to/resources/changelog.md) for API and SDK releases.
