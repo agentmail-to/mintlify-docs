@@ -382,12 +382,12 @@
     },
     {
       "source": "/asyncapi.json",
-      "destination": "/api-reference/inboxes/list-inboxes",
+      "destination": "/api-reference/asyncapi.json",
       "permanent": true
     },
     {
       "source": "/asyncapi.yaml",
-      "destination": "/api-reference/inboxes/list-inboxes",
+      "destination": "/api-reference/asyncapi.json",
       "permanent": true
     },
     {
@@ -582,7 +582,7 @@
     },
     {
       "source": "/api-reference",
-      "destination": "/api-reference/inboxes/list-inboxes",
+      "destination": "/api-reference/inboxes/list",
       "permanent": true
     },
     {
