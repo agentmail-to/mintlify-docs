@@ -54,8 +54,8 @@ Creating a webhook registers your URL and the events it should receive. `url` an
 ```bash CLI
 agentmail webhooks create \
   --url "https://worker.example.com/webhooks" \
-  --event-type message.received \
-  --event-type message.bounced \
+  --event-types message.received \
+  --event-types message.bounced \
   --client-id "inbound-agent-v1"
 ```
 
@@ -265,7 +265,7 @@ The event's `message.message_id` is the same id the messages API uses everywhere
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages get \
+agentmail inboxes messages get \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>"
 ```
@@ -329,8 +329,8 @@ An organization webhook covers everything unless you narrow it with `inbox_ids` 
 # narrow an organization webhook to one pod
 agentmail webhooks create \
   --url "https://worker.example.com/webhooks" \
-  --event-type message.received \
-  --pod-id '["1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"]'
+  --event-types message.received \
+  --pod-ids '["1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"]'
 ```
 
 ```bash API
@@ -463,7 +463,7 @@ Updating changes what an existing subscription receives. Event types are replace
 ```bash CLI
 agentmail webhooks update \
   --webhook-id "<webhook_id>" \
-  --event-type '["message.received", "message.delivered"]'
+  --event-types '["message.received", "message.delivered"]'
 ```
 
 ```bash API

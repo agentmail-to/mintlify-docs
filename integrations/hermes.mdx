@@ -110,7 +110,7 @@ Asking for an inbox without naming a username always works, because AgentMail ge
 You can confirm the send from outside Hermes with the CLI. Use the address Hermes reported:
 
 ```bash
-agentmail inboxes:messages list --inbox-id "support-agent@agentmail.to"
+agentmail inboxes messages list --inbox-id "support-agent@agentmail.to"
 ```
 
 The email you just sent is at the top, carrying the `sent` label.
@@ -271,7 +271,7 @@ Start `hermes` and prompt in plain language, for example: `Create an AgentMail i
 ## Verify
 
 ```bash
-agentmail inboxes:messages list --inbox-id "support-agent@agentmail.to"
+agentmail inboxes messages list --inbox-id "support-agent@agentmail.to"
 ```
 
 The email Hermes just sent is at the top of the list carrying the `sent` label. For the registration itself, `hermes mcp list` shows the `agentmail` row as enabled.

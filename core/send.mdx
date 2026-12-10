@@ -16,7 +16,7 @@ A send goes out immediately from the inbox you choose. You address it with `to` 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages send \
+agentmail inboxes messages send \
   --inbox-id "example@agentmail.to" \
   --to "you@example.com" \
   --subject "Your receipt" \
@@ -75,7 +75,7 @@ print(sent.message_id, sent.thread_id)
 | `html` | string | The HTML body. Send both `text` and `html` when you can: clients that cannot render HTML fall back to the text version, and having both helps deliverability. |
 | `reply_to` | string or string[] | Address or list of addresses that replies should go to instead of the sending inbox. |
 | `attachments` | object[] | Files to attach. Each entry takes a `filename` plus exactly one source: `content` (the Base64-encoded file bytes) or `url` (a link AgentMail downloads at send time). |
-| `labels` | string[] | Your own labels to store on the sent message, so you can find or filter it later. AgentMail adds `sent` on top. In the CLI, pass them as a JSON array: `--label '["orders"]'`. |
+| `labels` | string[] | Your own labels to store on the sent message, so you can find or filter it later. AgentMail adds `sent` on top. In the CLI, pass them as a JSON array: `--labels '["orders"]'`. |
 | `headers` | object | Custom SMTP headers to set on the outgoing email, as a map of header name to string value. Immediate sends only (send, reply, reply-all, forward); drafts silently ignore it. |
 
 One message can reach up to 50 recipients across `to`, `cc`, and `bcc` combined.
@@ -209,7 +209,7 @@ To reply, you need the `message_id` of the message you are answering. You get it
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages reply \
+agentmail inboxes messages reply \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --text "Thanks, the tracking number arrived."
@@ -279,7 +279,7 @@ A reply-all answers everyone at once: the sender plus every `to` and `cc` recipi
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages reply-all \
+agentmail inboxes messages reply-all \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --text "Looping everyone in on the update."
@@ -321,7 +321,7 @@ A forward sends a message your inbox holds onward to someone new, with the origi
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages forward \
+agentmail inboxes messages forward \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --to "teammate@example.com" \
@@ -384,7 +384,7 @@ A draft is a saved, unsent message. It takes the same fields as a send, plus `se
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts create \
+agentmail inboxes drafts create \
   --inbox-id "example@agentmail.to" \
   --to "you@example.com" \
   --subject "Following up" \
@@ -486,7 +486,7 @@ Sending a draft delivers it immediately, whether it is scheduled or a plain unsc
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts send \
+agentmail inboxes drafts send \
   --inbox-id "example@agentmail.to" \
   --draft-id "<draft_id>"
 ```
@@ -591,12 +591,12 @@ pip install agentmail        # Python
 npm install -g agentmail-cli # CLI
 ```
 
-- Send: TypeScript `client.inboxes.messages.send(inboxId, { to, subject, text, html })`, Python `client.inboxes.messages.send(inbox_id=..., to=[...], subject=..., text=..., html=...)`, CLI `agentmail inboxes:messages send`
-- Reply: TypeScript `client.inboxes.messages.reply(inboxId, messageId, { text })`, Python `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)`, CLI `agentmail inboxes:messages reply`
-- Reply all: TypeScript `client.inboxes.messages.replyAll(inboxId, messageId, { text })`, Python `client.inboxes.messages.reply_all(inbox_id=..., message_id=..., text=...)`, CLI `agentmail inboxes:messages reply-all`
-- Forward: TypeScript `client.inboxes.messages.forward(inboxId, messageId, { to, text })`, Python `client.inboxes.messages.forward(inbox_id=..., message_id=..., to=[...], text=...)`, CLI `agentmail inboxes:messages forward`
-- Schedule a draft: TypeScript `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })`, Python `client.inboxes.drafts.create(inbox_id=..., to=[...], send_at=...)`, CLI `agentmail inboxes:drafts create --send-at`
-- Send a draft now: TypeScript `client.inboxes.drafts.send(inboxId, draftId, {})`, Python `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, CLI `agentmail inboxes:drafts send`
+- Send: TypeScript `client.inboxes.messages.send(inboxId, { to, subject, text, html })`, Python `client.inboxes.messages.send(inbox_id=..., to=[...], subject=..., text=..., html=...)`, CLI `agentmail inboxes messages send`
+- Reply: TypeScript `client.inboxes.messages.reply(inboxId, messageId, { text })`, Python `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)`, CLI `agentmail inboxes messages reply`
+- Reply all: TypeScript `client.inboxes.messages.replyAll(inboxId, messageId, { text })`, Python `client.inboxes.messages.reply_all(inbox_id=..., message_id=..., text=...)`, CLI `agentmail inboxes messages reply-all`
+- Forward: TypeScript `client.inboxes.messages.forward(inboxId, messageId, { to, text })`, Python `client.inboxes.messages.forward(inbox_id=..., message_id=..., to=[...], text=...)`, CLI `agentmail inboxes messages forward`
+- Schedule a draft: TypeScript `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })`, Python `client.inboxes.drafts.create(inbox_id=..., to=[...], send_at=...)`, CLI `agentmail inboxes drafts create --send-at`
+- Send a draft now: TypeScript `client.inboxes.drafts.send(inboxId, draftId, {})`, Python `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, CLI `agentmail inboxes drafts send`
 - Idempotency: TypeScript request option `{ idempotencyKey: "..." }`, Python keyword `idempotency_key="..."`
 - Display name: TypeScript `client.inboxes.create({ username, displayName })` and `client.inboxes.update(inboxId, { displayName })`, Python `client.inboxes.create(request=CreateInboxRequest(username=..., display_name=...))` and `client.inboxes.update(inbox_id=..., display_name=...)`, CLI `agentmail inboxes create` and `agentmail inboxes update`
 
