@@ -350,7 +350,7 @@ Filtered messages appear among the rest, newest first, and the extra label on ea
 }
 ```
 
-Fetch the full body with the message's `message_id` before deciding a message was a false positive. And when a message shows up nowhere even with every flag set, it was rejected before delivery rather than filtered (usually a DMARC failure under the sender's enforcing policy). Rejected mail is not stored, so the fix is on the sender: their domain needs working authentication records.
+Fetch the full body with the message's `message_id` before deciding a message was a false positive. To rescue a false positive, remove its `spam`, `blocked`, or `unauthenticated` label with the update call. The message then shows in default listings. And when a message shows up nowhere even with every flag set, it was rejected before delivery rather than filtered (usually a DMARC failure under the sender's enforcing policy). Rejected mail is not stored, so the fix is on the sender: their domain needs working authentication records.
 
 ## Next Steps
 

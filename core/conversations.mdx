@@ -439,6 +439,7 @@ Labels are plain string tags on messages, and a thread carries the union of ever
 
 - System labels record what happened to the mail: `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, and `scheduled`. AgentMail writes them, and the API rejects edits to them.
 - Custom labels are any other string, yours to add and remove: `triaged`, `waiting-reply`, `needs-human-review`, a campaign tag.
+- Filter labels hide a message from default listings: `spam`, `blocked`, and `unauthenticated`, which AgentMail adds on arrival, and `trash`. You can add or remove these yourself.
 
 You can attach custom labels at [send time](/core/send) with the `labels` field. To change them afterward, update the message. `inbox_id` and `message_id` are required, plus `add_labels`, `remove_labels`, or both.
 

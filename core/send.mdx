@@ -476,7 +476,7 @@ stateDiagram-v2
 A draft that sends successfully is deleted, so a draft you can still fetch has not gone out.
 
 <Accordion title="Troubleshooting">
-- **Scheduling a draft that has no recipients returns a `400`** with `"A scheduled draft (send_at) must specify to, cc, or bcc unless it is a reply (in_reply_to)"`. Give the draft its recipient before you schedule it.
+- **Scheduling a draft that has no recipients returns a `400 ValidationError`.** Its `errors` array says `"A scheduled draft (send_at) must specify to, cc, or bcc unless it is a reply (in_reply_to)"`. Give the draft its recipient before you schedule it.
 </Accordion>
 
 ## Send a draft now
@@ -652,7 +652,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | --- | --- | --- | --- |
 | `to, cc, or bcc must be specified` | 400 | A send or forward reached AgentMail with no recipients, often an empty list or a misspelled field name. | Put at least one address in `to`, `cc`, or `bcc`. |
 | `ValidationError` | 400 | A `display_name` containing a rejected character, or an inbox update with an empty body (`Must provide display_name or metadata`). | Correct the fields named in the `errors` array. |
-| `A scheduled draft (send_at) must specify to, cc, or bcc unless it is a reply (in_reply_to)` | 400 | A draft was scheduled with no recipients. | Give the draft a recipient before setting `send_at`. |
+| `ValidationError` | 400 | A draft was scheduled with no recipients. The `errors` array says the scheduled draft must specify to, cc, or bcc. | Give the draft a recipient before setting `send_at`. |
 | `resource_taken` | 403 | The inbox `username` belongs to another organization. | Pick one of the up to 3 available variants in `suggestions` and retry. |
 | `already_exists` | 403 | The organization already owns that `username`. | Use the existing inbox or pick a variant from `suggestions`. |
 | `limit_exceeded` | 403 | The plan's inbox cap is reached. This check runs before the collision check, so a duplicate `username` can surface as this error. | Resolve the cap, then retry. |
