@@ -154,12 +154,13 @@ const app = express();
 const verifier = new Webhook(process.env.AGENTMAIL_WEBHOOK_SECRET!);
 
 app.post("/webhooks", express.raw({ type: "application/json" }), (req, res) => {
-  let event: any;
   try {
-    event = verifier.verify(req.body, req.headers as Record<string, string>);
+    verifier.verify(req.body, req.headers as Record<string, string>);
   } catch {
     return res.status(400).send();
   }
+  // svix 2.x: verify() only checks the signature; parse the payload yourself
+  const event = JSON.parse(req.body.toString());
   // hand the verified event to your queue or worker here
   console.log(event.event_type, event.event_id);
   res.status(200).send();

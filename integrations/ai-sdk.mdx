@@ -157,16 +157,17 @@ type ReceivedEvent = {
 export async function POST(request: Request) {
   const payload = await request.text();
 
-  let event: ReceivedEvent;
   try {
-    event = verifier.verify(payload, {
+    verifier.verify(payload, {
       "svix-id": request.headers.get("svix-id") ?? "",
       "svix-timestamp": request.headers.get("svix-timestamp") ?? "",
       "svix-signature": request.headers.get("svix-signature") ?? "",
-    }) as ReceivedEvent;
+    });
   } catch {
     return new Response("invalid signature", { status: 400 });
   }
+  // svix 2.x: verify() only checks the signature; parse the payload yourself
+  const event: ReceivedEvent = JSON.parse(payload);
 
   if (event.event_type === "message.received") {
     await generateText({
