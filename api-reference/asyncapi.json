@@ -558,6 +558,54 @@
         "description": "Per-mechanism SPF, DKIM, and DMARC verdicts for a received message, each with the domain it\nis about, kept only where they speak for the sender's From identity. A verdict that could\nnot be computed is absent, so the field can be `{}`. The field is absent on sent messages\nand on messages received before 2026-09-09; the `*_domain` and `arc_sealer` keys appear on\nmessages received after they were introduced.\n\nThe verdicts are the ones Amazon SES computed when the message reached AgentMail, with one\nexception. Forwarded mail fails DMARC at the receiving hop by construction. When AgentMail\ndelivers a forwarded message as authenticated because a trusted forwarder (such as Google or\nMicrosoft) sealed a valid ARC chain vouching for the original, the field reports the\nverdicts that forwarder recorded for the original message, and `arc_sealer` names it.\n\n- `spf` is about the envelope MAIL FROM (Return-Path) domain, named in `spf_domain`. It is\n  present only when that domain is aligned with the sender's domain (the From mailbox, or\n  the Sender header when From spans domains), meaning the two share an organizational\n  domain: `mail.example.com` is aligned with `example.com`. An unaligned SPF result is\n  withheld whatever its value.\n- `dkim` is the DKIM verdict, and `dkim_domain` the signing domain (the `d=` tag). On\n  directly received mail the domain is named only when every DKIM signature on the message\n  is from the same domain; a message signed by more than one domain (a sender and its email\n  provider, for instance) keeps the verdict and omits the domain. `dkim_domain` is the\n  signing domain as written, so compare it with the From domain before relying on it.\n- `dmarc` is the DMARC verdict for the From domain, named in `dmarc_domain`.\n- `dkim` and `dmarc` are withheld when the From list spans more than one domain or could not\n  be fully parsed.\n- On forwarded mail each sealed verdict is reported only when the domain the forwarder\n  recorded it for matches the message's current From domain. If the forwarder rewrote From,\n  or vouched for nothing, the field is `{}`.\n\nThe `unauthenticated` label, not this field, is AgentMail's acceptance decision, and it uses\na looser rule, so the two can disagree: a single-From message whose only pass is an\nunaligned envelope SPF is delivered without the label while this field shows no pass. Use\nthe label to tell whether AgentMail accepted the message as legitimate, and this field to\nsee which domain each mechanism authenticated. Do not reject mail on `dmarc: fail` alone.",
         "title": "MessageAuthenticationResults"
       },
+      "smartLabels_SmartLabelScopeType": {
+        "type": "string",
+        "enum": [
+          "organization",
+          "pod",
+          "inbox"
+        ],
+        "description": "The level a set of smart labels belongs to.",
+        "title": "SmartLabelScopeType"
+      },
+      "smartLabels_SmartLabelScore": {
+        "type": "object",
+        "properties": {
+          "smart_label": {
+            "type": "string",
+            "description": "Name of the smart label."
+          },
+          "scope": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelScopeType",
+            "description": "The level whose definition was asked, the narrowest level that defines the name."
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "description": "How likely the answer to the question is yes, from 0 to 1."
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double",
+            "description": "The smart label's threshold when it was asked. The label was added when `score` is at or over it."
+          }
+        },
+        "required": [
+          "smart_label",
+          "scope",
+          "score",
+          "threshold"
+        ],
+        "title": "SmartLabelScore"
+      },
+      "messages_MessageSmartLabelScores": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/smartLabels_SmartLabelScore"
+        },
+        "description": "On a received message whose inbox has smart labels: each smart label's score, matched or not,\nwith the threshold it was held to. A smart label whose score is at or over its threshold added\nits label to `labels`. A smart label whose question went unanswered, even after the retry, is\nleft out, and the field is absent if the email couldn't be scored at all. Absent on sent mail and\nwhere no smart labels apply. See [Smart labels](/smart-labels).",
+        "title": "MessageSmartLabelScores"
+      },
       "agentArmor_AgentArmorVerdict": {
         "type": "string",
         "enum": [
@@ -854,6 +902,9 @@
           "authentication_results": {
             "$ref": "#/components/schemas/messages_MessageAuthenticationResults"
           },
+          "smart_label_scores": {
+            "$ref": "#/components/schemas/messages_MessageSmartLabelScores"
+          },
           "agent_armor": {
             "$ref": "#/components/schemas/agentArmor_AgentArmorResult"
           },
@@ -898,6 +949,14 @@
         },
         "description": "Labels of thread.",
         "title": "ThreadLabels"
+      },
+      "threads_ThreadSmartLabels": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Which of `labels` a smart label matched on one of the thread's messages. A label here may also\nhave been set by hand. Always a subset of\n`labels`: a label removed from the thread leaves this list too. Empty when no smart label\nmatched. Absent on threads last written before smart labels recorded this, where it is unknown.\nSee [Smart labels](/smart-labels).",
+        "title": "ThreadSmartLabels"
       },
       "threads_ThreadTimestamp": {
         "type": "string",
@@ -989,6 +1048,9 @@
           },
           "labels": {
             "$ref": "#/components/schemas/threads_ThreadLabels"
+          },
+          "smart_labels": {
+            "$ref": "#/components/schemas/threads_ThreadSmartLabels"
           },
           "timestamp": {
             "$ref": "#/components/schemas/threads_ThreadTimestamp"

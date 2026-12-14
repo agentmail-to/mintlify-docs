@@ -1,0 +1,151 @@
+---
+title: "Manage an inbox"
+description: "Set a sender name and signature, or pause mail without losing your address."
+---
+
+An AgentMail inbox holds the mail and settings for one address. Once you set a signature, AgentMail adds it across conversations so your application doesn’t need to include it in every message.
+
+## Signatures
+
+After you [create an inbox](/quickstart), set `AGENTMAIL_INBOX_ID` to its ID. Set `AGENTMAIL_API_KEY` to a key with `inbox_read` and `inbox_update`. The US inbox URL for the changes below is `https://api.agentmail.to/v0/inboxes/{inbox_id}`.
+
+Check your scheduled drafts first because the new signature can affect mail waiting to go out. This update replaces the existing name and signature on the selected inbox.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+body='{"display_name":"Support",
+  "signature":{"text":"Support team"}}'
+agentmail inboxes update --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --json "$body" |
+  jq -r '{display_name, signature: .signature.text}'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+body='{"display_name":"Support",
+  "signature":{"text":"Support team"}}'
+curl -fsS -X PATCH "https://api.agentmail.to/v0/inboxes/$inbox" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body" |
+  jq -r '{display_name, signature: .signature.text}'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const client = new AgentMailClient();
+const updated = await client.inboxes.update(inbox, {
+  displayName: "Support", signature: { text: "Support team" },
+});
+console.log(updated.displayName, updated.signature?.text);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+from agentmail.inboxes import InboxSignature
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+client = AgentMail()
+updated = client.inboxes.update(
+    inbox, display_name="Support", signature=InboxSignature(text="Support team"),
+)
+print(updated.display_name, updated.signature.text if updated.signature else None)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	if inbox == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox)
+	req, err := http.NewRequest("PATCH", endpoint, strings.NewReader(`{"display_name":"Support",
+      "signature":{"text":"Support team"}}`))
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Name      string `json:"display_name"`
+		Signature struct{ Text string }
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	fmt.Println(result.Name, result.Signature.Text)
+}
+```
+
+</CodeGroup>
+
+Look for **Support** and **Support team**. Read the inbox again and check `display_name` and `signature.text`. AgentMail places the signature after your new content and above quoted history. You can add `html` alongside `text` for a formatted signature. To remove the signature, update `signature` to `null`.
+
+## Profile pictures
+
+The display name changes the text recipients see. Their mail app chooses the picture next to it. See [inbox profile pictures](/support/domain#inbox-profile-pictures) for provider options.
+
+## Metadata
+
+Your application can use **metadata** to remember which team handles the inbox. For example, send `PATCH` to the inbox URL with `{"metadata":{"queue":"support"}}` and read back `metadata.queue`. Keep secrets and access decisions out of metadata.
+
+Updates merge the values you provide. Remove one field with `{"metadata":{"queue":null}}` or clear everything with `{"metadata":null}`.
+
+## Deactivating an inbox
+
+**Pausing an inbox stops both sending and receiving. Mail that arrives during the pause won’t be delivered later.** A scheduled draft due during the pause can fail. Check pending drafts before pausing. If you only want to stop automatic replies, stop the program that answers mail and leave the inbox active.
+
+To pause the inbox itself, send `PATCH` to the inbox URL with `{"status":"deactivated"}`. The first `GET` after a change can still show the previous status. If it does, wait briefly and read again before relying on the new state.
+
+A new send during a pause fails with `403 inbox_deactivated`. Check any scheduled draft’s `send_status` before deciding whether to reschedule.
+
+A manual pause keeps existing mail and API keys. To remove access, revoke the worker’s credentials and retire [polling subscriptions](/advanced/webhook-polling#pause-or-retire-a-consumer) separately. A [SCIM suspension](/advanced/scim#review-removal-behavior) through a directory can also revoke inbox credentials.
+
+### Inactive inboxes
+
+An `inactive` inbox can still send and receive. Check for `deactivated` when confirming a pause.
+
+### Scheduling a deactivation
+
+Use an organization key or a key for the group of inboxes (pod) that contains this address. Set `deactivate_at` to a future timestamp such as `2030-01-07T14:00:00Z`. The `Z` means UTC.
+
+Change the timestamp to move the pause or set it to `null` to cancel. A manual status change leaves the schedule in place. Read back `deactivate_at` to confirm the change or cancellation, then check `status` after the scheduled time.
+
+### Resume and check delivery
+
+Send `PATCH` to the inbox URL with `{"status":"active"}` and check for a pending `deactivate_at`. Wait for a fresh `GET` to return `active` before restarting the worker. Use new, uniquely marked test mail between approved test inboxes to verify both directions. Match the new messages to their delivery notifications. Old mail or a repeated notification can't confirm that delivery resumed.
+
+## Inbox-scoped API keys
+
+Give each application a key restricted to its inbox with [explicit permissions](/advanced/permissions). Check that it can read its test inbox and can’t read a separate one. Keep key creation with the service that manages inboxes.

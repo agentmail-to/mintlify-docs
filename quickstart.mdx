@@ -1,13 +1,15 @@
 ---
 title: Quickstart
-description: Create an inbox, start sending, receiving, and replying to emails.
+description: Create an inbox for your agent and test that it can send, receive, and reply to email.
 ---
 
 <Visibility for="humans">
 
 
 <img src="/images/banners/start-quickstart.svg" alt="" noZoom />
-By the end of this page, your agent will have its own `@agentmail.to` email inbox to send and receive emails.
+AgentMail gives your agent an `@agentmail.to` address. You’ll use your regular email account to check that mail arrives in both directions.
+
+<span id="step-3-create-an-api-key" />
 
 ## 0. Get an API Key
 
@@ -23,39 +25,10 @@ export AGENTMAIL_BASE_URL="https://api.agentmail.to"
 ```
 
 ### Or sign up from the CLI
-Put your own email address in and you'll get a 6-digit code to verify.
 
-Until you verify, the inbox can only send to that one address, so an agent signing itself up should start by emailing its human to ask for the code.
+Follow [Agent onboarding](/agent-onboarding) to sign up once and save your key. Signup creates the agent's inbox, so skip step 2. Use an address outside `@agentmail.to` for the owner's verification email. The agent can email the owner and receive their reply before verification. Verify before sending to anyone else.
 
-```bash
-npm install -g agentmail-cli
-
-agentmail agent sign-up \
-  --human-email "you@example.com" \
-  --username "my-agent"
-
-export AGENTMAIL_API_KEY="<api_key from the response>"
-agentmail agent verify --otp-code "<6-digit code>"
-```
-
-Sign-up returns your credentials and an `instructions` field written for the agent doing the setup. The `api_key` is not shown again, so store it before anything else (values below abridged):
-
-```json Sample response
-{
-  "api_key": "am_us_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b",
-  "inbox_id": "my-agent@agentmail.to",
-  "email": "my-agent@agentmail.to",
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
-  "instructions": "Store the api_key now; it is not shown again. Until you verify, this inbox can send only to you@example.com. Email your human there for the 6-digit code, then run: agentmail agent verify --otp-code <code> ..."
-}
-```
-
-<Accordion title="Troubleshooting">
-
-- **The code expired.** The 6-digit code is valid for 24 hours. Once it expires, run `agentmail agent sign-up` again for a fresh one.
-- **Too many wrong attempts.** Verification locks after 10 wrong codes. Sign up again to restart.
-
-</Accordion>
+Repeating signup with the same owner address rotates your key. If the code expires, [request another with the same address](/agent-onboarding#verify-before-sending-to-others).
 
 ## 1. Install and authenticate
 
@@ -99,6 +72,8 @@ print(client.auth.me())
 </Accordion>
 
 ## 2. Create an inbox
+
+Already signed up through the CLI? Use the returned `inbox_id` and skip to [step 3](#3-test-sending-emails).
 
 An inbox is an email address your agent owns. It can receive mail sent to that address and send mail from it. One inbox is all you need for this walkthrough.
 
@@ -179,9 +154,9 @@ Both errors list up to three currently available variants of the name you asked 
 
 ## 3. Test sending emails
 
-Send an email from your new inbox to the email account you use every day (Gmail, Outlook, or any client). Give it a subject and a line of text.
+Send an email from your new inbox to the email account you use every day (Gmail, Outlook, or any client). For an unverified agent, use only the attached owner address. Give it a subject and a line of text.
 
-You should find this email in that account moments later, sent from your agent's address.
+Check the other account for mail from your agent’s address. A successful send response confirms that AgentMail accepted the request, but only the recipient can confirm receipt.
 
 <CodeGroup>
 
@@ -250,7 +225,7 @@ Mail from an `@agentmail.to` address carries a short "Sent via AgentMail" footer
 
 Open your normal email account (Gmail, Outlook, or any client) and send an email to the address in your new inbox's `email` field, for example `faircost773@agentmail.to`. Give it a subject and a line of text.
 
-You should find this email up top when you list all messages in your inbox.
+List messages in your agent’s inbox and look for the subject you used.
 
 <CodeGroup>
 
@@ -279,9 +254,9 @@ for message in messages.messages:
 
 </CodeGroup>
 
-Delivery usually completes within about two seconds, so listing right after you send normally shows the message.
+If the message hasn’t appeared yet, wait a little and list messages again.
 
-Messages come back newest first. The email you sent carries the `received` label, and its `from` is your own address:
+Messages come back newest first. Look for the `received` label and your external address in `from`:
 
 ```json Sample response
 {
@@ -305,7 +280,7 @@ Messages come back newest first. The email you sent carries the `received` label
 }
 ```
 
-The list returns a preview of each message. To read the full body, get the message by its `message_id`:
+The list returns message summaries. A summary can include a `preview`, but HTML-only mail may have none. To read the full body, get the message by its `message_id`:
 
 <CodeGroup>
 
@@ -348,8 +323,8 @@ print(message.text)
 
 <Accordion title="Troubleshooting">
 
-- **The email is not in the list.** Delivery usually completes within about two seconds. Wait a second and list again.
-- **You emailed the inbox from itself.** An inbox cannot mail its own address. Send from a different account, such as your personal email, so the message arrives as a received message.
+- **The email is not in the list.** Check the destination address and give the message time to arrive before listing again.
+- **You emailed the inbox from itself.** An inbox can receive mail from its own address. Send from a different account, such as your personal email, to test delivery from an external sender.
 - **The get by `message_id` fails.** A `message_id` contains `<`, `>`, and `@`. When you put it in an API URL by hand, URL-encode it. The SDKs and CLI handle this for you.
 
 </Accordion>
@@ -363,7 +338,7 @@ This is different from its `thread_id`:
 - **`message_id`** identifies one individual message: the one that arrived, or the reply. Every message has its own.
 - **`thread_id`** identifies the conversation that groups those messages together. The received message and your reply share the same `thread_id`.
 
-Fetching the [whole thread](/core/conversations) by its `thread_id` gives your agent the full conversation context in one call, instead of getting messages one by one. Messages come back oldest first, so the last element is the newest:
+Use the received message's `thread_id` to [read the conversation](/core/conversations#read-a-whole-thread). In a `message.received` webhook, you'll find it in `message.thread_id`. You get the newest page first. Within each page the messages run from oldest to newest, so the last message on the first page is the most recent.
 
 <CodeGroup>
 
@@ -390,6 +365,8 @@ print(newest.extracted_text or newest.text)
 ```
 
 </CodeGroup>
+
+For older messages, pass `next_page_token` back as `page_token` until there's no token left. To read the conversation from the beginning, reverse the order of the pages and keep the messages on each page in order.
 
 Now send the reply. It only needs the `message_id` of the message you are answering:
 
@@ -462,25 +439,33 @@ The reply returns a new `message_id` and the same `thread_id` as the message it 
 
 # Send, receive, and reply to email with an AgentMail inbox
 
-Provision an API key, create an `@agentmail.to` inbox, send mail from it, receive mail into it, and reply on the same thread. Run this walkthrough first to prove the full email loop before building anything else on AgentMail.
+If you signed up through the CLI or need to contact your owner, follow [Agent onboarding](/agent-onboarding) instead. Reuse the inbox from signup.
+
+With a new Console account, provision an API key, create an `@agentmail.to` inbox, send mail from it, receive mail into it, and reply on the same thread. Run this walkthrough first to prove the full email loop before building anything else on AgentMail.
 
 ## Do this
 
-1. Create an API key in the AgentMail Console at `https://console.agentmail.to/dashboard/api-keys`, then export it:
+### 0. Get an API key
+
+Create an API key in the AgentMail Console at `https://console.agentmail.to/dashboard/api-keys`, then export it:
 
    ```bash
    export AGENTMAIL_API_KEY="<API_KEY>"
    export AGENTMAIL_BASE_URL="https://api.agentmail.to"
    ```
 
-2. Confirm the key works:
+### 1. Confirm the key works
+
+Check which identity the key belongs to.
 
    ```bash
    curl "$AGENTMAIL_BASE_URL/v0/auth/me" \
      -H "Authorization: Bearer $AGENTMAIL_API_KEY"
    ```
 
-3. Create an inbox. From the response, save `inbox_id` (passed to every call below) and `email` (the address the inbox receives at):
+### 2. Create an inbox
+
+Create an inbox. From the response, save `inbox_id` (passed to every call below) and `email` (the address the inbox receives at):
 
    ```bash
    curl -X POST "$AGENTMAIL_BASE_URL/v0/inboxes" \
@@ -489,7 +474,9 @@ Provision an API key, create an `@agentmail.to` inbox, send mail from it, receiv
      -d '{ "display_name": "Support agent" }'
    ```
 
-4. Send a test email from the inbox to an external address you can read. The response returns the new `message_id` and the `thread_id` of the conversation it starts:
+### 3. Test sending emails
+
+Send a test email from the inbox to an external address you can read. The response returns the new `message_id` and the `thread_id` of the conversation it starts:
 
    ```bash
    curl -X POST "$AGENTMAIL_BASE_URL/v0/inboxes/<inbox_id>/messages/send" \
@@ -502,28 +489,34 @@ Provision an API key, create an `@agentmail.to` inbox, send mail from it, receiv
      }'
    ```
 
-5. From that external account, send an email to the inbox address in `email`. Then list messages, newest first. The incoming email carries the `received` label. Save its `message_id`:
+### 4. Test receiving emails
+
+From that external account, send an email to the inbox address in `email`. Then list messages, newest first. The incoming email carries the `received` label. Save its `message_id`:
 
    ```bash
    curl "$AGENTMAIL_BASE_URL/v0/inboxes/<inbox_id>/messages" \
      -H "Authorization: Bearer $AGENTMAIL_API_KEY"
    ```
 
-6. The list holds previews only. Read the full body with a get by `message_id`. URL-encode the `message_id`, the raw value contains `<`, `>`, and `@`:
+The list returns summaries with an optional `preview`. Get the full body by `message_id`. URL-encode the `message_id` because the raw value contains `<`, `>`, and `@`:
 
    ```bash
    curl "$AGENTMAIL_BASE_URL/v0/inboxes/<inbox_id>/messages/<message_id>" \
      -H "Authorization: Bearer $AGENTMAIL_API_KEY"
    ```
 
-7. For full conversation context in one call, fetch the whole thread by the `thread_id` from any message, send response, or webhook. Messages come back oldest first:
+Use the received message's `thread_id` to fetch the newest page of the conversation. A send response also includes `thread_id`. In a `message.received` webhook, use `message.thread_id`.
 
    ```bash
    curl "$AGENTMAIL_BASE_URL/v0/threads/<thread_id>" \
      -H "Authorization: Bearer $AGENTMAIL_API_KEY"
    ```
 
-8. Reply from the same `inbox_id` that received the email. The response returns a new `message_id` and the same `thread_id` as the message it answered:
+   For older pages, pass `next_page_token` as `page_token` until there's no token left. Reverse the order of the pages to read from the beginning. Messages within each page are already oldest first.
+
+### 5. Test replying to an email
+
+Reply from the same `inbox_id` that received the email. The response returns a new `message_id` and the same `thread_id` as the message it answered:
 
    ```bash
    curl -X POST "$AGENTMAIL_BASE_URL/v0/inboxes/<inbox_id>/messages/<message_id>/reply" \
@@ -549,8 +542,6 @@ Install: `npm install -g agentmail-cli` (CLI), `npm install agentmail` (TypeScri
 
 Imports: `import { AgentMailClient } from "agentmail"` in TypeScript. `from agentmail import AgentMail` and `from agentmail.inboxes import CreateInboxRequest` in Python. Both clients read `AGENTMAIL_API_KEY` when constructed with no arguments.
 
-CLI-only self sign-up: `agentmail agent sign-up --human-email "you@example.com" --username "my-agent"`, then `agentmail agent verify --otp-code "<6-digit code>"`.
-
 Full mapping for every operation: `/integrations/sdks-and-cli`.
 
 ## Facts
@@ -560,20 +551,20 @@ Full mapping for every operation: `/integrations/sdks-and-cli`.
 - Inbox usernames are first come, first served.
 - `POST /v0/inboxes/<inbox_id>/messages/send` and `POST /v0/inboxes/<inbox_id>/messages/<message_id>/reply` accept `text` and/or `html`, and both respond with `message_id` and `thread_id`.
 - A reply gets a new `message_id` and keeps the `thread_id` of the message it answers.
-- A `message_id` identifies one individual message. A `thread_id` identifies the conversation grouping the messages. Fetching a thread by `thread_id` returns the full conversation context in one call.
-- `GET /v0/inboxes/<inbox_id>/messages` returns messages newest first with `preview` text. Full bodies come from `GET /v0/inboxes/<inbox_id>/messages/<message_id>`.
+- A `message_id` identifies one individual message. A `thread_id` identifies the conversation grouping the messages. A [thread read](/core/conversations#read-a-whole-thread) returns the newest page first, with messages ordered oldest first within each page.
+- `GET /v0/inboxes/<inbox_id>/messages` returns message summaries newest first. The `preview` is optional. Full bodies come from `GET /v0/inboxes/<inbox_id>/messages/<message_id>`.
 - Messages the inbox sent carry the `sent` label. Messages the inbox received carry the `received` label.
-- Delivery usually completes within about two seconds. List again after a short wait if a fresh message is missing.
+- An inbox can receive mail from its own address. Use a separate account to test delivery to and from an external address. If a message is missing, wait a little and list again.
 - Mail from an `@agentmail.to` address carries a "Sent via AgentMail" footer on the Free and Agent plans. A custom domain or a paid plan sends without the footer.
-- `agentmail agent sign-up` returns `api_key`, `inbox_id`, `email`, `organization_id`, and an `instructions` field written for the agent. The `api_key` is not shown again, store it immediately.
-- Until `agentmail agent verify` succeeds, an inbox from CLI sign-up can send only to the `--human-email` address. The 6-digit code expires in 24 hours and locks after 10 wrong attempts. An expired code requires a fresh sign-up.
+- Agent signup returns `api_key`, `inbox_id` and `organization_id`. Store them durably. Repeating signup with the same human email rotates the key.
+- Use an address outside `@agentmail.to` for `--human-email`. The agent's inbox can still use `@agentmail.to`.
+- Until verification, send only to the attached owner. Without an owner the inbox is receive-only. After ten failed attempts, wait for the code to expire (24 hours from issue). Use `agentmail agent attach-human` with the same address after expiry to get a new code without rotating the key.
 
 ## Not supported
 
-- An inbox cannot mail its own address. Send the test email from a different account.
 - There is no `body` field on send or reply. Use `text` and/or `html`.
 - An `AGENTMAIL_BASE_URL` that already contains `/v0` does not work. CLI and SDK requests then hit `/v0/v0/...` and return `404 Not Found`.
-- The message list does not include full bodies, only previews.
+- Message summaries do not include full bodies. HTML-only mail may also lack a `preview`.
 - A raw `message_id` does not work unencoded in a hand-built URL. URL-encode the `<`, `>`, and `@` characters. The SDKs and CLI encode automatically.
 - The "Sent via AgentMail" footer cannot be removed on the Free and Agent plans while sending from an `@agentmail.to` address.
 
@@ -594,7 +585,7 @@ curl "$AGENTMAIL_BASE_URL/v0/auth/me" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-A success response confirms the key and the base URL. A `401` means the key is wrong, a `404` means the URL is wrong. For the full loop, the reply response repeating the received message's `thread_id` alongside a new `message_id` confirms send, receive, and reply all worked.
+A success response confirms the key and the base URL. A `401` means the key is wrong, a `404` means the URL is wrong. A new `message_id` with the original `thread_id` confirms that AgentMail accepted the reply in the same conversation. Check the external account to confirm receipt.
 
 ## Related
 

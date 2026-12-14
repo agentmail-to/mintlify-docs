@@ -1,6 +1,6 @@
 ---
 title: "Connect external mail tools: IMAP and SMTP"
-description: "Server settings, protocol limits, and working examples for using an AgentMail inbox with mail clients, libraries, and warm-up platforms over IMAP and SMTP."
+description: "Read and send email from your agent’s address in the mail app you already use."
 ---
 
 <Visibility for="humans">
@@ -11,7 +11,7 @@ description: "Server settings, protocol limits, and working examples for using a
 
 ## Connect any tool with the server settings
 
-Every AgentMail inbox is also a standard mailbox, open to any tool that accepts custom mail-server credentials. The same messages are reachable on every path:
+If your app lets you enter custom mail server settings, you can connect it to your AgentMail inbox. Use IMAP to read mail and SMTP to send it. Your agent can still use the API to work with the same messages.
 
 ```mermaid
 flowchart LR
@@ -22,6 +22,8 @@ flowchart LR
     tool -->|"SMTP port 465 or 587 (send)"| inbox
     agent -->|"API (read and send)"| inbox
 ```
+
+<span id="finding-your-credentials" />
 
 Both protocols use the same login:
 
@@ -35,6 +37,8 @@ Both protocols use the same login:
 | Encryption | SSL/TLS | SSL/TLS on `465`, STARTTLS on `587` |
 | Username | Full inbox address | Full inbox address |
 | Password | API key | API key |
+
+For a restricted key, use `inbox_read` for login and `message_read` for IMAP. Sync also needs `label_spam_read`, `label_trash_read`, `label_blocked_read` and `label_unauthenticated_read` because the event log can include any of those labels. Use `message_update` for flag changes, moves and copies, and `message_send` for SMTP.
 
 Encryption is required on every connection. Match the mode to the port:
 
@@ -65,7 +69,7 @@ IMAP login ok
 SMTP login ok
 ```
 
-Two ok lines confirm the hosts, ports, encryption modes, and credentials all work together. If a tool still fails after this passes, the problem is in the tool's form, so compare every field against the table.
+Two ok lines confirm login on ports `993` and `465`. If the inbox stays stale, check the IMAP `[ALERT]` response for missing permissions. Test sending and receiving separately.
 
 <Accordion title="Troubleshooting">
 When a connection fails, the error points at the value that is off:
@@ -118,7 +122,7 @@ imap.once("ready", () => {
           stream.on("data", (chunk) => (header += chunk.toString()));
           stream.once("end", () => {
             const parsed = Imap.parseHeader(header);
-            console.log(parsed.from[0], "|", parsed.subject[0]);
+            console.log(parsed.from?.[0] ?? "", "|", parsed.subject?.[0] ?? "");
           });
         });
       });
@@ -157,7 +161,7 @@ with imaplib.IMAP4_SSL("imap.agentmail.to", 993) as imap:
 
 Both tabs open the folder read-only, so fetching does not mark anything as seen.
 
-You get complete raw messages, headers and body included, the same messages the API returns.
+The TypeScript example fetches only the From and Subject headers. The Python example fetches the whole message with `RFC822`.
 
 ```text Sample output
 You <you@example.com> | Re: Quote for 40 units
@@ -170,7 +174,7 @@ The `Message-ID` header on each message is the value the API calls `message_id`,
 Two errors come up in practice:
 
 - `Mailbox not found` means the folder name does not match one of the five folders (usually a casing mismatch, such as `sent` instead of `Sent`).
-- A tool that shows zero or stale messages is reading a different folder or reusing an old session. Point it at `INBOX`, then trigger its sync or reconnect the account.
+- If login works but mail stays stale, check for a permissions alert. Point the tool at `INBOX`, then trigger its sync or reconnect the account.
 </Accordion>
 
 ## Send over SMTP
@@ -192,7 +196,7 @@ const inbox = "example@agentmail.to";
 const transporter = nodemailer.createTransport({
   host: "smtp.agentmail.to",
   port: 465,
-  secure: true, // for port 587 with STARTTLS: port: 587, secure: false
+  secure: true, // for port 587 with STARTTLS: port: 587, secure: false, requireTLS: true
   auth: {
     user: inbox,
     pass: process.env.AGENTMAIL_API_KEY!,
@@ -245,7 +249,7 @@ The server accepts the message with a `250` reply that names the new message's i
 250 Message queued as <010001a0345cce9e-47649bba-41fc-471d-b19c-2dee3108cfc0-000000@email.amazonses.com>
 ```
 
-That id is the message's `message_id` everywhere else in AgentMail. The message shows up in your message list with the `sent` label and in the IMAP `Sent` folder. Pass the id to the API to get the message or the `thread_id` of the conversation it started. The recipient's copy normally arrives within a few seconds. On the Free and Agent plans, mail from a shared `@agentmail.to` address carries a `Sent via AgentMail` footer.
+That id is the message's `message_id` everywhere else in AgentMail. The message shows up in your message list with the `sent` label and in the IMAP `Sent` folder. Pass the id to the API to get the message or the `thread_id` of the conversation it started. A `250` confirms acceptance. Check a separate recipient inbox to verify delivery. On the Free and Agent plans, mail from a shared `@agentmail.to` address carries a `Sent via AgentMail` footer.
 
 <Accordion title="Troubleshooting">
 A rejected send names the rule it broke:
@@ -332,10 +336,11 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - Encryption is required on every connection.
 - Username for both protocols: the full inbox address including its domain, for example `example@agentmail.to`.
 - Password for both protocols: an AgentMail API key.
+- For a restricted key, use `inbox_read` for login and `message_read` for IMAP. Sync also needs `label_spam_read`, `label_trash_read`, `label_blocked_read` and `label_unauthenticated_read` because the event log can include any of those labels. Use `message_update` for flag changes, moves and copies, and `message_send` for SMTP.
 - IMAP exposes five folders: `INBOX`, `Sent`, `Trash`, `Spam`, `Drafts`.
 - `INBOX` matches in any casing. `Sent`, `Trash`, `Spam`, and `Drafts` are exact names.
 - `Sent` holds every message the inbox sent, through the API or through SMTP.
-- IMAP returns complete raw messages, headers and body included, the same messages the API returns.
+- The `RFC822` fetch above returns the whole message. Request header fields alone if you only need the sender and subject.
 - The `Message-ID` header on an IMAP message is the value the API calls `message_id`. Use it through the API to reply in the message's thread or download its attachments.
 - Opening a folder read-only keeps fetches from marking messages as seen.
 - SMTP limit: 50 recipients per message, counting To, Cc, and Bcc together.
@@ -343,7 +348,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - SMTP sessions time out after 30 minutes. Open a connection per batch instead of holding one long term.
 - The SMTP From address must be the inbox address you authenticated as.
 - A successful SMTP send returns `250 Message queued as` followed by the new message's id. That id is the message's `message_id` everywhere else in AgentMail.
-- A message sent over SMTP appears in the message list with the `sent` label and in the IMAP `Sent` folder. The recipient's copy normally arrives within a few seconds.
+- A message sent over SMTP appears in the message list with the `sent` label and in the IMAP `Sent` folder. A `250` confirms acceptance. Check a separate recipient inbox to verify delivery.
 - On the Free and Agent plans, mail from a shared `@agentmail.to` address carries a `Sent via AgentMail` footer.
 - Clients that support IMAP IDLE get new mail pushed as it arrives. The server and client negotiate this automatically.
 
@@ -352,7 +357,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - Drafts cannot be created or managed over IMAP. The `Drafts` folder exists for client compatibility and stays empty. Create and manage drafts through the API.
 - SMTP cannot send from a From address other than the authenticated inbox.
 - The Google and Microsoft sign-in buttons in mail clients do not work for AgentMail addresses. They run OAuth flows for accounts at those providers. Pick the custom, other, or generic IMAP/SMTP account type.
-- Unencrypted connections are not accepted on any port. An unencrypted connection to port `465` stalls until it times out.
+- Login requires encryption. On port `587`, start in plain text and issue `STARTTLS` before login. An unencrypted connection to port `465` stalls until it times out.
 - A tool connected over SMTP alone can send but does not see replies. Enter the IMAP settings too when it needs reply detection or warm-up activity.
 
 ## Errors
@@ -364,7 +369,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 | TLS handshake error such as `wrong version number` | TLS | The encryption mode does not match the port, usually SSL/TLS selected for port `587`, which expects STARTTLS. | Use STARTTLS on `587`. Use SSL/TLS on `993` and `465`. |
 | Connection times out or is refused | TCP | The network cannot reach the server, usually a firewall blocking outbound `993`, `465`, or `587`. An unencrypted connection to `465` stalls the same way. | Allow outbound traffic on the port, and encrypt from the first byte on `465`. |
 | `Mailbox not found` | IMAP | The folder name does not match one of the five folders, usually a casing mismatch such as `sent` instead of `Sent`. | Use `INBOX`, `Sent`, `Trash`, `Spam`, or `Drafts` exactly. |
-| Zero or stale messages | IMAP | The tool is reading a different folder or reusing an old session. | Point the tool at `INBOX`, then trigger its sync or reconnect the account. |
+| Zero or stale messages | IMAP | A restricted key can log in but lack sync permissions. | Check `[ALERT]` for missing permissions. Point the tool at `INBOX`, then trigger its sync or reconnect the account. |
 | `550 5.1.8 Sender address rejected` | SMTP | The From address is not one this login can send as. | Set From to the inbox address you authenticated as. |
 | `452 4.5.3 Too many recipients` | SMTP | The message went past 50 recipients across To, Cc, and Bcc. | Keep each message at 50 recipients or fewer. |
 | `538 Error: Must issue a STARTTLS command first` | SMTP | The client tried to log in before encrypting on port `587`. | Turn on STARTTLS, or use port `465`. |
@@ -388,7 +393,7 @@ with smtplib.SMTP_SSL("smtp.agentmail.to", 465) as smtp:
     print("SMTP login ok")
 ```
 
-Two ok lines confirm the hosts, ports, encryption modes, and credentials all work together. If a tool still fails after this passes, the problem is in the tool's form, so compare every field against Facts.
+Two ok lines confirm login on ports `993` and `465`. If the inbox stays stale, check the IMAP `[ALERT]` response for missing permissions. Test sending and receiving separately.
 
 ## Related
 

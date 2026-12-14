@@ -1,6 +1,6 @@
 ---
 title: Control who can email your agent
-description: "Understand how AgentMail classifies inbound mail, narrow who gets through with allow and block lists, and inspect what was filtered."
+description: "Filter incoming email by sender and review what your agent skips."
 ---
 
 <Visibility for="humans">
@@ -11,20 +11,20 @@ description: "Understand how AgentMail classifies inbound mail, narrow who gets 
 
 ## Understand how inbound mail is classified
 
-Every email runs through these two checks:
+By default, AgentMail hides messages from blocked senders when your agent lists its mail. You can still retrieve those messages. Two checks can cause AgentMail to reject mail before it reaches the inbox.
 
-- a virus scan
-- DMARC, when the message fails it and the sender's policy asks receivers to enforce it (a policy of `quarantine` or `reject`)
+- AgentMail rejects messages that carry a virus.
+- DMARC checks whether the sender is authorized to use the domain in the From address. If the check fails, AgentMail looks at whether the domain asks receivers to quarantine or reject the message (a policy of `quarantine` or `reject`).
 
-A DMARC failure gets one more check: AgentMail validates the message's ARC chain, and when a trusted forwarder (google.com, microsoft.com, outlook.com, or icloud.com) sealed it, the original sender's authentication results replace the failing ones. Forwarding is what breaks SPF and DKIM in transit, so this is what lets mail auto-forwarded from a Gmail or Outlook account pass authentication.
+A DMARC failure gets one more check: AgentMail validates the message's ARC chain, and when a trusted forwarder (google.com, microsoft.com, outlook.com, or icloud.com) sealed it, the original sender's authentication results replace the failing ones. Forwarding can break SPF or DKIM, so this check can let forwarded mail pass.
 
 Rejected mail is never stored. No bounce goes back either, so the sender's mail server may still report the message as delivered.
 
-Everything else is delivered. Mail that passes every check shows up when you list messages, carrying just the `received` label. The remaining checks each add a label instead of rejecting:
+In an active inbox, mail that passes these checks appears in your list with `received` and `unread`. The remaining checks each add a label instead of rejecting:
 
 - `unauthenticated` means the sender could not be verified (usually, the sender has no SPF, DKIM, or DMARC set up).
 - `spam` means the message failed spam screening.
-- `blocked` means your lists reject the sender. The rest of this page covers these lists.
+- `blocked` means your lists block the sender. The rest of this page covers these lists.
 
 One message can collect several of these labels.
 
@@ -46,14 +46,14 @@ The list check picks one pair of lists per message:
 - A message that starts a fresh conversation is checked against the inbox's `receive` lists.
 - A message in a conversation your inbox has already sent into is checked against its `reply` lists.
 
-Empty `reply` lists accept every reply. An agent that emails people first keeps getting their answers even when its `receive` allow list admits almost no one.
+With no applicable `reply` entries, a restrictive `receive` allow list won’t block answers to mail your agent sent.
 
 ## Allow or block a sender
 
-By default, an inbox accepts mail from anyone. An entry defines who a list matches. An entry containing `@` matches that one address. Anything else is a domain and matches every address on it. What a match does depends on the list type:
+By default, an inbox accepts mail from anyone. An entry defines who a list matches. An entry containing `@` matches that one address. A bare domain matches every address on it. What a match does depends on the list type:
 
-- A `block` entry rejects matching senders and changes nothing else.
-- An `allow` entry changes the default. Once an allow list has any entry, only matching senders get through, and everyone else is blocked.
+- A matching inbound `block` entry adds the `blocked` label. The message stays in the inbox.
+- An `allow` entry changes the default. Once an allow list has any entry, mail from unmatched senders gets the `blocked` label.
 
 The calls here manage a single inbox. You can also create entries for a whole pod or organization, and they apply to every inbox inside. When several entries match one sender, the most specific wins:
 
@@ -111,13 +111,10 @@ client.inboxes.lists.create(
 
 You get back the stored entry for confirmation.
 
-Check `entry_type` to confirm how it will match, `email` for one address or `domain` for a whole domain. A missing `@` turns an address into a domain entry. 
-
-`scope_key` names the exact list the entry landed on (scope, id, direction, and type in one string).
+Check `entry_type` to confirm how it will match, `email` for one address or `domain` for a whole domain.
 
 ```json Sample response
 {
-  "scope_key": "inbox#example@agentmail.to#receive#block",
   "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
@@ -125,18 +122,18 @@ Check `entry_type` to confirm how it will match, `email` for one address or `dom
   "list_type": "block",
   "entry": "blocked-sender@example.com",
   "reason": "unwanted newsletter",
-  "entry_type": "email",                              // "email" for one address or "domain" for a whole domain
+  "entry_type": "email",
   "created_at": "2026-08-24T15:03:32Z"
 }
 ```
 
-To read or remove the entry later, you will pass `entry`, `direction`, and `type` back exactly as returned here.
+Use the returned `list_type` as the `type` parameter when listing or removing entries. To remove one, pass its `entry` too.
 
 <Accordion title="Troubleshooting">
 The create fails with any of these:
 
 - `400` `validation_error` means the entry parses as neither an email address nor a domain.
-- `403` `missing_permission` means your access credential cannot create entries.
+- `403` `missing_permission` means your access credential cannot create entries. Check `list_entry_create` and whether your organization needs verification.
 - `409` `conflict` means the entry already sits on the opposite list of this scope and direction. The error's `fix` field names the exact entry to remove first.
 </Accordion>
 
@@ -326,7 +323,7 @@ for message in messages.messages:
 
 Each flag needs the matching read permission on your API key, like `label_blocked_read` for `include_blocked`. Keys created without a permissions restriction hold them all.
 
-Filtered messages appear among the rest, newest first, and the extra label on each says why it was hidden. For a wrongly blocked message, `from` tells you which entry to remove:
+Filtered messages appear among the rest, newest first, and the extra label on each says why it was hidden. For a wrongly blocked message, check the address and domain in `from` against the applicable allow and block lists.
 
 ```json Sample response
 {
@@ -350,7 +347,7 @@ Filtered messages appear among the rest, newest first, and the extra label on ea
 }
 ```
 
-Fetch the full body with the message's `message_id` before deciding a message was a false positive. To rescue a false positive, remove its `spam`, `blocked`, or `unauthenticated` label with the update call. The message then shows in default listings. And when a message shows up nowhere even with every flag set, it was rejected before delivery rather than filtered (usually a DMARC failure under the sender's enforcing policy). Rejected mail is not stored, so the fix is on the sender: their domain needs working authentication records.
+Fetch the full body with the message's `message_id` before deciding a message was a false positive. To rescue a false positive, remove its `spam`, `blocked`, or `unauthenticated` label with the update call. Check for other hidden labels before listing again. If you still can’t find a message, check the inbox status, key permissions and every page. An empty result alone doesn’t establish that AgentMail rejected it.
 
 ## Next Steps
 
@@ -408,23 +405,29 @@ Full reference: `/integrations/sdks-and-cli`.
 
 ## Facts
 
+### Understand how inbound mail is classified
+
 - Two checks reject inbound mail outright: a virus scan, and a DMARC failure when the sender's policy is `quarantine` or `reject`. Rejected mail is never stored and no bounce goes back, so the sender's mail server may still report the message as delivered.
-- Before an enforcing DMARC failure drops a message, AgentMail validates the message's ARC chain. When a trusted forwarder (google.com, microsoft.com, outlook.com, or icloud.com) sealed it, the original sender's authentication results replace the failing ones. This is what lets mail auto-forwarded from a Gmail or Outlook account pass.
-- Everything not rejected is delivered. Mail that passes every check carries just the `received` label. The remaining checks add labels instead of rejecting: `unauthenticated` (the sender could not be verified), `spam` (failed spam screening), `blocked` (a list rejects the sender). One message can collect several.
+- Before an enforcing DMARC failure drops a message, AgentMail validates the message's ARC chain. When a trusted forwarder (google.com, microsoft.com, outlook.com, or icloud.com) sealed it, the original sender's authentication results replace the failing ones. This can let mail auto-forwarded from a Gmail or Outlook account pass.
+- In an active inbox, mail that passes these checks starts with `received` and `unread`. The remaining checks add labels instead of rejecting: `unauthenticated` (the sender could not be verified), `spam` (failed spam screening), `blocked` (a list blocks the sender). One message can collect several.
 - Messages labeled `spam`, `unauthenticated`, or `blocked` are hidden from message and thread listings by default.
-- A message that starts a fresh conversation is checked against the inbox's `receive` lists. A message in a conversation the inbox has already sent into is checked against its `reply` lists. Empty `reply` lists accept every reply.
+- A message that starts a fresh conversation is checked against the inbox's `receive` lists. A message in a conversation the inbox has already sent into is checked against its `reply` lists. With no applicable `reply` entries, lists won’t block replies.
 - An inbox has six lists: an `allow` and a `block` list for each of `receive` (new inbound mail), `reply` (replies), and `send` (outbound recipients). An entry lives on the allow or the block list of a direction, never both.
-- An entry containing `@` matches that one address and stores `entry_type` `email`. Anything else is a domain, matches every address on it, and stores `entry_type` `domain`.
-- A `block` entry rejects matching senders and changes nothing else. Once an allow list has any entry, only matching senders get through and everyone else is blocked. With no allow entries, an inbox accepts mail from anyone.
+- An entry containing `@` matches that one address and stores `entry_type` `email`. A bare domain matches every address on it and stores `entry_type` `domain`.
+- A matching inbound `block` entry adds the `blocked` label. The message stays in the inbox. Once an allow list has any entry, mail from unmatched senders gets the `blocked` label. With no allow entries, only matching block rules add `blocked`.
 - Entries can be created for a whole pod or organization, and they apply to every inbox inside. When several entries match one sender, the most specific wins: an inbox entry beats a pod entry, which beats an organization entry, and within one scope an exact address entry beats a domain entry.
 - The allow default applies across scopes: a single organization-wide `receive` allow entry blocks unmatched new senders for every inbox in the organization. An inbox-level allow for one address carves an exception into an organization-wide block on its domain.
 - Entries affect mail that arrives after they exist. Messages already in the inbox keep their labels. Removing an entry also only affects mail that arrives afterward.
 - Create: `POST /v0/inboxes/{inbox_id}/lists/{direction}/{type}` with required `entry` and optional `reason` (up to 1,024 characters, stored on the entry and returned whenever it is read).
-- The create response's `scope_key` names the exact list the entry landed on, scope, id, direction, and type in one string, like `inbox#example@agentmail.to#receive#block`. Use it when auditing entries across inbox, pod, and organization scopes.
 - Read: `GET /v0/inboxes/{inbox_id}/lists/{direction}/{type}` with optional `limit` and `page_token`. Entries return sorted alphabetically by `entry`, with `count` and a `next_page_token` when more remain.
-- Delete: `DELETE /v0/inboxes/{inbox_id}/lists/{direction}/{type}/{entry}` returns `204` with an empty body. Pass `entry`, `direction`, and `type` exactly as the create returned them, at the scope that owns the entry.
+- Delete: `DELETE /v0/inboxes/{inbox_id}/lists/{direction}/{type}/{entry}` returns `204` with an empty body. Use `list_type` for `type`, with the returned `direction` and `entry`, at the scope that owns the entry.
+
+### Provider-level suppression
+
+- Provider suppression can still prevent delivery after you remove a list entry. An allow entry cannot override a read-only suppression.
 - AgentMail keeps read-only suppression entries on the organization's `send` block list, added when a recipient hard-bounces, complains of spam, or unsubscribes. They show `read_only: true` when listed.
 - CLI sign-up seeds the organization's `send` allow list with the sign-up email address, so an unverified organization can email only that address. A send to anyone else fails with `403` `message_rejected`. Completing verification deletes the entry.
+- Check the inbox status, key permissions, hidden labels and every page. A missing message alone doesn’t prove rejection.
 - Filtered mail is stored. Message and thread listings return it with `include_blocked`, `include_spam`, `include_unauthenticated`, and `include_trash` (mail moved to trash with the `trash` label).
 - Each include flag needs the matching read permission on the API key, like `label_blocked_read` for `include_blocked`. Keys created without a permissions restriction hold them all.
 
@@ -442,7 +445,7 @@ Full reference: `/integrations/sdks-and-cli`.
 | Error | Status | Cause | Fix |
 | --- | --- | --- | --- |
 | `validation_error` | 400 | The entry parses as neither an email address nor a domain. | Send one address or one bare domain as `entry`. |
-| `missing_permission` | 403 | The credential cannot create entries, usually an organization from CLI sign-up that has not completed verification. Every key in the organization is gated until verification completes. | Complete verification. |
+| `missing_permission` | 403 | The credential cannot create entries. | Check `list_entry_create` and whether your organization needs verification. |
 | `conflict` | 409 | The entry already sits on the opposite list of this scope and direction. | Remove the entry named in the error's `fix` field first. |
 | `not_found` | 404 | On read: the inbox is not visible to the credential (mistyped `inbox_id`, or a key scoped to a different inbox). On delete: no such entry on this list (wrong direction or type, or the entry lives at another scope). | Check `inbox_id`, key scope, `direction`, `type`, and the owning scope. |
 | `cannot_delete` | 409 | The entry is one of AgentMail's read-only suppression entries. | Contact support@agentmail.cc. |
@@ -455,7 +458,7 @@ curl -s -w "\n%{http_code}\n" "https://api.agentmail.to/v0/inboxes/example@agent
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-A `200` with `count` and an `entries` array holding the new entry confirms the edit. Check the entry's `entry_type`: `email` matches one address, `domain` matches every address on the domain. A missing `@` turns an intended address entry into a domain entry.
+Before step 4, find the new entry in `entries`. Follow `next_page_token` until you find it or run out of pages. Check the entry's `entry_type`: `email` matches one address, `domain` matches every address on the domain. After deletion, list again and check that the entry is absent.
 
 ## Related
 

@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with eve"
 sidebarTitle: "eve"
-description: Use the AgentMail MCP server directly in eve to send and receive emails
+description: "Give your eve agent an email address and choose which actions need your approval."
 icon: "/images/logos/vercel.svg"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/vercel.svg"
 
 
 <img src="/images/banners/integration-eve.svg" alt="" noZoom />
-[eve](https://eve.dev) is Vercel's filesystem-first agent framework, where an agent is a directory of files. AgentMail plugs in as a single connection file in that directory. By the end of this page, your eve agent will create its own inbox, email you, and answer your reply in the same thread.
+Your [eve](https://eve.dev) agent can email you and answer your reply in the same conversation. AgentMail provides an inbox the agent can check on request. In Vercel's eve framework, one connection file tells the agent how to reach the email tools and when to ask for approval.
 
 ## 0. Get an API key and an eve project
 
@@ -65,7 +65,7 @@ Create an inbox for yourself, then send an email from it to you@example.com intr
 
 The email reaches that account moments later, from an `@agentmail.to` address that did not exist until you asked. The agent does the work with `agentmail__create_inbox` and `agentmail__send_message`.
 
-A prompt like this one, without a username, always works: AgentMail generates an address. You can also name the inbox in your prompt, but usernames are first come, first served.
+Omit the username to let AgentMail generate an address. Named usernames are first come, first served. Your plan's inbox limit still applies.
 
 <Accordion title="Troubleshooting">
 
@@ -139,7 +139,7 @@ An `approval` policy covers every tool the connection serves. To shrink what the
 
 # Wire an eve agent to AgentMail with one connection file
 
-Register AgentMail's hosted MCP server as an eve connection so the agent can create inboxes, send email, and reply in the same thread. eve is Vercel's filesystem-first agent framework, and AgentMail plugs in as a single file in the agent directory.
+Let an eve agent create its own inbox, send mail and reply in the same thread. In Vercel's eve framework, a single file in the agent directory registers AgentMail's hosted MCP server and can require approval for email actions.
 
 ## Do this
 
@@ -197,7 +197,7 @@ AgentMail SDK installs: `/integrations/sdks-and-cli`.
 - eve validates the connection at startup, so `npm run dev` and `eve build` fail fast on an empty header value.
 - `once()` asks the first time each tool runs in a session, then allows it for the rest of the session. `always()` asks before every call.
 - A gated call pauses the session on an approval prompt. Approve and the run resumes from that exact step. Deny and eve skips the tool and tells the model why.
-- A prompt without a username always works, because AgentMail generates an available address. Named usernames are first come, first served.
+- Omit the username to let AgentMail generate an address. Named usernames are first come, first served. Your plan's inbox limit still applies.
 - On a taken username, `agentmail__create_inbox` fails with a 403 that includes up to three available alternatives in `suggestions`, and the error returns to the model as the tool result, so the agent can pick one and retry on its own.
 - `agentmail__reply_to_message` replies to one specific received message, so the answer stays in its thread.
 

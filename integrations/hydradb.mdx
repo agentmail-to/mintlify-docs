@@ -1,0 +1,24 @@
+---
+title: "HydraDB"
+description: "Find an earlier decision in email even if you don’t remember the subject."
+---
+
+The HydraDB connector copies messages from an AgentMail inbox into a searchable database. You can search across conversations for a phrase and use the message and thread IDs to check the original email.
+
+## Sync one inbox
+
+Before importing mail, confirm you can share it with HydraDB. Check database access and retention. Include this separate copy in deletion requests and [expiry reviews](/advanced/message-expiry).
+
+Start with a [US test inbox](/quickstart) and a separate test database. The connector uses `api.agentmail.to` by default. Pick a synthetic message with a distinctive phrase such as “January review moved to Tuesday.” Save its message and thread IDs.
+
+1. Install `hydradb-agentmail-plugin==0.1.0` in a separate Python environment. It supplies the `agentmail-sync` command. Its Python module is named `agentmail`, which can conflict with the AgentMail Python SDK.
+2. Supply `AGENTMAIL_API_KEY` through your secret store. Use a [key limited to that inbox](/advanced/permissions) with message read access. Set `HYDRADB_API_KEY` and `HYDRADB_DATABASE` for the destination database.
+3. **Specify the inbox address.** Without an address or `AGENTMAIL_INBOX_ID`, the connector can enumerate accessible inboxes. Run `agentmail-sync test@example.com` with your own test address.
+
+## Check recall
+
+The command reports how many messages it synced. To check that your agent can find the decision, search the target database for “January review moved to Tuesday” with `query_apps` enabled. That option includes content imported from connected applications.
+
+Compare the returned IDs with the test message and thread. A match can include attachment names or shortened text, so check the original before relying on the content.
+
+Before scheduling imports, repeat the sync with the same test data and check for duplicates.

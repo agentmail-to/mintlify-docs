@@ -1,0 +1,113 @@
+---
+title: "Provision inboxes with SCIM"
+description: "Create and manage AgentMail inboxes from Okta or Microsoft Entra."
+---
+
+When you assign a user to AgentMail in your directory, the directory can create an inbox for that user. It sends changes through SCIM, a standard for keeping accounts in sync. Each SCIM user corresponds to one inbox.
+
+## Connect the directory
+
+Confirm that your organization can create inboxes through SCIM. Organizations with an inbox limit can be restricted to managing existing inboxes.
+
+**Check how your directory removes users before enabling automatic changes.** Deactivation can revoke inbox credentials and interrupt mail. A delete request permanently removes the inbox.
+
+Create a dedicated **Manage inboxes** key in [Console](https://console.agentmail.to). It grants `inbox_read`, `inbox_create`, `inbox_update` and `inbox_delete`. Keep it separate from keys your agents use to read mail.
+
+Use your [region’s API host](/advanced/eu-region). In the US, use `https://api.agentmail.to/v0/scim` for an organization. To limit provisioning to one customer’s group of inboxes, use `https://api.agentmail.to/v0/pods/{pod_id}/scim` with that pod’s ID and key.
+
+- **Okta.** Enable SCIM for the app. Under **Provisioning** > **Integration**, enter the connector base URL and choose `userName` as the identifier. Select HTTP header authentication with the key as a bearer token. Test the connector before enabling creation and updates.
+- **Microsoft Entra.** Add a non-gallery enterprise application. In automatic provisioning, enter the base URL as **Tenant URL** and the key as **Secret Token**. Test the connection and limit provisioning to assigned users.
+
+## Map one test user
+
+Map the inbox address and a permanent directory ID separately. That way a display name change won’t identify a different person. Replace the example address with one on a domain you can use.
+
+| SCIM field | Value |
+| --- | --- |
+| `userName` | `support-test@example.com`, the inbox address |
+| `externalId` | `test-01`, a stable directory ID. In Entra use `objectId`. |
+| `displayName` | `Support test`, the name shown on the inbox |
+| `active` | `true` for active users and `false` on deactivation |
+
+Assign one test user and check the address and display name in Console. To check the mapping over HTTP, set `AGENTMAIL_API_KEY` to the directory key. These examples use the US organization URL and the filter `externalId eq "test-01"`. Substitute your test user’s directory ID. Keep the returned account details private.
+
+<CodeGroup>
+
+```bash API
+set -euo pipefail
+curl -fsSG https://api.agentmail.to/v0/scim/Users \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  --data-urlencode 'filter=externalId eq "test-01"' |
+  jq '.Resources[] | {id, userName}'
+```
+
+```typescript TypeScript (HTTP)
+// Bun with zod@4.6.7
+import { z } from "zod";
+
+const key = process.env.AGENTMAIL_API_KEY;
+if (!key) throw new Error("Set AGENTMAIL_API_KEY");
+const url = new URL("https://api.agentmail.to/v0/scim/Users");
+url.searchParams.set("filter", 'externalId eq "test-01"');
+const response = await fetch(url, { headers: { Authorization: "Bearer " + key } });
+if (!response.ok) throw new Error(String(response.status));
+const user = z.object({ id: z.string(), userName: z.string() });
+const page = z.object({ Resources: z.array(user) }).parse(await response.json());
+for (const entry of page.Resources) console.log(entry.id, entry.userName);
+```
+
+```python Python (HTTP)
+# Python 3.12 with httpx
+import os
+import httpx
+
+response = httpx.get(
+    "https://api.agentmail.to/v0/scim/Users",
+    params={"filter": 'externalId eq "test-01"'},
+    headers={"Authorization": "Bearer " + os.environ["AGENTMAIL_API_KEY"]},
+)
+response.raise_for_status()
+for user in response.json()["Resources"]:
+    print(user["id"], user["userName"])
+```
+
+```go Go (HTTP)
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "net/http"
+    "net/url"
+    "os"
+    "time"
+)
+
+func main() {
+    filter := url.QueryEscape(`externalId eq "test-01"`)
+    endpoint := "https://api.agentmail.to/v0/scim/Users?filter=" + filter
+    req, err := http.NewRequest("GET", endpoint, nil)
+    if err != nil { panic(err) }
+    req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+    client := http.Client{Timeout: 20 * time.Second}
+    res, err := client.Do(req)
+    if err != nil { panic(err) }
+    defer res.Body.Close()
+    if res.StatusCode/100 != 2 { panic(res.Status) }
+    var page struct { Resources []struct{ ID, UserName string } }
+    if err := json.NewDecoder(res.Body).Decode(&page); err != nil { panic(err) }
+    for _, user := range page.Resources { fmt.Println(user.ID, user.UserName) }
+}
+```
+
+</CodeGroup>
+
+Match the returned address to the test user and save the SCIM `id` for updates.
+
+For a `409` conflict, check both the address and directory ID. Neither `userName` nor `externalId` can be renamed through a profile update.
+
+## Review removal behavior
+
+Setting `active` to false suspends the inbox. Inbound mail can be lost and inbox credentials revoked. Check organization and pod access separately. After reactivation, issue replacement credentials and verify delivery with expected test mail.
+
+Treat `DELETE /Users/{id}` as permanent removal. Never use it to pause an agent.

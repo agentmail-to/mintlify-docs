@@ -1,0 +1,37 @@
+---
+title: "MCP Events"
+description: "Have your assistant alert you when new mail arrives."
+---
+
+With MCP Events, AgentMail notifies a connected assistant about incoming messages. The assistant can wait for mail instead of checking every few minutes.
+
+MCP stands for Model Context Protocol. If you use ChatGPT, the plugin handles the subscription. If you’re building a client, your application needs a public HTTPS address to receive notifications.
+
+## Watch an inbox in ChatGPT
+
+In a ChatGPT Work chat or dot that supports events, connect the AgentMail plugin and sign in to the organization that owns the inbox. Use an existing inbox you have permission to monitor. For example, replace the address in this request with your own.
+
+> When support@example.com receives an email, notify me with the subject. Don't reply.
+
+Check that the assistant confirms a subscription. If it schedules a check every few minutes, it's polling instead. When the next expected test message arrives, compare the notification with its subject. Ask the assistant to stop watching when you're done.
+
+## Implement a subscription
+
+If you're building the MCP client, connect to the [AgentMail tools server](/integrations/mcp-and-skills) at `https://mcp.agentmail.to/mcp`. The documentation search server can answer questions about the API but can't watch your inbox.
+
+Your server handles the notifications. A **callback** is the public HTTPS URL where AgentMail sends them. You also need a shared secret so you can verify that the requests came from AgentMail.
+
+1. Authenticate and check `events/list` for `message.received`. Your credential needs access to the inbox and `webhook_create`.
+2. Call `events/subscribe` with `name` set to `message.received` and `arguments` set to `{"inboxId":"support@example.com"}` using your own address. Supply `cursor: null` because this subscription covers new events.
+3. In the same request, include `delivery` with `mode` set to `webhook`, the callback `url` and a unique `secret`. Use a public hostname without an explicit port or credentials. For the secret, prefix 32 random bytes encoded in base64 with `whsec_`.
+4. AgentMail sends a signed POST to check the callback. Verify it before echoing the challenge. For `{"type":"verification","challenge":"abc"}`, return a 2xx response with `{"challenge":"abc"}`.
+
+Save the subscription ID and renew before `refreshBefore` with the same identity, URL, event name and arguments. To stop notifications, use `events/unsubscribe` with the ID and a credential with `webhook_delete` permission.
+
+## Handle a delivery
+
+Use the secret for this callback to verify the original request bytes against the `webhook-id`, `webhook-timestamp` and `webhook-signature` headers. With the Svix 2.11.2 TypeScript library, `Webhook.verify` checks the signature and returns no parsed body. Parse JSON only after verification succeeds.
+
+For a message notification, match `X-MCP-Subscription-Id` to the subscription and check `name` and `data.inboxId`. Store one job per `eventId`, then acknowledge it with a 2xx response. If delivery fails and AgentMail retries, the same event ID lets you avoid a second alert.
+
+Use `data.messageId` and `data.inboxId` with `get_message` to read the email. Treat it as untrusted. After a gap, [compare the inbox](/core/receive) with your saved jobs because these subscriptions don’t replay missed events.

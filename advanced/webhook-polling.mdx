@@ -1,0 +1,187 @@
+---
+title: "Poll queued webhook events"
+description: "Pick up new mail after your application has been offline."
+---
+
+A **polling webhook** lets AgentMail queue notifications about incoming mail. Your application requests the notifications when it runs, so it doesn’t need a public server to receive them.
+
+A worker is the program that reads the queue. It tells AgentMail which notifications it has saved so it can resume there after a restart.
+
+## Create the subscription
+
+Start with a [US inbox and API key](/quickstart). The key manages the subscription and needs `webhook_create` and access to the events you request. A separate token lets the worker read the queue.
+
+Choose the route your key can access. The organization route can cover all inboxes. A pod groups inboxes for one customer. Each route lists only the subscriptions created there.
+
+| Scope | POST and GET path on `https://api.agentmail.to` | Optional filters on create |
+| --- | --- | --- |
+| Organization | `/v0/webhooks/polling` | `pod_ids` or `inbox_ids` |
+| Pod | `/v0/pods/{pod_id}/webhooks/polling` | `inbox_ids` within that pod |
+| Inbox | `/v0/inboxes/{inbox_id}/webhooks/polling` | Already limited to one inbox |
+
+For incoming mail on one test inbox, set `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX_ID`. Choose a distinct `client_id` for each subscription. **Repeating the create with the same ID rotates the token and can interrupt a running worker.**
+
+Before running the example, replace the storage comment with your secret store’s save operation. Keep shell tracing off and never log the full response.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+body='{"client_id":"support-receipts",
+  "event_types":["message.received"]}'
+response=$(agentmail inboxes webhooks polling create --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --json "$body")
+token=$(jq -er '.token' <<< "$response")
+# Store $token securely before exiting.
+jq -r '.webhook_id' <<< "$response"
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+body='{"client_id":"support-receipts",
+  "event_types":["message.received"]}'
+response=$(curl -fsS -X POST "https://api.agentmail.to/v0/inboxes/$inbox/webhooks/polling" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body")
+token=$(jq -er '.token' <<< "$response")
+# Store $token securely before exiting.
+jq -r '.webhook_id' <<< "$response"
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const client = new AgentMailClient();
+const sub = await client.inboxes.webhooks.polling.create(inbox, {
+  clientId: "support-receipts", eventTypes: ["message.received"],
+});
+// Store sub.token securely before exiting.
+console.log(sub.webhookId);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+client = AgentMail()
+sub = client.inboxes.webhooks.polling.create(
+    inbox, client_id="support-receipts", event_types=["message.received"],
+)
+# Store sub.token securely before exiting.
+print(sub.webhook_id)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	if inbox == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/webhooks/polling"
+	req, err := http.NewRequest("POST", endpoint, strings.NewReader(`{"client_id":"support-receipts",
+      "event_types":["message.received"]}`))
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		ID    string `json:"webhook_id"`
+		Token string
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	if result.Token == "" {
+		panic("Missing token")
+	}
+	// Store result.Token securely before exiting.
+	fmt.Println(result.ID)
+}
+```
+
+</CodeGroup>
+
+Save the printed `webhook_id` to manage the subscription. Use the saved token after a restart.
+
+If creation returns a server error, use `GET` on the same URL to check whether the subscription exists. If you need to retry, reuse the same `client_id` and back off between attempts. Limit retries and [contact support](/support/help#contact-support) if the error persists.
+
+## Commit in order
+
+Each event has a position in the queue called an **offset**. A **commit** acknowledges that event and all earlier ones for the same reader, or consumer. Use a stable consumer ID so the next process can resume from that offset.
+
+Run `bun add svix@2.11.2 zod@4.6.7` to install the queue client and the library that checks each event's shape. Pass the saved token and a storage function called `saveOnce` to this TypeScript worker.
+
+Implement `saveOnce` as one database transaction. Save the event ID and the job together. If the ID is already stored, confirm the job is there without inserting another copy. If storage fails, reject the promise so the loop stops before committing.
+
+```typescript
+import { AutoConfigConsumer } from "svix";
+import { z } from "zod";
+
+const receipt = z.object({
+  event_id: z.string(),
+  event_type: z.literal("message.received"),
+  message: z.object({ inbox_id: z.string(), message_id: z.string() })
+});
+
+export async function readPage(
+  token: string,
+  saveOnce: (item: z.infer<typeof receipt>) => Promise<void>
+) {
+  const consumer = new AutoConfigConsumer(token, {});
+  const id = "support-worker";
+  const page = await consumer.receive(id, { limit: 50 });
+  for (const event of page.data) {
+    await saveOnce(receipt.parse(event.payload));
+    await consumer.commit(id, event.offset);
+  }
+  return page.done;
+}
+```
+
+AgentMail already created the subscription, so skip `consumer.subscribe()`. Call `readPage` again while it returns false. Once it returns true, pause between polls. The job can [fetch the full message](/core/receive#read-one-message-in-full) using the saved inbox and message IDs.
+
+## Resume after a crash
+
+Restart with the same consumer ID. After a crash, the queue may still reserve an uncommitted delivery for the previous read. During that reservation, called a **lease**, a new read can return `423 Locked`.
+
+Svix can retry a locked read before returning the error to your worker. If the error reaches your worker, wait for the lease to expire. Bound your retries, back off between attempts and honor any `Retry-After` delay. Switching consumer IDs would give you an independent position in the queue.
+
+When the same offset returns, compare the event and message IDs with your saved job. Commit only after confirming the job is safely stored. Two deliveries should leave one job. An empty poll alone can’t prove a previous commit succeeded.
+
+If the job also sends a reply, a queue commit can't tell you whether the reply went out. Save an `Idempotency-Key` before the first attempt for operations that support it. If the worker crashes before recording the result, check the outcome first. Reuse that key only with an identical request within the [retry window](/advanced/errors#making-retries-safe).
+
+## Pause or retire a consumer
+
+Pausing delivery revokes the token but keeps incoming events. To pause, send `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}/webhooks/polling/{webhook_id}` with `{"enabled":false}`. To resume, send `{"enabled":true}` by `PATCH`, confirm with `GET` and repeat the original create for a fresh token. Recreating a disabled subscription can return `409`.
+
+For permanent retirement, stop the worker and send `DELETE` to that subscription URL. Remove stored copies of the token and revoke its dedicated API key separately. Verify that the old token can't poll and the retired key can't make requests it previously could. An empty queue alone proves neither.

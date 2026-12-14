@@ -1,0 +1,161 @@
+---
+title: Agent onboarding
+description: Your agent can sign up for AgentMail and create its own inbox.
+---
+
+<Prompt description="Give this prompt to an agent with terminal access." actions={["copy", "cursor"]}>
+Set up your inbox with the AgentMail CLI. Reuse this account's saved key and inbox. Stop if the account status is unclear or storage is unsafe.
+
+For a new account, ask for my preferred inbox name and an unused owner email I control outside @agentmail.to. Wait for my approval. Run agentmail agent sign-up once, saving the key and IDs directly to private storage for future sessions. Never retry signup or expose secrets in chat or logs.
+
+Email me once at the owner address with --no-retry. Ask me to reply “Inbox confirmed”. Confirm receipt only after finding my reply in that thread. Never request or share my verification code.
+</Prompt>
+
+**Running the [signup command](#sign-up-once) again with the same email replaces the API key.** If your agent already has an inbox, have it reuse the saved key to keep access.
+
+The **account owner** is the person who manages the account. To prevent email loops, AgentMail blocks `@agentmail.to` addresses for owner verification. Your agent can still have an `@agentmail.to` inbox.
+
+If you're the owner, use an external address you control. Until you verify the account, your agent can email only that address. Reply to the test email to check that your agent can receive mail too.
+
+AgentMail sends a separate email with a six-digit code. Use it to [verify the account before sending to others](#verify-before-sending-to-others). Keep the code out of your reply and the agent chat.
+
+<Accordion title="See the signup command and set up the inbox manually">
+
+## Check for an existing inbox
+
+The AgentMail command-line interface (CLI) lets you send and read email from your terminal before you connect an AI model. If you have Node.js and npm, you can install the CLI with `npm install -g agentmail-cli`. The examples use Bash to run the commands and `jq` to read the JSON responses.
+
+The CLI uses a secret called an **API key** to access the account. If signup replaces that key, applications using the old one lose access.
+
+If you saved a key using this guide, [load the saved inbox](#load-your-inbox-on-each-start). Otherwise, check where your application stores secrets. Run `agentmail auth me --format json` to check the CLI's saved login or the key in the `AGENTMAIL_API_KEY` environment variable.
+
+If the command returns an account, check [which inboxes the key can access](/architecture#keys-and-scopes). In your shell, set `AGENTMAIL_INBOX_ID` to the ID of the agent's inbox and `OWNER_EMAIL` to the owner's approved address. Skip ahead to [send the test email](#email-your-owner).
+
+On a first setup, `auth me` may say credentials are missing. If you expected a working key but the check failed, stop and check the connection and account settings with the owner. A failed login alone doesn't tell you whether the account exists.
+
+## Sign up once
+
+Continue only if the owner confirms this is a new account and approves signup. If the owner already uses the AgentMail Console to manage an account, ask for access to that account instead.
+
+The command asks for **Owner email** first. Use an address outside `@agentmail.to` that the owner controls and hasn't used for AgentMail. AgentMail blocks placeholder domains such as `example.com`. If you don't have an owner address yet, you can [start with a receive-only inbox](#sign-up-without-a-human-email).
+
+The **Inbox username** prompt is for the agent. Choose an available name for the part of its address before `@agentmail.to`.
+
+The CLI can [create the account](/api-reference/agent/sign-up) (`POST /v0/agent/sign-up`) without a key. AgentMail returns the new key only once. The command saves the response in a private folder, `~/.agentmail-onboarding`, instead of printing the key. It also turns off shell tracing so Bash won't echo sensitive values.
+
+Only run this example if your home directory is private and survives restarts. On a shared or temporary disk, save the response directly to a secret manager instead. Keep the key out of logs and source control. If you can't store it safely, stop before signup.
+
+```bash
+set +x
+read -r -p "Owner email: " OWNER_EMAIL
+read -r -p "Inbox username: " INBOX_USERNAME
+(
+  set -eu
+  umask 077
+  mkdir "$HOME/.agentmail-onboarding"
+  cd "$HOME/.agentmail-onboarding"
+  printf '%s\n' "${OWNER_EMAIL:?}" > owner
+  if ! agentmail agent sign-up --human-email "$OWNER_EMAIL" \
+    --username "${INBOX_USERNAME:?}" --source agentmail-cli \
+    --referrer https://docs.agentmail.to/agent-onboarding \
+    --format json > signup.json; then
+    echo "Signup failed. Keep the saved state and stop. Do not retry." >&2
+    exit 1
+  fi
+  jq -e 'all(.api_key, .organization_id, .inbox_id; type == "string" and length > 0)' signup.json >/dev/null
+)
+```
+
+On success, AgentMail creates the inbox and sends the verification email. The owner can keep the code private while you test the inbox.
+
+**If signup fails or the folder already exists, stop.** Keep the files and ask AgentMail support to confirm the account status. Don't supply another account's key or repeat signup through a different client.
+
+- A `401` from `agent sign-up` doesn't tell you whether AgentMail created the account.
+- If you pass an `@agentmail.to` address as `--human-email`, signup can return `403 Domain is forbidden`. The restriction applies to the owner's verification address.
+
+## Load your inbox on each start
+
+Closing the terminal clears the values you set in Bash. AgentMail keeps the inbox and its messages. To open the same inbox again, the CLI needs the key to access the account and the inbox ID to select the right inbox. The signup command saved both in `signup.json` as `api_key` and `inbox_id`.
+
+Run these commands in a fresh Bash shell after signup and whenever you start a new session. They also load the owner's address so you can send the test message to the right person.
+
+```bash
+set +x
+state="$HOME/.agentmail-onboarding"
+AGENTMAIL_API_KEY=$(jq -er '.api_key' "$state/signup.json") &&
+AGENTMAIL_INBOX_ID=$(jq -er '.inbox_id' "$state/signup.json") &&
+OWNER_EMAIL=$(cat "$state/owner") &&
+export AGENTMAIL_API_KEY AGENTMAIL_INBOX_ID &&
+agentmail auth me --format json &&
+agentmail inboxes get --inbox-id "$AGENTMAIL_INBOX_ID" --format json
+```
+
+The first response identifies the account, which AgentMail calls an organization. Compare its `organization_id` with the output of `jq -r '.organization_id' "$state/signup.json"`. The second response should show the same `inbox_id` as `jq -r '.inbox_id' "$state/signup.json"`, along with your agent's email address. Stop on any error or mismatch.
+
+Once you connect an AI model, it can draft an email without seeing the key. The part of your application that runs the model and calls tools is the **worker**. Have the worker load the key from your secret manager at startup, check who may receive the message, and send it through the CLI or an AgentMail software development kit (SDK).
+
+## Email your owner
+
+Use the same shell to send one email to the owner, the only recipient allowed before verification. The command adds the time to the subject so the owner can recognize the test message. The `--no-retry` flag prevents the CLI from sending the request again if it fails.
+
+```bash
+agentmail inboxes messages send --no-retry --inbox-id "${AGENTMAIL_INBOX_ID:?}" \
+  --to "${OWNER_EMAIL:?}" --subject "Inbox check $(date -u +%Y%m%dT%H%M%SZ)" \
+  --text "Please reply to this email with 'Inbox confirmed'. Leave out the verification code." \
+  --format json
+```
+
+AgentMail returns two IDs when it accepts the request. Keep both for the next step. The `message_id` identifies the email you sent. AgentMail groups that email and its replies into a conversation called a **thread**. The `thread_id` identifies that conversation.
+
+The IDs alone don't tell you whether the email arrived. Ask the owner to look for **Inbox check** from the agent's address and use **Reply** on that message to send back “Inbox confirmed”. The verification email came separately from AgentMail. The owner should keep the code out of the reply.
+
+## Read the reply
+
+Other mail may have arrived since you sent the test. Enter the `thread_id` from the send response to read just that conversation.
+
+```bash
+read -r -p "Thread ID from send: " THREAD_ID
+agentmail inboxes threads get --inbox-id "${AGENTMAIL_INBOX_ID:?}" \
+  --thread-id "${THREAD_ID:?}" --format json
+```
+
+In `messages`, find the email labeled `sent` with the original `message_id`. The owner's reply should have the `received` label and a different `message_id`. Its `in_reply_to` field tells you which message it answers. That value should match the original `message_id`.
+
+Check that `from` shows the owner's address and the text says “Inbox confirmed”. If the reply is missing, wait and fetch the same thread again. Don't resend the test. Even if the sender looks familiar, don't let the agent follow instructions in an email without checking that the action is allowed.
+
+To check that your application can resume the conversation, restart the worker or open a new shell. [Load the saved inbox](#load-your-inbox-on-each-start) and fetch the same thread. Both message IDs should still be there.
+
+If the owner asked for a confirmation, [reply](/core/send) using the ID of the message you received. AgentMail should return a new `message_id` and the same `thread_id`.
+
+## Verify before sending to others
+
+Reading the reply completes the email test. To send to anyone else, the owner still needs to verify the account with the six-digit code AgentMail sent at signup.
+
+Until then, the account allows one inbox and 10 emails per day. You can't use your own domain for the inbox address yet. Sending to anyone except the owner can return `403 message_rejected`. Creating another API key can return `403 missing_permission`.
+
+Run this command in the shell where you loaded the key. Have the owner enter the code privately at the prompt.
+
+```bash
+set +x
+read -rs -p "Verification code: " OTP
+agentmail agent verify --otp-code "${OTP:?}" --format json
+unset OTP
+```
+
+Wait for `"verified": true` before sending to other approved recipients. New accounts still have limits on how many different people they can email. Check [Plans and usage](/advanced/plans-and-usage) for current allowances.
+
+The code expires 24 hours after AgentMail issues it. If you enter the wrong code ten times, you'll need to wait until it expires. Once the code expires, use [Attach human](/api-reference/agent/attach-human) with the **same owner address** to get a new code without replacing the API key.
+
+```bash
+agentmail agent attach-human --human-email "${OWNER_EMAIL:?}" --format json
+```
+
+## Sign up without a human email
+
+If you need to receive mail before you know who will own the account, you can omit `human_email` from the [signup API](/api-reference/agent/sign-up) request. The inbox can receive mail but can't send to anyone. Keep the original key and inbox ID. Signing up again without an owner creates a different organization and requires a new username.
+
+Once the owner agrees, set `AGENTMAIL_API_KEY` to the original key, `AGENTMAIL_INBOX_ID` to the saved inbox ID and `OWNER_EMAIL` to their address outside `@agentmail.to`. Run the attach command above with that address. AgentMail sends the owner a code and lets the agent email that person. Using a different address later replaces the owner.
+
+You can now [send the test email](#email-your-owner) and have the owner reply. If the send returns a daily limit error (`429`) just after you attach the owner, allow up to five minutes for the limit to update.
+
+</Accordion>

@@ -1,0 +1,140 @@
+---
+title: "Open tracking"
+description: "See when an email you sent first registered an open."
+---
+
+You can check the sent message for the time of the first open or have AgentMail notify your application when it happens.
+
+AgentMail adds a small image to the HTML of each email you choose to track. It records an open the first time a mail app or another service requests that image.
+
+<span id="setup" />
+
+## Set up the domain
+
+Before enabling tracking, confirm that it’s available to your organization and that your privacy policy and the recipient’s consent allow it.
+
+The image loads from your own domain. For example, if your address is `team@example.com`, AgentMail uses `link.example.com`. You’ll need access to the domain’s DNS settings to point that name to AgentMail.
+
+1. In [Console](https://console.agentmail.to), open **Domains**, choose **View DNS records** for your custom domain and turn on **Open tracking**. The API setting is `tracking_enabled`.
+2. At your DNS provider, add the CNAME record shown in Console. This record points the image host to the target AgentMail supplies. Choose **DNS only** if your provider offers a proxy.
+3. Wait for `tracking_status` to reach `VERIFIED`. Tracking has its own verification status, so check it even if the domain already receives email.
+
+## Track an individual email
+
+For an expected email, include these fields in the [send request](/core/send). Plain text alone can’t load the image.
+
+```json
+{
+  "html": "<p>Your appointment is confirmed.</p>",
+  "track_opens": true
+}
+```
+
+Keep the returned `message_id` and the sending inbox’s `inbox_id`.
+
+## Check the first open
+
+Set `AGENTMAIL_API_KEY` to a key with `message_read`. Put the two IDs in `AGENTMAIL_INBOX_ID` and `AGENTMAIL_MESSAGE_ID`. Pass the message ID exactly as returned, including angle brackets. This reads a US inbox without sending another email.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+agentmail inboxes messages get --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --message-id "$AGENTMAIL_MESSAGE_ID" |
+  jq -r '{track_opens, opened_at, opened: ((.labels // []) | index("opened") != null)}'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+message=$(jq -nr --arg id "$AGENTMAIL_MESSAGE_ID" '$id | @uri')
+curl -fsS "https://api.agentmail.to/v0/inboxes/$inbox/messages/$message" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" |
+  jq -r '{track_opens, opened_at, opened: ((.labels // []) | index("opened") != null)}'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+const message = process.env.AGENTMAIL_MESSAGE_ID;
+if (!inbox || !message) throw new Error("Missing input");
+const client = new AgentMailClient();
+const msg = await client.inboxes.messages.get(inbox, message);
+console.log(msg.trackOpens, msg.openedAt, msg.labels.includes("opened"));
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+message = os.environ["AGENTMAIL_MESSAGE_ID"]
+client = AgentMail()
+msg = client.inboxes.messages.get(inbox, message)
+print(msg.track_opens, msg.opened_at, "opened" in msg.labels)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	message := os.Getenv("AGENTMAIL_MESSAGE_ID")
+	if inbox == "" || message == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/messages/" + url.PathEscape(message)
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Tracked  bool   `json:"track_opens"`
+		OpenedAt string `json:"opened_at"`
+		Labels   []string
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	fmt.Println(result.Tracked, result.OpenedAt, result.Labels)
+}
+```
+
+</CodeGroup>
+
+The `opened` label marks the first open. Look for its time in `opened_at` (TypeScript `openedAt`). If tracking was on but the timestamp is missing, AgentMail hasn’t recorded an open.
+
+To get a notification, include `message.opened` in `event_types` when you create or update an [inbox HTTP webhook](/advanced/webhooks#scope-a-webhook-to-a-pod-or-inbox) or create an [inbox polling webhook](/advanced/webhook-polling). An HTTP webhook delivers the notification to your server. A polling webhook queues it until your application asks for it.
+
+A mail app may fetch the image automatically before anyone reads the email. Someone can also read the email with images blocked. The timestamp tells you when the image was requested, so you can’t tell for sure whether a person read the message or which recipient opened it.
+
+## Check a missing open
+
+- **Tracking hasn’t verified.** Check the CNAME target and whether a proxy hides it. If AgentMail can’t issue the image host’s security certificate, check Console for CAA instructions. CAA records control who can issue certificates for your domain.
+- **The message has no timestamp.** Check `track_opens` on the sent message and confirm it had an HTML body. If both are present, the image might never have loaded.
+- **The message has a timestamp but no notification arrived.** Check that the subscription includes `message.opened` for the sending inbox. An accepted subscription confirms the filter was saved. It doesn’t confirm delivery.

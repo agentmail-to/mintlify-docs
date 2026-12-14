@@ -1,6 +1,6 @@
 ---
 title: "Receive email"
-description: "List the messages an inbox received, read full bodies, download attachments, and choose what your agent sees."
+description: "Read mail sent to your agent and download the files that came with it."
 ---
 
 <Visibility for="humans">
@@ -9,37 +9,74 @@ description: "List the messages an inbox received, read full bodies, download at
 <img src="/images/banners/core-receive.svg" alt="" noZoom />
 <Info>If you don't have an API key yet, follow the [Quickstart](/quickstart) first.</Info>
 
+Your AgentMail inbox can receive mail as soon as you create it. Send a message to its address from another account to try it out.
+
+<span id="signatures" />
+
+To set or remove a [signature](/core/inboxes#signatures), update the inbox settings.
+
 ## List all messages in an inbox
 
-You can start receiving emails right after you have created an inbox. Results include sent and received mail alike, newest first.
+By default, AgentMail lists incoming and outgoing messages together, newest first. Filter by the `received` label to see only incoming mail.
 
-Each entry is a summary: who sent it, who got it, the subject, its labels, and a `preview` of the body. That is usually enough for your agent to triage without fetching anything else. When your agent needs a whole conversation, fetch [threads](/core/conversations) instead of stitching messages together. One call returns the full exchange in order.
+<span id="searching-messages" />
 
-`inbox_id` is the only required input. The optional parameters filter and page the results, full list below the code.
+Each entry is a summary: who sent it, who got it, the subject, its labels, and a `preview` when available. That is usually enough for your agent to triage. Use [search](/core/conversations#search-threads-and-messages) to find a word in the body. A hit shows where it matched. To read the full text, [get the message](#read-one-message-in-full) or [read the thread](/core/conversations#read-a-whole-thread) for context.
+
+`inbox_id` is the only required input. To read every page, keep the filters the same and pass back `next_page_token` as `page_token` until there's no token left. The shell examples use Bash and jq.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes messages list \
-  --inbox-id "example@agentmail.to"
+(
+  set -e
+  args=()
+  while true; do
+    page=$(agentmail inboxes messages list --format json \
+      --inbox-id "example@agentmail.to" "${args[@]}")
+    jq -r '.messages[].message_id' <<< "$page"
+    token=$(jq -r '.next_page_token // empty' <<< "$page")
+    [[ -n "$token" ]] || break
+    args=(--page-token "$token")
+  done
+)
 ```
 
 ```bash API
-curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages" \
-  -H "Authorization: Bearer $AGENTMAIL_API_KEY"
+(
+  set -e
+  args=()
+  while true; do
+    page=$(curl -fsSG "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages" \
+      -H "Authorization: Bearer $AGENTMAIL_API_KEY" "${args[@]}")
+    jq -r '.messages[].message_id' <<< "$page"
+    token=$(jq -r '.next_page_token // empty' <<< "$page")
+    [[ -n "$token" ]] || break
+    args=(--data-urlencode "page_token=$token")
+  done
+)
 ```
 
 ```typescript TypeScript
-const messages = await client.inboxes.messages.list("example@agentmail.to");
-for (const message of messages.messages) {
-  console.log(message.messageId, message.from, message.subject);
-}
+let pageToken: string | undefined;
+do {
+  const page = await client.inboxes.messages.list("example@agentmail.to", { pageToken });
+  for (const message of page.messages) {
+    console.log(message.messageId, message.from, message.subject);
+  }
+  pageToken = page.nextPageToken;
+} while (pageToken);
 ```
 
 ```python Python
-messages = client.inboxes.messages.list(inbox_id="example@agentmail.to")
-for message in messages.messages:
-    print(message.message_id, message.from_, message.subject)
+page_token = None
+while True:
+    page = client.inboxes.messages.list(inbox_id="example@agentmail.to", page_token=page_token)
+    for message in page.messages:
+        print(message.message_id, message.from_, message.subject)
+    page_token = page.next_page_token
+    if not page_token:
+        break
 ```
 
 </CodeGroup>
@@ -54,11 +91,11 @@ for message in messages.messages:
 | `from`, `to`, `subject` | string[] | Match against the sender, any recipient (`to`, `cc`, or `bcc`), or the subject. Repeatable, and every value must match. |
 | `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash` | boolean | Also return messages those labels normally hide. See [Choose which messages you list](#choose-which-messages-you-list). |
 
-The `from`, `to`, and `subject` filters match whole words and word prefixes, not fragments in the middle of a word: `subject=metrics` finds "Weekly metrics report", `subject=etrics` finds nothing.
+For example, `subject=metrics` finds "Weekly metrics report".
 
 `count` is the number of messages in the current page. When more remain, the response includes a `next_page_token`. The `labels` on each entry tell you which direction the message went:
 
-- `received` arrived from outside
+- `received` marks incoming mail
 - `sent` went out from this inbox
 
 ```json Sample response
@@ -92,6 +129,10 @@ The `from`, `to`, and `subject` filters match whole words and word prefixes, not
 }
 ```
 
+`timestamp` is when the message was sent or drafted. `created_at` is when AgentMail created its record, and `updated_at` is when that record last changed. A label change can move `updated_at` without a new email arriving.
+
+For several known message ids from one inbox, [batch get](/api-reference/inboxes/messages/batch-get) returns metadata in request order for up to 500 distinct ids. Send the raw ids in `message_ids`. Compare the returned ids with your list if `count` is below `limit`. Missing ids, messages in another inbox and messages your key can't read are skipped. For bodies, get just the messages you need.
+
 You will use `message_id` for everything that follows on this page: reading the message in full, downloading its attachments, and replying. `attachments[].attachment_id` is the other half of the download call, and `thread_id` groups the message with the rest of its conversation.
 
 <Accordion title="Troubleshooting">
@@ -103,15 +144,15 @@ When a listing fails or an email seems to be missing:
   - `before` or `after` that is not a full timestamp
   - a `from`, `to`, or `subject` value made only of digits, which is read as a number. Include a non-digit character.
 - An email that arrived can still be hidden if it carries `spam`, `blocked`, `unauthenticated`, or `trash`. Pass the matching include flag to see it.
-- Delivery takes about two seconds. If a fresh email is not there, wait a moment and list again.
-- An inbox cannot mail its own address, so a test email sent from the inbox to itself does not arrive.
+- A new message can appear before a label filter finds it. Try listing without `labels` and look for the `received` label on the matching message.
+- An inbox can receive its own mail. To test delivery end to end, send from a separate address with a unique subject and check for the matching body.
 </Accordion>
 
 ## Read one message in full
 
-The `preview` is the first 200 characters of the plain-text body, with no formatting.
+When present, `preview` contains up to the first 200 characters of the plain-text body.
 
-To act on a message, get it by its `inbox_id` and `message_id`; the response is the full summary plus the complete body.
+To act on a message, get it by its `inbox_id` and `message_id`. For curl, set `MESSAGE_ID` to the entire id, including the angle brackets.
 
 <CodeGroup>
 
@@ -122,13 +163,13 @@ agentmail inboxes messages get \
 ```
 
 ```bash API
-curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<message_id>" \
+curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
 ```typescript TypeScript
 const message = await client.inboxes.messages.get("example@agentmail.to", "<message_id>");
-console.log(message.extractedText ?? message.text ?? message.html);
+console.log(message.extractedText || message.text || message.html);
 ```
 
 ```python Python
@@ -170,7 +211,7 @@ For replies, read `extracted_text` first so your agent sees what the sender just
 To answer this message, pass its `message_id` to the [reply call](/core/send#reply-to-a-message), from the same `inbox_id` that received it. `in_reply_to` and `references` hold the ids of earlier messages in the chain, useful when you need to know which message this one answers.
 
 <Accordion title="Troubleshooting">
-- **An unencoded `message_id` in the API path fails with a `400`.** The id contains `<`, `>`, and `@`; URL-encode it when you build the path by hand.
+- **An unencoded `message_id` can break the API path.** The id contains `<`, `>`, and `@`; URL-encode it when you build the path by hand.
 - **A `404` with "Message not found"** means the id does not match a message visible to your key (usually, the message lives in a different inbox than the one in the request, since a message is addressed by its `inbox_id` and `message_id` together).
 </Accordion>
 
@@ -191,7 +232,7 @@ curl -o weekly-metrics.csv "<download_url from the response>"
 ```
 
 ```bash API
-curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<message_id>/attachments/<attachment_id>" \
+curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')/attachments/<attachment_id>" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
@@ -273,18 +314,22 @@ unread = client.inboxes.messages.list(
 
 </CodeGroup>
 
-Each system label tells you how a message arrived:
+These labels tell you how a message arrived or what happened to it:
 
 | Label | Meaning for inbound mail | Listed by default |
 | --- | --- | --- |
-| `received` | Arrived from outside. Messages the inbox sent carry `sent` instead. | Yes |
+| `received` | Incoming mail. The outgoing copy carries `sent`. | Yes |
 | `unread` | Not handled yet. Every received message starts with it. | Yes |
 | `spam` | Failed spam screening on arrival. | Only with `include_spam` |
 | `blocked` | The sender is barred by your [inbound rules](/core/inbound-control). | Only with `include_blocked` |
 | `unauthenticated` | Could not be verified as coming from its claimed sender (usually, the sender has no SPF, DKIM, or DMARC set up). | Only with `include_unauthenticated` |
 | `trash` | Moved to trash. You add this label yourself with the update call below. | Only with `include_trash` |
 
+To see only trashed mail, combine `labels=trash` with `include_trash=true`. The flag lets trashed mail appear, and the label filters out everything else. Include each hidden category you need on every page. Along with `message_read`, a restricted key needs the corresponding `label_spam_read`, `label_blocked_read`, `label_unauthenticated_read` or `label_trash_read` permission. In the CLI, use `--include-trash true`. In Python, use `include_trash=True`, and in TypeScript, `includeTrash: true`. Search has no include flags.
+
 What gets rejected before delivery, the ARC fallback that keeps forwarded Gmail and Outlook mail working, and the API-key permissions behind the include flags are all covered in [how inbound mail is classified](/core/inbound-control#understand-how-inbound-mail-is-classified).
+
+<span id="marking-messages-as-read" />
 
 Once your agent has handled a message, mark it so the next `unread` poll skips it:
 
@@ -298,7 +343,7 @@ agentmail inboxes messages update \
 ```
 
 ```bash API
-curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<message_id>" \
+curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "remove_labels": ["unread"] }'
@@ -331,6 +376,34 @@ The update returns the message's new label state:
 
 Remove `unread` only after the work is done. If your agent crashes mid-task, the message stays in the next poll instead of getting lost.
 
+<span id="pausing-an-inbox" />
+
+## Pause and resume an inbox
+
+To stop mail without giving up the address, use [Update Inbox](/api-reference/inboxes/update) with `inbox_update` permission. Set `status` to `deactivated` to pause and `active` to resume. An `inactive` inbox can still send and receive.
+
+While the inbox is deactivated, new sends fail with `403` (`inbox_deactivated`). A scheduled draft due during the pause fails and won’t retry on resume. Incoming mail is neither delivered nor bounced. You won’t receive a `message.received` event for it or get the mail later.
+
+Existing messages, drafts and API keys stay in place. Even an inbox-scoped key with `inbox_update` can reactivate its inbox. To retire a worker, stop its jobs, revoke its dedicated key and [delete its polling webhook](/advanced/webhooks#read-queued-events). Check that the old key can no longer read a previously accessible message.
+
+### Scheduling a pause
+
+Set `deactivate_at` to a future timestamp on create or update. On update, use an organization or pod key. An inbox key gets `403` for a schedule change. AgentMail returns the time in UTC and clears it when the pause takes effect, usually within about five minutes of that time. A manual status change leaves the schedule in place. Move it by setting a new time or cancel it with `null`.
+
+For example, schedule a pause for tomorrow and check the time on the inbox.
+
+```typescript TypeScript
+const inboxId = "example@agentmail.to";
+const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000);
+await client.inboxes.update(inboxId, { deactivateAt: tomorrow });
+const inbox = await client.inboxes.get(inboxId);
+console.log(inbox.deactivateAt);
+```
+
+### Check delivery after you resume
+
+Check the inbox returned by the update. An active inbox can omit `status`. If the next read still shows `deactivated` with an older `updated_at`, wait briefly and read again before retrying the update. Confirm that the inbox is no longer `deactivated` and check for a pending `deactivate_at`. Send a new message with a unique subject from another test inbox, confirm the matching message and, if subscribed, its event, then reply and check the reply in the other inbox. An old unread message can’t confirm that delivery resumed.
+
 ## Next Steps
 
 <CardGroup cols={2}>
@@ -350,6 +423,8 @@ Remove `unread` only after the work is done. If your agent crashes mid-task, the
 
 Listing an inbox returns message summaries for triage, getting a message by id returns the full body, and the attachment call returns download links. Use this to poll an inbox and act on incoming mail.
 
+To set or remove a [signature](/core/inboxes#signatures), update the inbox settings.
+
 ## Do this
 
 1. List the messages that still need handling:
@@ -359,19 +434,21 @@ curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages?labels=u
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-2. Read one message in full. URL-encode the `message_id` from the listing:
+Repeat with `curl -G` and `--data-urlencode "page_token=$token"`, keeping `labels=unread` until `next_page_token` is absent. Finish paging before removing labels. For hidden mail, add the matching include flags to every page.
+
+2. Read one message in full. Set `MESSAGE_ID` to the full raw id from the listing. jq encodes it for the path.
 
 ```bash
-curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<url_encoded_message_id>" \
+curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-Read the body from `extracted_text` (new content only, quoted history stripped), then fall back to `text`, then `html`.
+For the latest reply, read the body from `extracted_text` (new content only, quoted history stripped), then fall back to `text`, then `html`. For markup, try `extracted_html` before `html`.
 
 3. Download an attachment listed in the message's `attachments` array:
 
 ```bash
-curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<url_encoded_message_id>/attachments/<attachment_id>" \
+curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')/attachments/<attachment_id>" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 # fetch the returned download_url with any HTTP client, no Authorization header needed
 ```
@@ -379,7 +456,7 @@ curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<url_enc
 4. After the work is done, mark the message so the next `unread` poll skips it:
 
 ```bash
-curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<url_encoded_message_id>" \
+curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "remove_labels": ["unread"] }'
@@ -397,42 +474,69 @@ npm install -g agentmail-cli # CLI
 - Get one message: TypeScript `client.inboxes.messages.get(inboxId, messageId)`, Python `client.inboxes.messages.get(inbox_id=..., message_id=...)`, CLI `agentmail inboxes messages get --inbox-id ... --message-id ...`
 - Get attachment links: TypeScript `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)`, Python `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)`, CLI `agentmail inboxes messages get-attachment`
 - Update labels: TypeScript `client.inboxes.messages.update(inboxId, messageId, { removeLabels: ["unread"] })`, Python `client.inboxes.messages.update(inbox_id=..., message_id=..., remove_labels=["unread"])`, CLI `agentmail inboxes messages update --remove-labels unread`
+- Batch metadata: TypeScript `client.inboxes.messages.batchGet(inboxId, { messageIds })`, Python `client.inboxes.messages.batch_get(inbox_id=inbox_id, message_ids=message_ids)`, CLI `agentmail inboxes messages batch-get --inbox-id ... --message-ids ...` (repeat the id flag).
 
 The SDKs and CLI URL-encode `message_id` automatically. Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 ## Facts
 
+### List all messages in an inbox
+
 - `GET https://api.agentmail.to/v0/inboxes/{inbox_id}/messages` lists sent and received messages alike, newest first. `ascending=true` returns oldest first.
+- `timestamp` is when the message was sent or drafted. `created_at` and `updated_at` track creation and last modification of its record.
+- Search returns highlights. `POST /v0/inboxes/{inbox_id}/messages/batch-get` takes up to 500 unique `message_ids` and returns metadata in request order, without bodies. Compare ids when `count` is below `limit`. Missing, cross-inbox and restricted ids are omitted.
 - List parameters: `limit`, `page_token`, `labels`, `before`, `after`, `from`, `to`, `subject`, `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash`.
 - A listed message must carry every label passed in `labels`. `before` and `after` take full RFC 3339 timestamps like `2026-08-24T00:00:00Z`.
 - The `from`, `to`, and `subject` filters are repeatable and every value must match. The `to` filter matches recipients in `to`, `cc`, or `bcc`.
-- `from`, `to`, and `subject` match whole words and word prefixes. `subject=metrics` finds "Weekly metrics report". `subject=etrics` finds nothing.
+- For example, `subject=metrics` finds "Weekly metrics report".
 - A list response carries `count` (messages in the current page) and, when more remain, `next_page_token`. Pass `next_page_token` as `page_token` to resume.
 - `limit` above 100 fails validation when the request also has a `labels`, `from`, `to`, or `subject` filter.
-- `preview` is the first 200 characters of the plain-text body, with no formatting.
+- `preview` is optional and contains up to the first 200 characters of the plain-text body.
+
+### Read one message in full
+
+- `thread_id` groups a message with its conversation. `in_reply_to` and `references` hold the ids of earlier messages in the chain.
 - `GET https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}` returns the full message. Body fields: `text` (as sent, quoted history included), `html`, `extracted_text` and `extracted_html` (new content only).
-- A `message_id` contains `<`, `>`, and `@`. URL-encode it in paths built by hand. An unencoded id fails with a `400`.
-- Direction labels: `received` arrived from outside, `sent` went out from the inbox. Every received message starts with `unread`.
+- A `message_id` contains `<`, `>`, and `@`. Encode the complete id once in paths built by hand. Keep it raw in JSON and SDK calls.
+
+### Choose which messages you list
+
+- Direction labels: `received` marks incoming mail, `sent` went out from the inbox. Every received message starts with `unread`.
 - Hidden labels and their include flags: `spam` (`include_spam`), `blocked` (`include_blocked`), `unauthenticated` (`include_unauthenticated`), `trash` (`include_trash`).
 - `spam` means the message failed spam screening on arrival. `blocked` means the sender is barred by inbound rules. `unauthenticated` means the sender could not be verified (usually no SPF, DKIM, or DMARC). `trash` is added by the update call.
-- Rejected before delivery and never stored: messages carrying a virus, and messages that fail DMARC while the sender's DMARC policy is `quarantine` or `reject`.
-- On an enforcing DMARC failure, an ARC chain sealed by google.com, microsoft.com, outlook.com, or icloud.com substitutes the original sender's authentication results, so mail auto-forwarded from Gmail or Outlook still passes.
+- Messages carrying a virus are rejected before storage. The same applies to an enforcing DMARC failure (`quarantine` or `reject`) unless trusted ARC results establish that the original sender passed.
+- On an enforcing DMARC failure, an ARC chain sealed by google.com, microsoft.com, outlook.com, or icloud.com substitutes the original sender's authentication results, so mail auto-forwarded from Gmail or Outlook can still pass.
 - Mail that fails authentication under a permissive policy, or arrives with no authentication, is delivered with the `unauthenticated` label.
-- An API key created without read access to the hidden labels does not see those messages even with the include flags set.
+- Include flags require `message_read` and the matching `label_spam_read`, `label_blocked_read`, `label_unauthenticated_read` or `label_trash_read` permission. Combine `labels=trash` with `include_trash=true` for trash alone. Search excludes hidden mail.
+- `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}` takes `add_labels` and `remove_labels` and returns the message's new label state.
+
+### Download an attachment from a message
+
 - `GET https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/attachments/{attachment_id}` returns `download_url` (the original file, no `Authorization` header needed) and, for files AgentMail can extract text from (PDFs, Word documents, spreadsheets), `text_url`.
 - Attachment links expire at `expires_at`, one hour after the call. The ids stay valid, so repeat the call for fresh links.
-- `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}` takes `add_labels` and `remove_labels` and returns the message's new label state.
-- Delivery takes about two seconds. If a fresh email is missing, wait a moment and list again.
-- `thread_id` groups a message with its conversation. `in_reply_to` and `references` hold the ids of earlier messages in the chain.
+
+## Pause and resume an inbox
+
+To stop mail without giving up the address, use `PATCH /v0/inboxes/{inbox_id}` with `inbox_update` permission. Set `status` to `deactivated` to pause and `active` to resume. An `inactive` inbox can still send and receive.
+
+While the inbox is deactivated, new sends fail with `403` (`inbox_deactivated`). A scheduled draft due during the pause fails and won’t retry on resume. Incoming mail is neither delivered nor bounced. You won’t receive a `message.received` event for it or get the mail later.
+
+Existing messages, drafts and API keys stay in place. Even an inbox-scoped key with `inbox_update` can reactivate its inbox. To retire a worker, stop its jobs, revoke its dedicated key and [delete its polling webhook](/advanced/webhooks#read-queued-events). Check that the old key can no longer read a previously accessible message.
+
+### Scheduling a pause
+
+Set `deactivate_at` to a future timestamp on create or update. On update, use an organization or pod key. An inbox key gets `403` for a schedule change. AgentMail returns the time in UTC and clears it when the pause takes effect, usually within about five minutes of that time. A manual status change leaves the schedule in place. Move it by setting a new time or cancel it with `null`.
+
+### Check delivery after you resume
+
+Check the inbox returned by the update. An active inbox can omit `status`. If the next read still shows `deactivated` with an older `updated_at`, wait briefly and read again before retrying the update. Confirm that the inbox is no longer `deactivated` and check for a pending `deactivate_at`. Send a new message with a unique subject from another test inbox, confirm the matching message and, if subscribed, its event, then reply and check the reply in the other inbox. An old unread message can’t confirm that delivery resumed.
 
 ## Not supported
 
-- Listing does not return bodies. Only the 200-character `preview` is in a summary. Get the message by id for the body.
+- Listing does not return bodies. Get the message by id for the body.
 - The attachment endpoint returns links, not file bytes. Fetch `download_url` separately.
-- `from`, `to`, and `subject` filters do not match fragments in the middle of a word.
 - A `from`, `to`, or `subject` value made only of digits is read as a number and fails validation. Include a non-digit character.
 - No include flag reveals virus mail or mail dropped for an enforcing DMARC failure. Those messages are never stored.
-- An inbox cannot mail its own address. A test email from the inbox to itself never arrives.
 - `text` and `preview` can be absent. Some clients, Gmail and Outlook forwards in particular, send HTML with no plain-text part. Read `html` in that case.
 - Do not store `download_url` or `text_url`. Both stop working one hour after the call that returned them.
 
@@ -452,13 +556,13 @@ curl -s "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages?limit
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-Success is a `200` JSON body with `count` and a `messages` array. Each entry carries `message_id`, `thread_id`, `labels`, `from`, `to`, `subject`, and `preview`.
+An inbox can receive its own mail. For an end-to-end test, send from a separate address with a unique subject. Label filters can lag. List without `labels`, find the matching `received` message across the pages, then get it by id. Check the returned `message_id` and body against what you sent. On a reply, compare `extracted_text` with the new answer and `text` with the quoted exchange.
 
 ## Related
 
 - [/core/send](/core/send) answers the mail received here, using the `message_id` from a listing.
 - [/advanced/webhooks](/advanced/webhooks) notifies the moment mail arrives instead of polling.
-- [/core/conversations](/core/conversations) fetches a whole conversation in one call.
+- [/core/conversations](/core/conversations) reads a conversation page by page.
 - [/core/inbound-control](/core/inbound-control) sets the rules behind the `blocked` label.
 
 </Visibility>

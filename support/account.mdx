@@ -1,0 +1,28 @@
+---
+title: "Claim an inbox or change billing"
+description: "Keep an agent’s existing email address when you take over its inbox or change its plan."
+---
+
+For eligible US signups, claiming an inbox gives you access to the AgentMail organization that owns it. Billing applies to that organization. If you already see the inbox in Console, you can go straight to billing.
+
+## Claim an agent inbox
+
+Sign in at [Claim an inbox](https://console.agentmail.to/claim). If the agent supplied an owner address at signup, use the account with that primary address. The owner uses an external address for verification, even when the agent's inbox is on `@agentmail.to`.
+
+1. Retrieve the agent’s signup API key from secure storage. It can grant access to mail. Enter it only on the Console claim page, never in chat, email or a support request.
+2. Choose **Continue** and check the address before selecting **Claim inbox**.
+3. Open the organization switcher and confirm the original address appears in the claimed organization’s inbox list.
+
+If Console rejects a restricted key, check that you used the signup key. An inbox or pod key won’t work. If the attached owner already verified the agent, sign in with that email and check the organization switcher. Avoid signing up again because that can replace the key your agent uses.
+
+New accounts can still have temporary recipient limits after a claim. Check the organization’s current limits before resuming approved work.
+
+## Change a plan or payment method
+
+If you installed AgentMail through a marketplace such as Vercel, manage billing there. Otherwise, an organization admin can open **Settings** > **Billing** in [Console](https://console.agentmail.to). Check current usage against the [plan catalog](https://api.agentmail.to/billing/catalog) before moving to a lower limit.
+
+- **Upgrade or downgrade.** Choose **Change plan**, select the plan and check the amount and effective date before confirming.
+- **Cancel.** Choose **Manage billing** > **Cancel plan**. Review the end date and lower limits. Continue through **Schedule cancellation** and check that the scheduled change appears.
+- **Change cards or find receipts.** Under **Manage billing**, choose **Payment methods and invoices**.
+
+If a payment went through but the plan hasn’t changed, reload Billing and check for a payment confirmation prompt. Compare the organization on the invoice with the one that owns the inbox. [Get help](/support/help#contact-support) with the invoice reference, leaving out payment details.

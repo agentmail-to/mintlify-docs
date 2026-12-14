@@ -1,0 +1,261 @@
+---
+title: "API key permissions"
+description: "Limit an agent to the inboxes and actions its job requires."
+---
+
+AgentMail lets you give each application its own API key. For example, you can let an agent read messages and prepare drafts while a person keeps control of sending.
+
+The key's **scope** determines which inboxes it can reach. Its **permissions** determine what it can do there. Two applications using the same key have the same access.
+
+## Separate drafting from approval
+
+Use an inbox key for one address. A pod key covers a group of inboxes for one customer. An organization key can reach across pods. Keep the key that issues other keys on your server.
+
+For an agent that prepares replies, start with an [inbox and an administrator’s API key](/quickstart) with `api_key_create`. If your agent signed itself up, verify the owner first.
+
+**Omitting `permissions` can grant broad access.** Use `AGENTMAIL_API_KEY` for the issuing key and `AGENTMAIL_INBOX_ID` for a US test inbox. This creates a real key. Before running it, replace the storage comment with your secret store’s save operation. Never log the response or run with shell tracing enabled.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+body='{"name":"Draft reviewer",
+  "permissions":{"message_read":true,"draft_read":true,"draft_create":true}}'
+response=$(agentmail inboxes api-keys create --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --json "$body")
+api_key=$(jq -er '.api_key' <<< "$response")
+# Store $api_key securely before exiting.
+jq -r '.api_key_id' <<< "$response"
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+body='{"name":"Draft reviewer",
+  "permissions":{"message_read":true,"draft_read":true,"draft_create":true}}'
+response=$(curl -fsS -X POST "https://api.agentmail.to/v0/inboxes/$inbox/api-keys" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body")
+api_key=$(jq -er '.api_key' <<< "$response")
+# Store $api_key securely before exiting.
+jq -r '.api_key_id' <<< "$response"
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const client = new AgentMailClient();
+const issued = await client.inboxes.apiKeys.create(inbox, {
+  name: "Draft reviewer",
+  permissions: { messageRead: true, draftRead: true, draftCreate: true },
+});
+if (!("apiKey" in issued)) throw new Error("Expected a bearer key");
+// Store issued.apiKey securely before exiting.
+console.log(issued.apiKeyId);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+from agentmail.api_keys import ApiKeyPermissions, CreateBearerApiKeyRequest, CreateApiKeyResponse
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+client = AgentMail()
+issued = client.inboxes.api_keys.create(inbox, request=CreateBearerApiKeyRequest(
+    name="Draft reviewer", permissions=ApiKeyPermissions(
+        message_read=True, draft_read=True, draft_create=True,
+    ),
+))
+if not isinstance(issued, CreateApiKeyResponse):
+    raise ValueError("Expected a bearer key")
+# Store issued.api_key securely before exiting.
+print(issued.api_key_id)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	if inbox == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/api-keys"
+	req, err := http.NewRequest("POST", endpoint, strings.NewReader(`{"name":"Draft reviewer",
+      "permissions":{"message_read":true,
+      "draft_read":true,
+      "draft_create":true}}`))
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		ID  string `json:"api_key_id"`
+		Key string `json:"api_key"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	if result.Key == "" {
+		panic("Missing key")
+	}
+	// Store result.Key securely before exiting.
+	fmt.Println(result.ID)
+}
+```
+
+</CodeGroup>
+
+Confirm that the new key is in your secret store. The example prints its ID. Only entries set to `true` are granted within the issuing key’s permissions. This key lets the agent read ordinary messages, create a draft and read it back. It omits `draft_send`, `message_send` and `message_reply`.
+
+Keep the key on your server. The tool you give the agent should accept only draft content. Reject `send_at` on creation and update because it schedules a send. Keep scheduled drafts out of reach. Don’t assume that withholding `draft_send` alone prevents scheduling.
+
+Test the key in an isolated environment. Confirm that it can read a test message and save an unscheduled draft. Check that it can’t read another test customer’s mail or attachments, search their threads or subscribe to their events. Test sending and scheduling separately. Have a person approve the recipients, attachments and final text before sending with a different key.
+
+## How permissions carry over
+
+A bearer key is the secret you send in the `Authorization` header. Request `app_connect` explicitly to connect apps with a new bearer key. Reserve `agent_armor_release` for a separate reviewer. Neither action should be assumed available by default.
+
+If your application [registers a public key](/advanced/agentid/public-key-authentication) to sign requests instead, omitting `permissions` gives it the registering key's permissions.
+
+## Agent verification
+
+For an organization created through [agent signup](/agent-onboarding), verify the owner before creating keys, changing list entries or pods, connecting apps or reading blocked mail. A new key doesn't bypass verification. Inspect the error's `code` and `fix` before changing permissions.
+
+## Inboxes and pods
+
+| Action | Permission |
+| --- | --- |
+| Read inbox details or linked accounts | `inbox_read` |
+| Create an inbox | `inbox_create` |
+| Edit inbox settings | `inbox_update` |
+| Delete an inbox | `inbox_delete` |
+| Read a pod | `pod_read` |
+| Create a pod | `pod_create` |
+| Manage pod settings such as forwarding | `pod_update` |
+| Delete a pod | `pod_delete` |
+
+## Messages and threads
+
+| Action | Permission |
+| --- | --- |
+| Read messages, list or search threads | `message_read` |
+| Send or reply with a bearer key | `message_send` |
+| Reply or reply all with a registered public key | `message_reply` |
+| Change labels on messages or threads | `message_update` |
+| Delete messages or entire threads | `message_delete` |
+
+## Label visibility
+
+A key without access to a message’s category can get a missing result even for a known ID. For list requests, you also need the matching filters.
+
+| Additional access | Permission |
+| --- | --- |
+| Spam and `message.received.spam` | `label_spam_read` |
+| Blocked and `message.received.blocked` | `label_blocked_read` |
+| Unauthenticated and `message.received.unauthenticated` | `label_unauthenticated_read` |
+| Trash reads | `label_trash_read` |
+
+## Agent Armor
+
+Releasing [held mail](/advanced/agent-armor#hold-mode) requires read access to the message and an explicit `agent_armor_release` grant. An organization admin can review in Console. Where content policy disallows API release, use Console.
+
+## Drafts
+
+| Action | Permission |
+| --- | --- |
+| Read | `draft_read` |
+| Create | `draft_create` |
+| Edit | `draft_update` |
+| Remove | `draft_delete` |
+| Send a draft | `draft_send` |
+
+## Webhooks
+
+| Action | Permission |
+| --- | --- |
+| Inspect subscriptions | `webhook_read` |
+| Subscribe | `webhook_create` |
+| Change a subscription | `webhook_update` |
+| Remove a subscription | `webhook_delete` |
+
+Check event-specific permissions too. Retire polling subscriptions separately from their API keys.
+
+## Domains and lists
+
+| Action | Permission |
+| --- | --- |
+| Read domain details | `domain_read` |
+| Add a domain | `domain_create` |
+| Edit a domain | `domain_update` |
+| Delete a domain | `domain_delete` |
+| Read list entries | `list_entry_read` |
+| Add an entry | `list_entry_create` |
+| Remove an entry | `list_entry_delete` |
+
+## API keys and metrics
+
+| Action | Permission |
+| --- | --- |
+| Read key details | `api_key_read` |
+| Issue keys | `api_key_create` |
+| Edit keys | `api_key_update` |
+| Delete keys | `api_key_delete` |
+| Read metrics | `metrics_read` |
+
+<span id="apps" />
+
+## Apps and credentials
+
+| Action | Permission |
+| --- | --- |
+| Connect apps and sign in as an inbox | `app_connect` |
+| Share the owner's name and email at sign-in | `app_share_owner` |
+| Disable or restore an account connection | `account_update` |
+| Inspect credential records | `credential_read` |
+| Create a stored credential | `credential_create` |
+| Change a credential | `credential_update` |
+| Remove a credential | `credential_delete` |
+| Retrieve secret material | `credential_retrieve` |
+| Use a credential for a [proxied request](/advanced/proxy-stream) | `credential_use` |
+
+## Calendar
+
+| Action | Permission |
+| --- | --- |
+| Read calendar defaults | `calendar_read` |
+| Change defaults | `calendar_update` |
+| Read events and subscribe to their notifications | `calendar_event_read` |
+| Add events | `calendar_event_create` |
+| Edit events and RSVP | `calendar_event_update` |
+| Delete events | `calendar_event_delete` |
+
+## Reserved fields
+
+The schema reserves `audit_log_read`. Don’t rely on it for access.

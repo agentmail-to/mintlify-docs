@@ -142,461 +142,6 @@
         }
       }
     },
-    "/v0/inboxes/{inbox_id}/files": {
-      "post": {
-        "tags": [
-          "inboxes > files"
-        ],
-        "operationId": "inboxes_files_create",
-        "summary": "Create File",
-        "description": "Starts an upload: creates a pending file at `path` and returns an `upload` to `PUT` its bytes to. The bytes go\nstraight to storage, not through the API. Then call Complete File to make the file `ready`.\n\nRetry-safe: sending the identical request again (same `path`, `size`, `sha256`, `content_type` and\n`expires_at`) returns the existing file with `200` instead of `201`: a pending one with a fresh `upload`, or\na `ready` one without. If its bytes were uploaded but the upload was never completed, it is completed then. A\ndifferent request at a path whose file is still pending and has no bytes replaces that file; at any other\ntaken path it returns `409`.\n\nThe file counts against the organization's Drive quota from creation, pending or not: 1 GiB and 10,000 files\nby default. A file that doesn't fit returns `403` with code `limit_exceeded`. Deleting a file frees its\nspace within seconds. Expired files count until a create needs their space: a create that doesn't fit first\ngives back what expired files hold, a batch at a time, so retry a refusal while many expired files remain.\n\nRequires the `file_create` permission, which an unverified organization's keys don't have at any scope until\nit completes agent verification. A key without `file_read` can still create files, but gets the plain `409` at\nany taken path, even for an identical request at a file it didn't create.\n\nAgent Drive is in AgentMail Labs, available in US production (`api.agentmail.to`) but not yet in EU\nproduction (`api.agentmail.eu`). Organizations that have not joined Labs receive a `403`.",
-        "parameters": [
-          {
-            "name": "inbox_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/inboxes_InboxId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response with status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/files_CreateFileResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error response with status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`code` says why: `forbidden` when the organization hasn't joined AgentMail Labs; `missing_permission` when the\ncredential lacks the file permission the endpoint needs, including `file_create` in an organization that hasn't\ncompleted agent verification, and every file permission for an organization- or pod-scoped key under a\ncontent-access policy; `account_suspended`, `pod_suspended` or `inbox_suspended` when the organization, pod or\ninbox is suspended; and, for Create File only, `limit_exceeded` when the file doesn't fit the organization's\nDrive quota.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error response with status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error response with status 409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "path": {
-                    "$ref": "#/components/schemas/files_FilePath"
-                  },
-                  "size": {
-                    "$ref": "#/components/schemas/files_FileSize"
-                  },
-                  "sha256": {
-                    "$ref": "#/components/schemas/files_FileSha256"
-                  },
-                  "content_type": {
-                    "$ref": "#/components/schemas/files_FileContentType"
-                  },
-                  "expires_at": {
-                    "$ref": "#/components/schemas/files_FileExpiresAt",
-                    "description": "When the file expires, in the future. Rounded up to a whole second and returned in UTC. On a retry, send\nthe `expires_at` the first response returned."
-                  }
-                },
-                "required": [
-                  "path",
-                  "size",
-                  "sha256"
-                ]
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ],
-        "x-hidden": true,
-        "x-mint": {
-          "href": "/api-reference/inboxes/files/create"
-        }
-      },
-      "get": {
-        "tags": [
-          "inboxes > files"
-        ],
-        "operationId": "inboxes_files_list",
-        "summary": "List Files",
-        "description": "Lists the inbox's files in path order, pending ones included, optionally only those whose path starts with\n`path_prefix`. A prefix matches characters, not whole segments: `reports/q` matches `reports/q3.pdf`. Items\ncarry no download URL; get a file for one.\n\nThe list is read in the region that serves the request, so a file created or deleted a moment ago may not\nshow yet. Expired files never show.\n\nRequires the `file_read` permission.",
-        "parameters": [
-          {
-            "name": "inbox_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/inboxes_InboxId"
-            }
-          },
-          {
-            "name": "path_prefix",
-            "in": "query",
-            "description": "Only files whose path starts with this. Held to the path rules, except it may stop partway.",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "description": "Page size, 100 by default and at most 500.",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/Limit"
-            }
-          },
-          {
-            "name": "page_token",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "$ref": "#/components/schemas/PageToken"
-            }
-          },
-          {
-            "name": "ascending",
-            "in": "query",
-            "description": "Path order, `true` by default. `false` lists in reverse.",
-            "required": false,
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response with status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/files_ListFilesResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error response with status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`code` says why: `forbidden` when the organization hasn't joined AgentMail Labs; `missing_permission` when the\ncredential lacks the file permission the endpoint needs, including `file_create` in an organization that hasn't\ncompleted agent verification, and every file permission for an organization- or pod-scoped key under a\ncontent-access policy; `account_suspended`, `pod_suspended` or `inbox_suspended` when the organization, pod or\ninbox is suspended; and, for Create File only, `limit_exceeded` when the file doesn't fit the organization's\nDrive quota.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error response with status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ],
-        "x-hidden": true,
-        "x-mint": {
-          "href": "/api-reference/inboxes/files/list"
-        }
-      }
-    },
-    "/v0/inboxes/{inbox_id}/files/{file_id}/complete": {
-      "post": {
-        "tags": [
-          "inboxes > files"
-        ],
-        "operationId": "inboxes_files_complete",
-        "summary": "Complete File",
-        "description": "Makes a pending file `ready` once its bytes are uploaded, and returns it, with its `download_url` if the key\nhas `file_read`. Calling it on a file that is already `ready` returns the file.\n\nReturns `409` if the bytes haven't been uploaded yet, or if what was uploaded doesn't match the file's `size`\nand `sha256`. Returns `404` for a file that has expired or was deleted, including a pending file not\ncompleted within a day of its creation.\n\nRequires the `file_create` permission. Only a key with `file_read`, or the key that created the file, can\ncomplete it; any other key gets `404`.",
-        "parameters": [
-          {
-            "name": "inbox_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/inboxes_InboxId"
-            }
-          },
-          {
-            "name": "file_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/files_FileId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response with status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/files_File"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error response with status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`code` says why: `forbidden` when the organization hasn't joined AgentMail Labs; `missing_permission` when the\ncredential lacks the file permission the endpoint needs, including `file_create` in an organization that hasn't\ncompleted agent verification, and every file permission for an organization- or pod-scoped key under a\ncontent-access policy; `account_suspended`, `pod_suspended` or `inbox_suspended` when the organization, pod or\ninbox is suspended; and, for Create File only, `limit_exceeded` when the file doesn't fit the organization's\nDrive quota.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error response with status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Error response with status 409",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ],
-        "x-hidden": true,
-        "x-mint": {
-          "href": "/api-reference/inboxes/files/complete"
-        }
-      }
-    },
-    "/v0/inboxes/{inbox_id}/files/{file_id}": {
-      "get": {
-        "tags": [
-          "inboxes > files"
-        ],
-        "operationId": "inboxes_files_get",
-        "summary": "Get File",
-        "description": "Gets a file. A `ready` file comes with a fresh `download_url`, valid for up to an hour.\n\nA get reads the region that serves the request, so for about a second after a delete it can still return\nthe deleted file. A file that has expired returns `404` at once.\n\nRequires the `file_read` permission.",
-        "parameters": [
-          {
-            "name": "inbox_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/inboxes_InboxId"
-            }
-          },
-          {
-            "name": "file_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/files_FileId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Response with status 200",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/files_File"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Error response with status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`code` says why: `forbidden` when the organization hasn't joined AgentMail Labs; `missing_permission` when the\ncredential lacks the file permission the endpoint needs, including `file_create` in an organization that hasn't\ncompleted agent verification, and every file permission for an organization- or pod-scoped key under a\ncontent-access policy; `account_suspended`, `pod_suspended` or `inbox_suspended` when the organization, pod or\ninbox is suspended; and, for Create File only, `limit_exceeded` when the file doesn't fit the organization's\nDrive quota.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error response with status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ],
-        "x-hidden": true,
-        "x-mint": {
-          "href": "/api-reference/inboxes/files/get"
-        }
-      },
-      "delete": {
-        "tags": [
-          "inboxes > files"
-        ],
-        "operationId": "inboxes_files_delete",
-        "summary": "Delete File",
-        "description": "Deletes a file, pending or `ready`, and frees its path at once. Its bytes are deleted, and its space given\nback to the organization's quota, within seconds. A download URL signed before the delete keeps working\nuntil it expires, at most an hour. Deleting a file that is already gone returns `404`.\n\nRequires the `file_delete` permission. Only a key with `file_read`, or the key that created the file, can\ndelete it; any other key gets `404`.",
-        "parameters": [
-          {
-            "name": "inbox_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/inboxes_InboxId"
-            }
-          },
-          {
-            "name": "file_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/files_FileId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful response"
-          },
-          "400": {
-            "description": "Error response with status 400",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ValidationErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "`code` says why: `forbidden` when the organization hasn't joined AgentMail Labs; `missing_permission` when the\ncredential lacks the file permission the endpoint needs, including `file_create` in an organization that hasn't\ncompleted agent verification, and every file permission for an organization- or pod-scoped key under a\ncontent-access policy; `account_suspended`, `pod_suspended` or `inbox_suspended` when the organization, pod or\ninbox is suspended; and, for Create File only, `limit_exceeded` when the file doesn't fit the organization's\nDrive quota.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Error response with status 404",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "Bearer": []
-          }
-        ],
-        "x-hidden": true,
-        "x-mint": {
-          "href": "/api-reference/inboxes/files/delete"
-        }
-      }
-    },
     "/v0/inboxes": {
       "get": {
         "tags": [
@@ -3558,7 +3103,57 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/webhooks_Webhook"
+                  "type": "object",
+                  "properties": {
+                    "webhook_id": {
+                      "$ref": "#/components/schemas/webhooks_WebhookId"
+                    },
+                    "url": {
+                      "$ref": "#/components/schemas/webhooks_Url"
+                    },
+                    "event_types": {
+                      "$ref": "#/components/schemas/events_EventTypes"
+                    },
+                    "pod_ids": {
+                      "$ref": "#/components/schemas/events_PodIds"
+                    },
+                    "inbox_ids": {
+                      "$ref": "#/components/schemas/events_InboxIds"
+                    },
+                    "pod_id": {
+                      "type": "string",
+                      "description": "ID of the pod the webhook belongs to: the pod it was created in, or the pod of the inbox it\nbelongs to. Absent for an organization webhook and on some inbox webhooks. This is not the\nlist of pods it receives events for; see `pod_ids`."
+                    },
+                    "inbox_id": {
+                      "type": "string",
+                      "description": "ID of the inbox the webhook belongs to, if it was created for an inbox. This is not the list\nof inboxes it receives events for; see `inbox_ids`."
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Whether the webhook is enabled. It becomes false when you disable it, and also when deliveries to\nthe URL have failed for 5 days, in which case AgentMail sends no notification. Re-enable it with\nupdate and `enabled` set to true."
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time at which webhook was last updated."
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time at which webhook was created."
+                    },
+                    "client_id": {
+                      "$ref": "#/components/schemas/webhooks_ClientId"
+                    }
+                  },
+                  "required": [
+                    "webhook_id",
+                    "url",
+                    "enabled",
+                    "updated_at",
+                    "created_at"
+                  ],
+                  "title": "UpdatedWebhook"
                 }
               }
             }
@@ -5588,6 +5183,210 @@
         ],
         "x-mint": {
           "href": "/api-reference/inboxes/forwarding/delete"
+        }
+      }
+    },
+    "/v0/inboxes/{inbox_id}/smart-labels": {
+      "get": {
+        "tags": [
+          "inboxes > smart-labels"
+        ],
+        "operationId": "inboxes_smartLabels_get",
+        "summary": "Get Smart Labels",
+        "description": "Get the smart labels this inbox defines, and in `inherited` its pod's and the organization's.\nThe inbox uses all of them. An inbox's smart label replaces any pod or organization smart\nlabel of the same name, and `overridden` marks the inherited ones replaced.\n\n**CLI:**\n```bash\nagentmail inboxes smart-labels get --inbox-id <inbox_id>\n```",
+        "parameters": [
+          {
+            "name": "inbox_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/inboxes_InboxId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/inboxes/smart-labels/get",
+          "metadata": {
+            "tag": "Labs"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "inboxes > smart-labels"
+        ],
+        "operationId": "inboxes_smartLabels_update",
+        "summary": "Update Smart Labels",
+        "description": "Set this inbox's smart labels. The list replaces the inbox's current one. Needs an API key with\n`inbox_update`, in an organization that has completed agent verification and is in AgentMail\nLabs.\n\n**CLI:**\n```bash\nagentmail inboxes smart-labels update --inbox-id <inbox_id> --json '{\"smart_labels\": [{\"name\": \"pr-review\", \"description\": \"Is someone asking me to review a pull request?\"}]}'\n```",
+        "parameters": [
+          {
+            "name": "inbox_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/inboxes_InboxId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response with status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/smartLabels_UpdateSmartLabelsRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/inboxes/smart-labels/update",
+          "metadata": {
+            "tag": "Labs"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "inboxes > smart-labels"
+        ],
+        "operationId": "inboxes_smartLabels_delete",
+        "summary": "Delete Smart Labels",
+        "description": "Remove all of this inbox's smart labels, so it uses only its pod's and the organization's.\nLabels they already added stay on their messages. Succeeds when the inbox defines none. Needs an\nAPI key with `inbox_update`, in an organization that has completed agent verification. It\ndoesn't need AgentMail Labs.\n\n**CLI:**\n```bash\nagentmail inboxes smart-labels delete --inbox-id <inbox_id>\n```",
+        "parameters": [
+          {
+            "name": "inbox_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/inboxes_InboxId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/inboxes/smart-labels/delete",
+          "metadata": {
+            "tag": "Labs"
+          }
         }
       }
     },
@@ -8513,7 +8312,57 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/webhooks_Webhook"
+                  "type": "object",
+                  "properties": {
+                    "webhook_id": {
+                      "$ref": "#/components/schemas/webhooks_WebhookId"
+                    },
+                    "url": {
+                      "$ref": "#/components/schemas/webhooks_Url"
+                    },
+                    "event_types": {
+                      "$ref": "#/components/schemas/events_EventTypes"
+                    },
+                    "pod_ids": {
+                      "$ref": "#/components/schemas/events_PodIds"
+                    },
+                    "inbox_ids": {
+                      "$ref": "#/components/schemas/events_InboxIds"
+                    },
+                    "pod_id": {
+                      "type": "string",
+                      "description": "ID of the pod the webhook belongs to: the pod it was created in, or the pod of the inbox it\nbelongs to. Absent for an organization webhook and on some inbox webhooks. This is not the\nlist of pods it receives events for; see `pod_ids`."
+                    },
+                    "inbox_id": {
+                      "type": "string",
+                      "description": "ID of the inbox the webhook belongs to, if it was created for an inbox. This is not the list\nof inboxes it receives events for; see `inbox_ids`."
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Whether the webhook is enabled. It becomes false when you disable it, and also when deliveries to\nthe URL have failed for 5 days, in which case AgentMail sends no notification. Re-enable it with\nupdate and `enabled` set to true."
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time at which webhook was last updated."
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time at which webhook was created."
+                    },
+                    "client_id": {
+                      "$ref": "#/components/schemas/webhooks_ClientId"
+                    }
+                  },
+                  "required": [
+                    "webhook_id",
+                    "url",
+                    "enabled",
+                    "updated_at",
+                    "created_at"
+                  ],
+                  "title": "UpdatedWebhook"
                 }
               }
             }
@@ -10884,6 +10733,150 @@
         ],
         "x-mint": {
           "href": "/api-reference/forwarding/confirm-verification"
+        }
+      }
+    },
+    "/v0/smart-labels": {
+      "get": {
+        "tags": [
+          "smart-labels"
+        ],
+        "operationId": "smartLabels_get",
+        "summary": "Get Smart Labels",
+        "description": "Get the smart labels the organization defines. Every inbox in the organization uses them,\nunless its pod or the inbox defines a smart label with the same name. Needs an\norganization-scoped API key.\n\n**CLI:**\n```bash\nagentmail smart-labels get\n```",
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/smart-labels/get",
+          "metadata": {
+            "tag": "Labs"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "smart-labels"
+        ],
+        "operationId": "smartLabels_update",
+        "summary": "Update Smart Labels",
+        "description": "Set the organization's smart labels. The list replaces the current one. Needs an\norganization-scoped API key with `pod_update`, in an organization that has completed agent verification and is in\nAgentMail Labs.\n\n**CLI:**\n```bash\nagentmail smart-labels update --json '{\"smart_labels\": [{\"name\": \"invoice\", \"description\": \"Is this an invoice or a receipt?\"}]}'\n```",
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response with status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/smartLabels_UpdateSmartLabelsRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/smart-labels/update",
+          "metadata": {
+            "tag": "Labs"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "smart-labels"
+        ],
+        "operationId": "smartLabels_delete",
+        "summary": "Delete Smart Labels",
+        "description": "Remove all of the organization's smart labels. Labels they already added stay on their\nmessages. Succeeds when the organization defines none. Needs an organization-scoped API key with\n`pod_update`, in an organization that has completed agent verification. It doesn't need AgentMail Labs, so an\norganization that left Labs can still remove them.\n\n**CLI:**\n```bash\nagentmail smart-labels delete\n```",
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/smart-labels/delete",
+          "metadata": {
+            "tag": "Labs"
+          }
         }
       }
     },
@@ -13737,7 +13730,57 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/webhooks_Webhook"
+                  "type": "object",
+                  "properties": {
+                    "webhook_id": {
+                      "$ref": "#/components/schemas/webhooks_WebhookId"
+                    },
+                    "url": {
+                      "$ref": "#/components/schemas/webhooks_Url"
+                    },
+                    "event_types": {
+                      "$ref": "#/components/schemas/events_EventTypes"
+                    },
+                    "pod_ids": {
+                      "$ref": "#/components/schemas/events_PodIds"
+                    },
+                    "inbox_ids": {
+                      "$ref": "#/components/schemas/events_InboxIds"
+                    },
+                    "pod_id": {
+                      "type": "string",
+                      "description": "ID of the pod the webhook belongs to: the pod it was created in, or the pod of the inbox it\nbelongs to. Absent for an organization webhook and on some inbox webhooks. This is not the\nlist of pods it receives events for; see `pod_ids`."
+                    },
+                    "inbox_id": {
+                      "type": "string",
+                      "description": "ID of the inbox the webhook belongs to, if it was created for an inbox. This is not the list\nof inboxes it receives events for; see `inbox_ids`."
+                    },
+                    "enabled": {
+                      "type": "boolean",
+                      "description": "Whether the webhook is enabled. It becomes false when you disable it, and also when deliveries to\nthe URL have failed for 5 days, in which case AgentMail sends no notification. Re-enable it with\nupdate and `enabled` set to true."
+                    },
+                    "updated_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time at which webhook was last updated."
+                    },
+                    "created_at": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "Time at which webhook was created."
+                    },
+                    "client_id": {
+                      "$ref": "#/components/schemas/webhooks_ClientId"
+                    }
+                  },
+                  "required": [
+                    "webhook_id",
+                    "url",
+                    "enabled",
+                    "updated_at",
+                    "created_at"
+                  ],
+                  "title": "UpdatedWebhook"
                 }
               }
             }
@@ -16193,6 +16236,210 @@
         }
       }
     },
+    "/v0/pods/{pod_id}/smart-labels": {
+      "get": {
+        "tags": [
+          "pods > smart-labels"
+        ],
+        "operationId": "pods_smartLabels_get",
+        "summary": "Get Smart Labels",
+        "description": "Get the smart labels this pod defines, and in `inherited` the organization's. Every inbox in\nthe pod uses both, unless the inbox defines a smart label with the same name. A pod's smart\nlabel replaces the organization's of the same name.\n\n**CLI:**\n```bash\nagentmail pods smart-labels get --pod-id <pod_id>\n```",
+        "parameters": [
+          {
+            "name": "pod_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/pods_PodId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/pods/smart-labels/get",
+          "metadata": {
+            "tag": "Labs"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "pods > smart-labels"
+        ],
+        "operationId": "pods_smartLabels_update",
+        "summary": "Update Smart Labels",
+        "description": "Set this pod's smart labels. The list replaces the pod's current one. Needs an organization-\nor pod-scoped API key with `pod_update`, in an organization that has completed agent verification and is in\nAgentMail Labs.\n\n**CLI:**\n```bash\nagentmail pods smart-labels update --pod-id <pod_id> --json '{\"smart_labels\": [{\"name\": \"urgent\", \"description\": \"Is a customer blocked right now?\", \"threshold\": 0.9}]}'\n```",
+        "parameters": [
+          {
+            "name": "pod_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/pods_PodId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response with status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/smartLabels_UpdateSmartLabelsRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/pods/smart-labels/update",
+          "metadata": {
+            "tag": "Labs"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "pods > smart-labels"
+        ],
+        "operationId": "pods_smartLabels_delete",
+        "summary": "Delete Smart Labels",
+        "description": "Remove all of this pod's smart labels, so its inboxes use only the organization's and their\nown. Labels they already added stay on their messages. Succeeds when the pod defines none. Needs\nan organization- or pod-scoped API key with `pod_update`, in an organization that has completed\nagent verification. It doesn't need AgentMail Labs.\n\n**CLI:**\n```bash\nagentmail pods smart-labels delete --pod-id <pod_id>\n```",
+        "parameters": [
+          {
+            "name": "pod_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/pods_PodId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/smartLabels_SmartLabels"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`code` says why. `missing_permission` when the API key lacks the permission the endpoint needs:\n`pod_read` or `pod_update` for the organization's and a pod's smart labels, `inbox_read` or\n`inbox_update` for an inbox's. An organization that hasn't completed agent verification has no\n`pod_update`, so its organization and pod changes return `missing_permission` too. `forbidden`\nwhen a pod- or inbox-scoped key asks for a level above its own (`fix` names the path for its own\nlevel), for an inbox change before agent verification, for an Update in an organization that isn't\nin AgentMail Labs (\"Smart labels need AgentMail Labs\"), and for any request in the EU region, where\nsmart labels aren't available yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/pods/smart-labels/delete",
+          "metadata": {
+            "tag": "Labs"
+          }
+        }
+      }
+    },
     "/v0/pods/{pod_id}/metrics/events": {
       "get": {
         "tags": [
@@ -17890,9 +18137,6 @@
       "name": "agent"
     },
     {
-      "name": "inboxes > files"
-    },
-    {
       "name": "inboxes"
     },
     {
@@ -17918,6 +18162,9 @@
     },
     {
       "name": "inboxes > forwarding"
+    },
+    {
+      "name": "inboxes > smart-labels"
     },
     {
       "name": "inboxes > metrics"
@@ -17957,6 +18204,9 @@
     },
     {
       "name": "forwarding"
+    },
+    {
+      "name": "smart-labels"
     },
     {
       "name": "metrics"
@@ -18005,6 +18255,9 @@
     },
     {
       "name": "pods > forwarding"
+    },
+    {
+      "name": "pods > smart-labels"
     },
     {
       "name": "pods > metrics"
@@ -18236,232 +18489,10 @@
         "description": "The ID of the inbox.",
         "title": "InboxId"
       },
-      "files_FilePath": {
-        "type": "string",
-        "description": "Where the file lives in its inbox's drive, such as `reports/q3.pdf`. Unique within the inbox. Segments are\nseparated by `/`, with no leading or trailing `/`, no empty, `.` or `..` segment, no `\\` and no control or\ninvisible characters. At most 1,024 bytes, and at most 255 bytes per segment. Stored in Unicode NFC, so two\nspellings of one name are one path. Case is kept.",
-        "title": "FilePath"
-      },
-      "files_FileSize": {
-        "type": "integer",
-        "description": "Size of the file in bytes. At most 104,857,600 (100 MiB).",
-        "title": "FileSize"
-      },
-      "files_FileSha256": {
-        "type": "string",
-        "description": "The base64 encoding of the file's 32-byte SHA-256 digest, as S3's `x-amz-checksum-sha256` takes it (44\ncharacters, ending in `=`). S3 refuses an upload whose bytes don't match.",
-        "title": "FileSha256"
-      },
-      "files_FileContentType": {
-        "type": "string",
-        "description": "The file's MIME type, such as `application/pdf`. Defaults to `application/octet-stream`.",
-        "title": "FileContentType"
-      },
-      "files_FileExpiresAt": {
-        "type": "string",
-        "format": "date-time",
-        "description": "When the file expires. After it, the file is gone from get and list and its path is free; its bytes are\ndeleted soon after. Absent for a file that never expires.",
-        "title": "FileExpiresAt"
-      },
-      "files_FileId": {
-        "type": "string",
-        "description": "ID of the file. A UUID.",
-        "title": "FileId"
-      },
       "inboxes_Email": {
         "type": "string",
         "description": "Email address of the inbox.",
         "title": "Email"
-      },
-      "files_FileName": {
-        "type": "string",
-        "description": "The path's last segment. A download saves under this name.",
-        "title": "FileName"
-      },
-      "files_FileStatus": {
-        "type": "string",
-        "enum": [
-          "pending",
-          "ready"
-        ],
-        "description": "`pending` until its bytes are uploaded and the upload is completed, then `ready`. Only a `ready` file has a\ndownload URL. A pending file is deleted if it isn't completed within a day.",
-        "title": "FileStatus"
-      },
-      "files_FileUpload": {
-        "type": "object",
-        "properties": {
-          "method": {
-            "type": "string",
-            "enum": [
-              "PUT"
-            ],
-            "description": "Always `PUT`."
-          },
-          "url": {
-            "type": "string",
-            "description": "The presigned S3 URL. No API key is needed to use it."
-          },
-          "headers": {
-            "type": "object",
-            "additionalProperties": {
-              "type": "string"
-            },
-            "description": "The headers to send with the `PUT`, exactly as given."
-          },
-          "expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When `url` stops working, at most an hour after it was issued. Send the identical create request again for a fresh one."
-          }
-        },
-        "required": [
-          "method",
-          "url",
-          "headers",
-          "expires_at"
-        ],
-        "description": "Where to upload a pending file's bytes: one HTTP `PUT` to `url` with exactly `headers` and the file's bytes as\nthe body. Every header is signed, so S3 refuses the upload if any is missing or different, and refuses bytes\nwhose size or SHA-256 doesn't match the file. Then call Complete File.",
-        "title": "FileUpload"
-      },
-      "files_CreateFileResponse": {
-        "type": "object",
-        "properties": {
-          "file_id": {
-            "$ref": "#/components/schemas/files_FileId"
-          },
-          "inbox_id": {
-            "$ref": "#/components/schemas/inboxes_InboxId"
-          },
-          "email": {
-            "$ref": "#/components/schemas/inboxes_Email"
-          },
-          "path": {
-            "$ref": "#/components/schemas/files_FilePath"
-          },
-          "name": {
-            "$ref": "#/components/schemas/files_FileName"
-          },
-          "size": {
-            "$ref": "#/components/schemas/files_FileSize"
-          },
-          "content_type": {
-            "$ref": "#/components/schemas/files_FileContentType"
-          },
-          "sha256": {
-            "$ref": "#/components/schemas/files_FileSha256"
-          },
-          "status": {
-            "$ref": "#/components/schemas/files_FileStatus"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the file was created."
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the file last changed, such as when its upload was completed."
-          },
-          "expires_at": {
-            "$ref": "#/components/schemas/files_FileExpiresAt"
-          },
-          "download_url": {
-            "type": "string",
-            "description": "A signed URL that downloads the file's bytes, named by `name`. No API key is needed to use it, so treat it\nas a secret. It works until `download_expires_at`, at most an hour, even after the file is deleted. Get the\nfile again for a fresh one."
-          },
-          "download_expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When `download_url` stops working. Never after the file's own expiry."
-          },
-          "upload": {
-            "$ref": "#/components/schemas/files_FileUpload"
-          }
-        },
-        "required": [
-          "file_id",
-          "inbox_id",
-          "email",
-          "path",
-          "name",
-          "size",
-          "content_type",
-          "sha256",
-          "status",
-          "created_at",
-          "updated_at"
-        ],
-        "description": "The created file. A pending file carries `upload`; a create that returns an existing `ready` file does not.",
-        "title": "CreateFileResponse"
-      },
-      "files_File": {
-        "type": "object",
-        "properties": {
-          "file_id": {
-            "$ref": "#/components/schemas/files_FileId"
-          },
-          "inbox_id": {
-            "$ref": "#/components/schemas/inboxes_InboxId"
-          },
-          "email": {
-            "$ref": "#/components/schemas/inboxes_Email"
-          },
-          "path": {
-            "$ref": "#/components/schemas/files_FilePath"
-          },
-          "name": {
-            "$ref": "#/components/schemas/files_FileName"
-          },
-          "size": {
-            "$ref": "#/components/schemas/files_FileSize"
-          },
-          "content_type": {
-            "$ref": "#/components/schemas/files_FileContentType"
-          },
-          "sha256": {
-            "$ref": "#/components/schemas/files_FileSha256"
-          },
-          "status": {
-            "$ref": "#/components/schemas/files_FileStatus"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the file was created."
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the file last changed, such as when its upload was completed."
-          },
-          "expires_at": {
-            "$ref": "#/components/schemas/files_FileExpiresAt"
-          },
-          "download_url": {
-            "type": "string",
-            "description": "A signed URL that downloads the file's bytes, named by `name`. No API key is needed to use it, so treat it\nas a secret. It works until `download_expires_at`, at most an hour, even after the file is deleted. Get the\nfile again for a fresh one."
-          },
-          "download_expires_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When `download_url` stops working. Never after the file's own expiry."
-          }
-        },
-        "required": [
-          "file_id",
-          "inbox_id",
-          "email",
-          "path",
-          "name",
-          "size",
-          "content_type",
-          "sha256",
-          "status",
-          "created_at",
-          "updated_at"
-        ],
-        "description": "A file. A `ready` file returned to a caller with the `file_read` permission carries a signed `download_url`.",
-        "title": "File"
       },
       "Limit": {
         "type": "integer",
@@ -18477,93 +18508,6 @@
         "type": "integer",
         "description": "Number of items returned.",
         "title": "Count"
-      },
-      "files_FileItem": {
-        "type": "object",
-        "properties": {
-          "file_id": {
-            "$ref": "#/components/schemas/files_FileId"
-          },
-          "inbox_id": {
-            "$ref": "#/components/schemas/inboxes_InboxId"
-          },
-          "email": {
-            "$ref": "#/components/schemas/inboxes_Email"
-          },
-          "path": {
-            "$ref": "#/components/schemas/files_FilePath"
-          },
-          "name": {
-            "$ref": "#/components/schemas/files_FileName"
-          },
-          "size": {
-            "$ref": "#/components/schemas/files_FileSize"
-          },
-          "content_type": {
-            "$ref": "#/components/schemas/files_FileContentType"
-          },
-          "sha256": {
-            "$ref": "#/components/schemas/files_FileSha256"
-          },
-          "status": {
-            "$ref": "#/components/schemas/files_FileStatus"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the file was created."
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the file last changed, such as when its upload was completed."
-          },
-          "expires_at": {
-            "$ref": "#/components/schemas/files_FileExpiresAt"
-          }
-        },
-        "required": [
-          "file_id",
-          "inbox_id",
-          "email",
-          "path",
-          "name",
-          "size",
-          "content_type",
-          "sha256",
-          "status",
-          "created_at",
-          "updated_at"
-        ],
-        "description": "A file, as a list returns it.",
-        "title": "FileItem"
-      },
-      "files_ListFilesResponse": {
-        "type": "object",
-        "properties": {
-          "count": {
-            "$ref": "#/components/schemas/Count"
-          },
-          "limit": {
-            "$ref": "#/components/schemas/Limit"
-          },
-          "next_page_token": {
-            "$ref": "#/components/schemas/PageToken"
-          },
-          "files": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/files_FileItem"
-            },
-            "description": "The inbox's files in path order. A list has no download URLs; get a file for one."
-          }
-        },
-        "required": [
-          "count",
-          "limit",
-          "files"
-        ],
-        "title": "ListFilesResponse"
       },
       "Ascending": {
         "type": "boolean",
@@ -18955,6 +18899,14 @@
         "description": "Labels of thread.",
         "title": "ThreadLabels"
       },
+      "threads_ThreadSmartLabels": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        },
+        "description": "Which of `labels` a smart label matched on one of the thread's messages. A label here may also\nhave been set by hand. Always a subset of\n`labels`: a label removed from the thread leaves this list too. Empty when no smart label\nmatched. Absent on threads last written before smart labels recorded this, where it is unknown.\nSee [Smart labels](/smart-labels).",
+        "title": "ThreadSmartLabels"
+      },
       "threads_ThreadTimestamp": {
         "type": "string",
         "format": "date-time",
@@ -19108,6 +19060,9 @@
           "labels": {
             "$ref": "#/components/schemas/threads_ThreadLabels"
           },
+          "smart_labels": {
+            "$ref": "#/components/schemas/threads_ThreadSmartLabels"
+          },
           "timestamp": {
             "$ref": "#/components/schemas/threads_ThreadTimestamp"
           },
@@ -19240,6 +19195,9 @@
           },
           "labels": {
             "$ref": "#/components/schemas/threads_ThreadLabels"
+          },
+          "smart_labels": {
+            "$ref": "#/components/schemas/threads_ThreadSmartLabels"
           },
           "timestamp": {
             "$ref": "#/components/schemas/threads_ThreadTimestamp"
@@ -19489,6 +19447,54 @@
         },
         "description": "Per-mechanism SPF, DKIM, and DMARC verdicts for a received message, each with the domain it\nis about, kept only where they speak for the sender's From identity. A verdict that could\nnot be computed is absent, so the field can be `{}`. The field is absent on sent messages\nand on messages received before 2026-09-09; the `*_domain` and `arc_sealer` keys appear on\nmessages received after they were introduced.\n\nThe verdicts are the ones Amazon SES computed when the message reached AgentMail, with one\nexception. Forwarded mail fails DMARC at the receiving hop by construction. When AgentMail\ndelivers a forwarded message as authenticated because a trusted forwarder (such as Google or\nMicrosoft) sealed a valid ARC chain vouching for the original, the field reports the\nverdicts that forwarder recorded for the original message, and `arc_sealer` names it.\n\n- `spf` is about the envelope MAIL FROM (Return-Path) domain, named in `spf_domain`. It is\n  present only when that domain is aligned with the sender's domain (the From mailbox, or\n  the Sender header when From spans domains), meaning the two share an organizational\n  domain: `mail.example.com` is aligned with `example.com`. An unaligned SPF result is\n  withheld whatever its value.\n- `dkim` is the DKIM verdict, and `dkim_domain` the signing domain (the `d=` tag). On\n  directly received mail the domain is named only when every DKIM signature on the message\n  is from the same domain; a message signed by more than one domain (a sender and its email\n  provider, for instance) keeps the verdict and omits the domain. `dkim_domain` is the\n  signing domain as written, so compare it with the From domain before relying on it.\n- `dmarc` is the DMARC verdict for the From domain, named in `dmarc_domain`.\n- `dkim` and `dmarc` are withheld when the From list spans more than one domain or could not\n  be fully parsed.\n- On forwarded mail each sealed verdict is reported only when the domain the forwarder\n  recorded it for matches the message's current From domain. If the forwarder rewrote From,\n  or vouched for nothing, the field is `{}`.\n\nThe `unauthenticated` label, not this field, is AgentMail's acceptance decision, and it uses\na looser rule, so the two can disagree: a single-From message whose only pass is an\nunaligned envelope SPF is delivered without the label while this field shows no pass. Use\nthe label to tell whether AgentMail accepted the message as legitimate, and this field to\nsee which domain each mechanism authenticated. Do not reject mail on `dmarc: fail` alone.",
         "title": "MessageAuthenticationResults"
+      },
+      "smartLabels_SmartLabelScopeType": {
+        "type": "string",
+        "enum": [
+          "organization",
+          "pod",
+          "inbox"
+        ],
+        "description": "The level a set of smart labels belongs to.",
+        "title": "SmartLabelScopeType"
+      },
+      "smartLabels_SmartLabelScore": {
+        "type": "object",
+        "properties": {
+          "smart_label": {
+            "type": "string",
+            "description": "Name of the smart label."
+          },
+          "scope": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelScopeType",
+            "description": "The level whose definition was asked, the narrowest level that defines the name."
+          },
+          "score": {
+            "type": "number",
+            "format": "double",
+            "description": "How likely the answer to the question is yes, from 0 to 1."
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double",
+            "description": "The smart label's threshold when it was asked. The label was added when `score` is at or over it."
+          }
+        },
+        "required": [
+          "smart_label",
+          "scope",
+          "score",
+          "threshold"
+        ],
+        "title": "SmartLabelScore"
+      },
+      "messages_MessageSmartLabelScores": {
+        "type": "array",
+        "items": {
+          "$ref": "#/components/schemas/smartLabels_SmartLabelScore"
+        },
+        "description": "On a received message whose inbox has smart labels: each smart label's score, matched or not,\nwith the threshold it was held to. A smart label whose score is at or over its threshold added\nits label to `labels`. A smart label whose question went unanswered, even after the retry, is\nleft out, and the field is absent if the email couldn't be scored at all. Absent on sent mail and\nwhere no smart labels apply. See [Smart labels](/smart-labels).",
+        "title": "MessageSmartLabelScores"
       },
       "agentArmor_AgentArmorVerdict": {
         "type": "string",
@@ -19786,6 +19792,9 @@
           "authentication_results": {
             "$ref": "#/components/schemas/messages_MessageAuthenticationResults"
           },
+          "smart_label_scores": {
+            "$ref": "#/components/schemas/messages_MessageSmartLabelScores"
+          },
           "agent_armor": {
             "$ref": "#/components/schemas/agentArmor_AgentArmorResult"
           },
@@ -19824,6 +19833,9 @@
           },
           "labels": {
             "$ref": "#/components/schemas/threads_ThreadLabels"
+          },
+          "smart_labels": {
+            "$ref": "#/components/schemas/threads_ThreadSmartLabels"
           },
           "timestamp": {
             "$ref": "#/components/schemas/threads_ThreadTimestamp"
@@ -20040,6 +20052,9 @@
           "authentication_results": {
             "$ref": "#/components/schemas/messages_MessageAuthenticationResults"
           },
+          "smart_label_scores": {
+            "$ref": "#/components/schemas/messages_MessageSmartLabelScores"
+          },
           "agent_armor": {
             "$ref": "#/components/schemas/agentArmor_AgentArmorResult"
           },
@@ -20187,6 +20202,9 @@
           },
           "authentication_results": {
             "$ref": "#/components/schemas/messages_MessageAuthenticationResults"
+          },
+          "smart_label_scores": {
+            "$ref": "#/components/schemas/messages_MessageSmartLabelScores"
           },
           "agent_armor": {
             "$ref": "#/components/schemas/agentArmor_AgentArmorResult"
@@ -21336,7 +21354,57 @@
           "webhooks": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/webhooks_Webhook"
+              "type": "object",
+              "properties": {
+                "webhook_id": {
+                  "$ref": "#/components/schemas/webhooks_WebhookId"
+                },
+                "url": {
+                  "$ref": "#/components/schemas/webhooks_Url"
+                },
+                "event_types": {
+                  "$ref": "#/components/schemas/events_EventTypes"
+                },
+                "pod_ids": {
+                  "$ref": "#/components/schemas/events_PodIds"
+                },
+                "inbox_ids": {
+                  "$ref": "#/components/schemas/events_InboxIds"
+                },
+                "pod_id": {
+                  "type": "string",
+                  "description": "ID of the pod the webhook belongs to: the pod it was created in, or the pod of the inbox it\nbelongs to. Absent for an organization webhook and on some inbox webhooks. This is not the\nlist of pods it receives events for; see `pod_ids`."
+                },
+                "inbox_id": {
+                  "type": "string",
+                  "description": "ID of the inbox the webhook belongs to, if it was created for an inbox. This is not the list\nof inboxes it receives events for; see `inbox_ids`."
+                },
+                "enabled": {
+                  "type": "boolean",
+                  "description": "Whether the webhook is enabled. It becomes false when you disable it, and also when deliveries to\nthe URL have failed for 5 days, in which case AgentMail sends no notification. Re-enable it with\nupdate and `enabled` set to true."
+                },
+                "updated_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Time at which webhook was last updated."
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time",
+                  "description": "Time at which webhook was created."
+                },
+                "client_id": {
+                  "$ref": "#/components/schemas/webhooks_ClientId"
+                }
+              },
+              "required": [
+                "webhook_id",
+                "url",
+                "enabled",
+                "updated_at",
+                "created_at"
+              ],
+              "title": "WebhookListItem"
             },
             "description": "Ordered by `created_at` descending."
           }
@@ -21616,9 +21684,9 @@
         "description": "ID of organization.",
         "title": "OrganizationId"
       },
-      "credentials_CredentialClientId": {
+      "credentials_CredentialKey": {
         "type": "string",
-        "title": "CredentialClientId"
+        "title": "CredentialKey"
       },
       "credentials_CredentialType": {
         "type": "string",
@@ -21766,8 +21834,8 @@
           "inbox_id": {
             "type": "string"
           },
-          "client_id": {
-            "$ref": "#/components/schemas/credentials_CredentialClientId"
+          "key": {
+            "$ref": "#/components/schemas/credentials_CredentialKey"
           },
           "type": {
             "$ref": "#/components/schemas/credentials_CredentialType"
@@ -21886,8 +21954,8 @@
               "name": {
                 "$ref": "#/components/schemas/credentials_CredentialName"
               },
-              "client_id": {
-                "$ref": "#/components/schemas/credentials_CredentialClientId"
+              "key": {
+                "$ref": "#/components/schemas/credentials_CredentialKey"
               },
               "origin": {
                 "$ref": "#/components/schemas/credentials_CredentialOrigin"
@@ -21921,8 +21989,8 @@
               "name": {
                 "$ref": "#/components/schemas/credentials_CredentialName"
               },
-              "client_id": {
-                "$ref": "#/components/schemas/credentials_CredentialClientId"
+              "key": {
+                "$ref": "#/components/schemas/credentials_CredentialKey"
               },
               "origin": {
                 "$ref": "#/components/schemas/credentials_CredentialOrigin"
@@ -21958,8 +22026,8 @@
               "name": {
                 "$ref": "#/components/schemas/credentials_CredentialName"
               },
-              "client_id": {
-                "$ref": "#/components/schemas/credentials_CredentialClientId"
+              "key": {
+                "$ref": "#/components/schemas/credentials_CredentialKey"
               },
               "origin": {
                 "$ref": "#/components/schemas/credentials_CredentialOrigin"
@@ -21989,8 +22057,8 @@
               "name": {
                 "$ref": "#/components/schemas/credentials_CredentialName"
               },
-              "client_id": {
-                "$ref": "#/components/schemas/credentials_CredentialClientId"
+              "key": {
+                "$ref": "#/components/schemas/credentials_CredentialKey"
               },
               "algorithm": {
                 "$ref": "#/components/schemas/credentials_SigningAlgorithm"
@@ -22020,8 +22088,8 @@
               "name": {
                 "$ref": "#/components/schemas/credentials_CredentialName"
               },
-              "client_id": {
-                "$ref": "#/components/schemas/credentials_CredentialClientId"
+              "key": {
+                "$ref": "#/components/schemas/credentials_CredentialKey"
               },
               "origin": {
                 "$ref": "#/components/schemas/credentials_CredentialOrigin"
@@ -22086,8 +22154,8 @@
           "inbox_id": {
             "type": "string"
           },
-          "client_id": {
-            "$ref": "#/components/schemas/credentials_CredentialClientId"
+          "key": {
+            "$ref": "#/components/schemas/credentials_CredentialKey"
           },
           "type": {
             "$ref": "#/components/schemas/credentials_CredentialType"
@@ -22125,9 +22193,6 @@
             "$ref": "#/components/schemas/credentials_CredentialPublicKey"
           },
           "version": {
-            "type": "integer"
-          },
-          "use_count": {
             "type": "integer"
           },
           "last_used_at": {
@@ -22256,8 +22321,8 @@
           "name": {
             "$ref": "#/components/schemas/credentials_CredentialName"
           },
-          "client_id": {
-            "$ref": "#/components/schemas/credentials_CredentialClientId"
+          "key": {
+            "$ref": "#/components/schemas/credentials_CredentialKey"
           },
           "origin": {
             "type": "string"
@@ -23058,6 +23123,160 @@
         ],
         "title": "UpdateForwardingResponse"
       },
+      "smartLabels_SmartLabelScope": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelScopeType"
+          },
+          "id": {
+            "type": "string",
+            "description": "ID of the organization or pod, or the inbox's address."
+          }
+        },
+        "required": [
+          "type",
+          "id"
+        ],
+        "title": "SmartLabelScope"
+      },
+      "smartLabels_SmartLabelName": {
+        "type": "string",
+        "description": "The label a match adds to the message, which is also the smart label's name. Follows the label\nrules: stored trimmed and lowercased, at most 256 characters. It can't be a system label such as\n`received` or `sent`, a label that hides mail (`spam`, `blocked`, `unauthenticated`, `trash`), or\n`unread`.",
+        "title": "SmartLabelName"
+      },
+      "smartLabels_SmartLabel": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelName"
+          },
+          "description": {
+            "type": "string",
+            "description": "The yes/no question asked about each email this level receives, in plain language, for\nexample \"Is this an invoice or a receipt?\". 1 to 1000 characters."
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double",
+            "description": "How sure the answer must be to add the label: a match is a score at or over this value.\nGreater than 0 and less than 1. Defaults to 0.7 when left out."
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "threshold"
+        ],
+        "title": "SmartLabel"
+      },
+      "smartLabels_InheritedSmartLabel": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelName"
+          },
+          "description": {
+            "type": "string",
+            "description": "The yes/no question asked about each email this level receives, in plain language, for\nexample \"Is this an invoice or a receipt?\". 1 to 1000 characters."
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double",
+            "description": "How sure the answer must be to add the label: a match is a score at or over this value.\nGreater than 0 and less than 1. Defaults to 0.7 when left out."
+          },
+          "scope": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelScope",
+            "description": "The level that defines this smart label."
+          },
+          "overridden": {
+            "type": "boolean",
+            "description": "`true` when a narrower level (this one, or the pod between it and the organization) defines\nthe same name, so that definition is used instead of this one."
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "threshold",
+          "scope",
+          "overridden"
+        ],
+        "title": "InheritedSmartLabel"
+      },
+      "smartLabels_SmartLabels": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelScope",
+            "description": "The level these smart labels belong to."
+          },
+          "smart_labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/smartLabels_SmartLabel"
+            },
+            "description": "The smart labels this level defines. Empty when it defines none."
+          },
+          "inherited": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/smartLabels_InheritedSmartLabel"
+            },
+            "description": "On Get Smart Labels for a pod or an inbox only: the smart labels it inherits from the levels\nabove, narrowest level first."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "On Get only: time at which this level's smart labels were first saved. Absent when it has never\nsaved any."
+          },
+          "updated_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "On Get and Update: time at which this level's smart labels were last saved. Absent on Get when\nit has never saved any."
+          }
+        },
+        "required": [
+          "scope",
+          "smart_labels"
+        ],
+        "title": "SmartLabels"
+      },
+      "smartLabels_SmartLabelInput": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "$ref": "#/components/schemas/smartLabels_SmartLabelName"
+          },
+          "description": {
+            "type": "string",
+            "description": "The yes/no question asked about each email this level receives, in plain language, for\nexample \"Is this an invoice or a receipt?\". 1 to 1000 characters."
+          },
+          "threshold": {
+            "type": "number",
+            "format": "double",
+            "description": "How sure the answer must be to add the label: a match is a score at or over this value.\nGreater than 0 and less than 1. Defaults to 0.7."
+          }
+        },
+        "required": [
+          "name",
+          "description"
+        ],
+        "title": "SmartLabelInput"
+      },
+      "smartLabels_UpdateSmartLabelsRequest": {
+        "type": "object",
+        "properties": {
+          "smart_labels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/smartLabels_SmartLabelInput"
+            },
+            "description": "The full set of smart labels for this level. It replaces the level's current set. At most 12,\nwith no repeated names. Send an empty list to define none."
+          }
+        },
+        "required": [
+          "smart_labels"
+        ],
+        "title": "UpdateSmartLabelsRequest"
+      },
       "metrics_MetricEventType": {
         "type": "string",
         "enum": [
@@ -23569,22 +23788,6 @@
           "calendar_event_delete": {
             "type": "boolean",
             "description": "Delete calendar events."
-          },
-          "file_read": {
-            "type": "boolean",
-            "description": "Reserved; not released yet."
-          },
-          "file_create": {
-            "type": "boolean",
-            "description": "Reserved; not released yet."
-          },
-          "file_update": {
-            "type": "boolean",
-            "description": "Reserved; not released yet."
-          },
-          "file_delete": {
-            "type": "boolean",
-            "description": "Reserved; not released yet."
           },
           "credential_read": {
             "type": "boolean"
@@ -26104,6 +26307,9 @@
           },
           "authentication_results": {
             "$ref": "#/components/schemas/messages_MessageAuthenticationResults"
+          },
+          "smart_label_scores": {
+            "$ref": "#/components/schemas/messages_MessageSmartLabelScores"
           },
           "agent_armor": {
             "$ref": "#/components/schemas/agentArmor_AgentArmorResult"

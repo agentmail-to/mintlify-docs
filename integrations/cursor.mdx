@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with Cursor"
 sidebarTitle: "Cursor"
-description: Use the AgentMail plugin directly in Cursor to send and receive emails
+description: "Draft and send email from Cursor, then ask the agent to check for replies."
 icon: "/images/logos/cursor.svg"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/cursor.svg"
 
 
 <img src="/images/banners/integration-cursor.svg" alt="" noZoom />
-[Cursor](https://cursor.com) is an AI coding agent. Install the AgentMail plugin and it gets an email inbox of its own to send, receive, and reply from.
+Your [Cursor](https://cursor.com) agent can create an `@agentmail.to` address and send you a test message from a new chat. The AgentMail plugin includes the tools to manage that inbox and instructions for composing messages and sorting incoming mail.
 
 ## What you will need
 
@@ -112,12 +112,12 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 
 ## SDK
 
-- Plugin: **Customize > search AgentMail > Add to Cursor**. Bundles the hosted MCP server and 8 skills. Authenticate the MCP over OAuth.
+- Plugin: **Customize > search AgentMail > Add to Cursor**. Bundles the hosted MCP server and AgentMail skills. Authenticate the MCP over OAuth.
 - Direct server: add to `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project) with `"url": "https://mcp.agentmail.to/mcp"`. Add a `headers` object with `"x-api-key": "${env:AGENTMAIL_API_KEY}"` for the API-key variant instead of OAuth.
 
 ## Facts
 
-- The plugin installs from three routes: `/add-plugin agentmail` in chat, Customize in the sidebar, or the marketplace listing at `https://cursor.com/marketplace/agentmail`. One install adds the hosted MCP server and 8 skills.
+- The plugin installs from three routes: `/add-plugin agentmail` in chat, Customize in the sidebar, or the marketplace listing at `https://cursor.com/marketplace/agentmail`. One install adds the hosted MCP server and AgentMail skills.
 - The plugin authenticates over OAuth. Click **Authenticate** on the AgentMail MCP, then sign in and **Allow** in the browser. No API key.
 - Direct config endpoint is exactly `https://mcp.agentmail.to/mcp`. The API-key variant sends `x-api-key` from `${env:AGENTMAIL_API_KEY}`, filled from the environment Cursor starts from.
 - Creating an inbox without a username lets AgentMail generate an available one. A taken username makes `create_inbox` return `403` with up to 3 available variants in `suggestions`.

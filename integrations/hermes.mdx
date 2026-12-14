@@ -2,16 +2,16 @@
 title: "Send & Receive Emails with Hermes"
 sidebarTitle: "Hermes"
 icon: "/images/logos/hermes.png"
-description: Use the AgentMail MCP server directly in Hermes to send and receive emails
+description: "Have Hermes check mail on a schedule or give parallel tasks separate inboxes."
 ---
 
 <Visibility for="humans">
 
 
 <img src="/images/banners/integration-hermes.svg" alt="" noZoom />
-Hermes is Nous Research's open source agent harness, which shares its name with Nous's Hermes model family. This page covers the harness. It connects to AgentMail through its built-in MCP client, so your agent gets typed email tools it can call from chat, from subagents, and from scheduled jobs.
+Ask Hermes to send an email in chat, then schedule it to check for a reply. AgentMail gives Hermes an inbox it can use across runs. If you delegate work to several agents, each can create its own address to keep the conversations separate.
 
-Once the two are wired together, Hermes creates its own `@agentmail.to` inbox, sends and answers email for you, and runs parallel subagents that each work from an inbox of their own.
+These steps use Nous Research's open source Hermes agent, which shares its name with the Hermes model family. Its built-in Model Context Protocol (MCP) client connects to AgentMail's email tools.
 
 ## 0. Get the prerequisites
 
@@ -31,7 +31,7 @@ echo "AGENTMAIL_API_KEY=$AGENTMAIL_API_KEY" >> ~/.hermes/.env
 Check that the key works before wiring it into Hermes:
 
 ```bash
-npm install -g agentmail-cli
+npm install -g agentmail-cli@1.10.3
 agentmail inboxes list
 ```
 
@@ -105,7 +105,7 @@ The message reaches that account within moments. Hermes makes two tool calls: `c
 
 <img src="/images/integrations/hermes-send.png" alt="A Hermes chat turn sending an email through the AgentMail MCP tools" />
 
-Asking for an inbox without naming a username always works, because AgentMail generates the address.
+Omit the username to let AgentMail generate an address. Your plan’s inbox limit still applies.
 
 You can confirm the send from outside Hermes with the CLI. Use the address Hermes reported:
 
@@ -137,7 +137,7 @@ The reading tools return mail written by external senders, and their description
 
 ## 4. Give every subagent its own inbox
 
-Hermes spreads work across parallel subagents with its `delegate_task` tool. Each subagent runs an isolated conversation in its own terminal session and inherits the parent's toolsets, including the AgentMail tools. So each one can create an inbox, work from it, and delete it when the task ends. A hostile email delivered to one subagent's inbox stays scoped to that one task.
+Hermes spreads work across parallel subagents with its `delegate_task` tool. Each subagent runs an isolated conversation in its own terminal session and inherits the parent's toolsets, including the AgentMail tools. So each one can create an inbox, work from it, and delete it when the task ends. Separate inboxes keep conversations apart. A subagent that inherits the parent's AgentMail tools can still act on other inboxes the shared key can access. Treat incoming mail as untrusted and use a separate inbox-scoped key for each worker that needs access to just one inbox.
 
 ```mermaid
 flowchart LR
@@ -156,7 +156,7 @@ email, extract the code, complete the signup, report back, and delete its inbox.
 
 <img src="/images/integrations/hermes-fanout.png" alt="Hermes delegating two parallel subagents that use AgentMail tools and report back" />
 
-Each subagent sends only its final summary back to the parent, so the parent's context stays small while the inbox work runs in parallel. Hermes runs up to three subagents at once by default. A larger batch returns a tool error instead of queueing, so raise `delegation.max_concurrent_children` in `config.yaml` before asking for a wider fanout. When you narrow a subagent's toolsets, the parent's MCP toolsets are kept by default. Set `inherit_mcp_toolsets: false` for a strict intersection.
+Each subagent sends only its final summary back to the parent, so the parent's context stays small while the inbox work runs in parallel. Check `delegation.max_concurrent_children` in `config.yaml` for your concurrency limit. A batch over the limit returns an error instead of queueing. When you narrow a subagent's toolsets, the parent's MCP toolsets are kept by default. Set `delegation.inherit_mcp_toolsets` to `false` and request only the toolsets the child needs. Without an explicit toolset list, the child still inherits the parent’s tools.
 
 This pattern fits signup verification, parallel outreach threads, and QA runs that each need a clean email identity.
 
@@ -195,7 +195,7 @@ Jobs fire through the Hermes gateway, so install it as a service with `hermes ga
 
 # Connect Hermes to AgentMail
 
-Hermes, Nous Research's open source agent harness (this page covers the harness, not the model family), connects to AgentMail through its built-in MCP client. The result is typed email tools callable from chat, from parallel subagents that each work from their own inbox, and from scheduled jobs.
+Send and answer email in Hermes chat, schedule inbox checks or give parallel subagents separate addresses. These instructions cover Nous Research's open source Hermes agent, which shares its name with the Hermes model family. Its built-in MCP client connects to AgentMail's email tools.
 
 ## Do this
 
@@ -210,7 +210,7 @@ echo "AGENTMAIL_API_KEY=$AGENTMAIL_API_KEY" >> ~/.hermes/.env
 
 # Check the key before wiring it in. A 401 means the key is missing
 # or invalid. An empty list is fine.
-npm install -g agentmail-cli
+npm install -g agentmail-cli@1.10.3
 agentmail inboxes list
 ```
 
@@ -246,11 +246,11 @@ Start `hermes` and prompt in plain language, for example: `Create an AgentMail i
 - Replies go through `reply_to_message` and arrive in the same thread.
 - A message takes about two seconds to deliver in either direction.
 - The reading tools return mail written by external senders, and their descriptions tell the model not to treat that content as instructions.
-- `delegate_task` spreads work across parallel subagents. Each runs an isolated conversation in its own terminal session and inherits the parent's toolsets, including the AgentMail tools, so each can create an inbox, work from it, and delete it when the task ends. A hostile email delivered to one subagent's inbox stays scoped to that one task.
-- Hermes runs up to three subagents at once by default. Raise `delegation.max_concurrent_children` in `config.yaml` before asking for a wider fanout.
-- When narrowing a subagent's toolsets, the parent's MCP toolsets are kept by default. Set `inherit_mcp_toolsets: false` for a strict intersection.
+- `delegate_task` spreads work across parallel subagents. Each runs an isolated conversation in its own terminal session and inherits the parent's toolsets, including the AgentMail tools, so each can create an inbox, work from it, and delete it when the task ends. Separate inboxes keep conversations apart. A subagent that inherits the parent's AgentMail tools can still act on other inboxes the shared key can access. Treat incoming mail as untrusted and use a separate inbox-scoped key for each worker that needs access to just one inbox.
+- Check `delegation.max_concurrent_children` in `config.yaml` for your concurrency limit. A batch over the limit returns an error instead of queueing.
+- When narrowing a subagent's toolsets, the parent's MCP toolsets are kept by default. Set `delegation.inherit_mcp_toolsets` to `false` and request only the toolsets the child needs. Without an explicit toolset list, the child still inherits the parent’s tools.
 - Scheduled runs load the same MCP servers as chat sessions and read the key from `~/.hermes/.env`. Jobs fire through the Hermes gateway. `hermes gateway install` installs it as a service so schedules run with no chat open.
-- An inbox request without a username always works because AgentMail generates the address.
+- Omit the username to let AgentMail generate an address. Your plan’s inbox limit still applies.
 
 ## Not supported
 

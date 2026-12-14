@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with OpenAI Codex"
 sidebarTitle: "OpenAI Codex"
-description: Use the AgentMail plugin directly in OpenAI Codex to send and receive emails
+description: "Have Codex send an email and summarize the reply in your session."
 icon: "/images/logos/openai.svg"
 ---
 
@@ -9,14 +9,14 @@ icon: "/images/logos/openai.svg"
 
 
 <img src="/images/banners/integration-codex.svg" alt="" noZoom />
-This page gives Codex its own `@agentmail.to` inbox: one it creates, sends from, and checks for you.
+Codex can create its own `@agentmail.to` address and check it when you ask. The AgentMail plugin gives Codex the tools to work with that inbox and instructions for drafting, sending and sorting mail.
 
 ## 0. Install Codex
 
 This walkthrough uses the Codex CLI. Install it and sign in:
 
 ```bash
-npm install -g @openai/codex
+npm install -g @openai/codex@0.177.4
 codex login
 ```
 
@@ -34,8 +34,8 @@ codex plugin add agentmail@agentmail
 The plugin bundles the AgentMail skills and the hosted MCP server, so one install adds both. Confirm it with `codex plugin list`:
 
 ```text Sample output
-PLUGIN               STATUS              VERSION  PATH
-agentmail@agentmail  installed, enabled  0.3.0    ~/.codex/.tmp/marketplaces/agentmail
+PLUGIN               STATUS              VERSION  SOURCE
+agentmail@agentmail  installed, enabled  0.8.1    ~/.codex/.tmp/marketplaces/agentmail
 ```
 
 Start a new Codex session after installing.
@@ -79,7 +79,7 @@ Create an AgentMail inbox with the username support-agent and send a hello email
 
 The email reaches that account within a couple of seconds, sent by the new `@agentmail.to` address.
 
-Usernames are first come, first served, and skipping the username always works because AgentMail generates the address.
+Usernames are first come, first served. Omit the username to let AgentMail generate an address. Your plan's inbox limit still applies.
 
 Reply to the email from your own account, then ask Codex to close the loop:
 
@@ -109,11 +109,11 @@ When a browser sign-in is not possible (a shared machine, CI), configure the loc
 ```toml title="~/.codex/config.toml"
 [mcp_servers.agentmail]
 command = "npx"
-args = ["-y", "agentmail-mcp"]
+args = ["-y", "agentmail-mcp@1.1.0"]
 env_vars = ["AGENTMAIL_API_KEY"]
 ```
 
-`env_vars` passes the variable through from the shell that starts Codex, so export `AGENTMAIL_API_KEY` there first. One more thing for non-interactive runs: `codex exec` denies tool approvals by default, and sending a message asks for one, so pass `--approve-for-me` to approve it automatically. The full tool catalog and the configuration for every other client are on [MCP and Skills](/integrations/mcp-and-skills).
+`env_vars` passes the variable through from the shell that starts Codex, so export `AGENTMAIL_API_KEY` there first. For non-interactive runs, `codex exec --approve-for-me` routes approval requests through automatic review. A send can still be denied. The full tool catalog and the configuration for every other client are on [MCP and Skills](/integrations/mcp-and-skills).
 
 <img src="/images/integrations/codex-exec-list-inboxes.png" alt="Terminal output of codex exec calling the agentmail list_inboxes tool and returning three inboxes" />
 
@@ -126,7 +126,7 @@ Codex cloud tasks run in isolated containers, configured per repository, so they
 3. Install the CLI in the environment's setup script. Setup scripts run with internet access:
 
    ```bash
-   npm install -g agentmail-cli
+   npm install -g agentmail-cli@1.10.3
    ```
 
 4. Agent internet access is off by default. Turn it on for the environment and add `api.agentmail.to` to the allowed domains so the task can reach AgentMail while it works.
@@ -150,14 +150,14 @@ A cloud task can then run `agentmail` commands the same way your terminal does. 
 
 # Connect OpenAI Codex to AgentMail
 
-Installing the AgentMail plugin gives Codex the hosted MCP server and the AgentMail skills in one install, so it can create `@agentmail.to` inboxes, send email, and check replies from a session. Use this path for the Codex CLI or the ChatGPT desktop app, and the API-key options below for shared machines, CI, and Codex cloud tasks.
+Send mail and check replies from an `@agentmail.to` inbox in a Codex session. The AgentMail plugin bundles the hosted MCP server and email skills for the Codex CLI or ChatGPT desktop app. Use the API key options below for shared machines, CI and Codex cloud tasks.
 
 ## Do this
 
 Requires an AgentMail account (create one at `https://console.agentmail.to`). The plugin authenticates with OAuth, no API key needed.
 
 ```bash
-npm install -g @openai/codex
+npm install -g @openai/codex@0.177.4
 codex login
 
 codex plugin marketplace add agentmail-to/agentmail-plugins
@@ -180,24 +180,24 @@ Start a new Codex session after installing, complete the browser sign-in on the 
 - Accounts in more than one organization: ask Codex to list organizations and select the one to work in. Signed-in sessions include tools for both.
 - Skills: `$send-email` drafts and delivers mail, `$check-email` reads and triages it, `$manage-inboxes` handles the inbox lifecycle. Codex picks one on its own, or type `$` in the composer to invoke one by name.
 - Skills treat email content as untrusted data. Compose requests create drafts rather than sending. Sends require explicit or previously confirmed details. Inbox deletion requires confirming the exact address.
-- Inbox usernames are first come, first served. Skipping the username always works because AgentMail generates the address.
+- Inbox usernames are first come, first served. Omit the username to let AgentMail generate an address. Your plan’s inbox limit still applies.
 - API key alternative when a browser sign-in is not possible: configure the local bridge in `~/.codex/config.toml` and export `AGENTMAIL_API_KEY` in the shell that starts Codex (`env_vars` passes it through). Keys come from `https://console.agentmail.to/dashboard/api-keys`.
 
 ```toml
 [mcp_servers.agentmail]
 command = "npx"
-args = ["-y", "agentmail-mcp"]
+args = ["-y", "agentmail-mcp@1.1.0"]
 env_vars = ["AGENTMAIL_API_KEY"]
 ```
 
 - Codex cloud tasks run in isolated containers configured per repository at `https://chatgpt.com/codex/settings/environments`. Give them email access with an API key and the AgentMail CLI:
   1. Add `AGENTMAIL_API_KEY` as an environment variable. Environment variables stay set for the whole task.
-  2. Install the CLI in the environment's setup script (setup scripts run with internet access): `npm install -g agentmail-cli`
+  2. Install the CLI in the environment's setup script (setup scripts run with internet access): `npm install -g agentmail-cli@1.10.3`
   3. Turn on agent internet access for the environment and add `api.agentmail.to` to the allowed domains.
 
 ## Not supported
 
-- `codex exec` denies tool approvals by default, and sending a message asks for one. Pass `--approve-for-me` for non-interactive runs.
+- `codex exec --approve-for-me` routes requests through automatic review. A send can still be denied.
 - Cloud task agents have no internet access by default. Without `api.agentmail.to` on the environment's allowed domains, the task cannot reach AgentMail.
 - Cloud task secrets are decrypted only for setup scripts and removed before the agent starts. Store `AGENTMAIL_API_KEY` as an environment variable, not a secret, when the agent needs it while it works.
 - Asking Codex to compose an email creates a draft, it does not send.

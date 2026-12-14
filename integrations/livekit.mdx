@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with LiveKit Agents"
 sidebarTitle: "LiveKit Agents"
-description: Use the AgentMail toolkit directly in LiveKit Agents to send and receive emails
+description: "Ask your LiveKit voice agent to send email and read new messages aloud during a call."
 icon: "/images/logos/livekit.svg"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/livekit.svg"
 
 
 <img src="/images/banners/integration-livekit.svg" alt="" noZoom />
-This page gives your LiveKit voice agent its own `@agentmail.to` inbox. Ask it to send an email and it sends one. Email it mid-call and it interrupts itself to read the message aloud. You will extend the `agent.py` you built in LiveKit's Voice AI quickstart, in Python.
+Email your agent mid-call and it can pause what it's saying to read the message to you. AgentMail gives the agent an `@agentmail.to` inbox and tells it when new mail arrives. You'll add this behavior to the Python file `agent.py` from LiveKit's Voice AI quickstart.
 
 ## 0. Prerequisites
 
@@ -22,7 +22,7 @@ You need three things:
 Install the AgentMail packages into the same environment as your LiveKit project:
 
 ```bash
-pip install agentmail agentmail-toolkit
+pip install agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2
 ```
 
 Set your API key and pick a username for your agent's inbox:
@@ -129,7 +129,7 @@ class EmailAssistant(Agent):
 
 The instructions carry two values from the create response: the inbox's `email`, the address the agent tells the user, and its `inbox_id`, which the model passes to every tool instead of guessing.
 
-`get_tools` takes the names of the tools you want, and calling it with no argument returns all of them:
+`get_tools` takes the names of the tools you want, and calling it with no argument returns all of them. The table lists the inbox and email tools. The toolkit also includes `agent_attach_human` and `agent_verify` for account verification.
 
 | Tool | Use it for |
 | --- | --- |
@@ -167,7 +167,7 @@ Run the agent in your terminal:
 python agent.py console
 ```
 
-Ask it out loud to send an email to your personal address with a short message. The agent tells you it is sending while the tool call runs, and a moment later the email shows up in your account, from `<username>@agentmail.to`.
+Ask it out loud to send a short message to your personal address. Check that account for mail from `<username>@agentmail.to`.
 
 <img src="/images/integrations/livekit-console-send.png" alt="Console session showing worker startup, then the agent narrating a send_message tool call and confirming the sent email" />
 
@@ -175,7 +175,7 @@ Spoken addresses are easy to mishear. Have the agent repeat the address back bef
 
 ## 4. Test receiving emails mid-call
 
-Sending happens when the model decides to call a tool. Receiving needs a push in the other direction. Your agent keeps a WebSocket connection to AgentMail open for the whole session and gets a `message.received` event the moment mail arrives:
+Sending happens when the model decides to call a tool. Receiving needs a push in the other direction. Your agent keeps a WebSocket connection to AgentMail open for the whole session and listens for `message.received` events:
 
 ```mermaid
 flowchart LR
@@ -215,15 +215,15 @@ How the pieces fit together:
 - The subscribe frame filters to `message.received`, so the loop wakes only for inbound mail.
 - The event carries the full message, body included. `session.interrupt()` stops whatever the agent is saying, and `generate_reply` feeds the email in as input, so the agent reads it in its own voice.
 
-Run `python agent.py console` again. Mid-conversation, send an email from your regular account to your agent's address. Within a few seconds the agent cuts itself off, announces the email, and reads it. Ask it to reply, and the `reply_to_message` tool answers in the same thread.
+Run `python agent.py console` again. Mid-conversation, send an email from your regular account to your agent's address. When the agent receives the event, listen for it to pause and read the message aloud. Ask it to reply, then check the same thread in your regular account.
 
 Events are delivered only while the connection is open. For reconnecting after a drop and the other events you can subscribe to, see [WebSockets](/advanced/websockets).
 
 <Accordion title="Troubleshooting">
 
-- **Emailing the agent from its own address.** An inbox cannot mail itself. Send from a different account, such as your personal email.
+- **Testing delivery from another account.** An inbox can send mail to itself. To test the path from an external sender, use a separate email account.
 - **Creating the inbox without a `client_id`.** The first run works, then every restart returns a `403` with `already_exists`, because your own organization now owns the username. With the `client_id`, restarts return the same inbox.
-- **Misspelling a tool name in `get_tools`.** Names that do not match the table are skipped, so the agent runs without that tool and tells the user it cannot do the task. Copy names from the table exactly.
+- **Misspelling a tool name in `get_tools`.** Unknown names are skipped. Check the returned tool names before starting the agent.
 - **Missing environment variables where the agent runs.** A missing `AGENTMAIL_USERNAME` raises a `KeyError` as the session starts, and a missing `AGENTMAIL_API_KEY` surfaces as a `401` on the inbox create. Set both in the shell you run the agent from, or in `.env.local`.
 
 </Accordion>
@@ -252,7 +252,7 @@ Extend the `agent.py` from LiveKit's Voice AI quickstart so the voice agent owns
 Install the AgentMail packages into the LiveKit project's environment and set both variables. They can also go in the `.env.local` file the quickstart project loads.
 
 ```bash
-pip install agentmail agentmail-toolkit
+pip install agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2
 export AGENTMAIL_API_KEY="<API_KEY>"
 export AGENTMAIL_USERNAME="<username for your agent's inbox>"
 ```
@@ -323,7 +323,7 @@ python agent.py console
 
 ## SDK
 
-Install: `pip install agentmail agentmail-toolkit`.
+Install: `pip install agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2`.
 
 - Toolkit adapter: `AgentMailToolkit` from `agentmail_toolkit.livekit`. `AgentMailToolkit(client=client).get_tools([...])` returns LiveKit tools by name, and calling it with no argument returns all of them.
 - Sync client: `AgentMail()`. Idempotent inbox create: `client.inboxes.create(request=CreateInboxRequest(username=..., client_id=...))`.
@@ -336,7 +336,7 @@ Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 - Requires Python 3.11 or newer and a working agent from LiveKit's Voice AI quickstart.
 - Env vars: `AGENTMAIL_API_KEY` and `AGENTMAIL_USERNAME`, in the shell or in `.env.local`.
 - `client_id` makes the inbox create idempotent. The first startup creates `<username>@agentmail.to`, and every later startup with the same `client_id` returns that same inbox.
-- Toolkit tool names, exactly: `send_message`, `reply_to_message`, `forward_message`, `list_threads`, `get_thread`, `get_attachment`, `update_message`, `list_inboxes`, `get_inbox`, `create_inbox`, `delete_inbox`.
+- Toolkit tool names, exactly: `send_message`, `reply_to_message`, `forward_message`, `list_threads`, `get_thread`, `get_attachment`, `update_message`, `list_inboxes`, `get_inbox`, `create_inbox`, `delete_inbox`, `agent_attach_human`, `agent_verify`.
 - The create response carries `email`, the address the agent announces, and `inbox_id`, which the model passes to every email tool.
 - Toolkit built-ins: while a tool call runs, the agent speaks a short update, and when a call fails, the API's error message goes back to the model as the tool result.
 - The WebSocket subscribe frame filters by `inbox_ids` and `event_types`, so the loop wakes only for `message.received`.
@@ -348,7 +348,7 @@ Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 
 ## Not supported
 
-- An inbox cannot mail itself. Send the test email from a different account.
+- A self-send can reach the same inbox. Use a separate account to test delivery from an external sender.
 - `get_tools` does not error on a misspelled tool name. Unknown names are skipped, and the agent runs without that tool.
 - Creating the inbox without a `client_id` works once, then every restart fails with `already_exists`, because the organization now owns the username.
 - This code does not replay events missed while the connection was down. Reconnects and other event types: `/advanced/websockets`.
@@ -366,7 +366,7 @@ Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 
 ## Verify
 
-Run `python agent.py console`. The agent greets you with its email address, which confirms the inbox create succeeded. Then email that address from another account: within a few seconds the agent interrupts itself, announces the email, and reads it aloud.
+Run `python agent.py console`. Listen for the agent to announce its address. Email that address from a separate account and check whether the agent reads the message aloud during the call.
 
 ## Related
 

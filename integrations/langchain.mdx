@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with LangChain"
 sidebarTitle: "LangChain"
-description: Use the AgentMail toolkit directly in LangChain to send and receive emails
+description: "Search an inbox by meaning and answer incoming email with LangChain or LangGraph."
 icon: "/images/logos/langchain.svg"
 ---
 
@@ -9,9 +9,9 @@ icon: "/images/logos/langchain.svg"
 
 
 <img src="/images/banners/integration-langchain.svg" alt="" noZoom />
-The `langchain-agentmail` package connects AgentMail to LangChain. The inbox becomes a set of standard tools, a document loader, a retriever, and typed webhook events. By the end of this page, your agent will send email from its own `@agentmail.to` address, run semantic search over its inbox, and answer mail as it arrives.
+Your agent can find an email even if you don't remember the exact wording. AgentMail gives it an inbox, and `langchain-agentmail` turns each message into a document you can search. The package also gives the agent tools to send mail and reply when a new message arrives.
 
-This one page covers LangChain and LangGraph. `create_agent` compiles to a LangGraph graph, and every tool below is a standard `langchain-core` tool, so the same setup drops into a larger LangGraph app.
+The same tools work in LangGraph. LangChain's `create_agent` builds a LangGraph graph, and you can use the individual `langchain-core` tools in a larger graph too.
 
 ## 0. Get API keys
 
@@ -25,10 +25,10 @@ export OPENAI_API_KEY="<OPENAI_API_KEY>"
 
 ## 1. Install and load the toolkit
 
-Install the integration from GitHub, along with LangChain, a model provider, and NumPy, which backs the in-memory vector search in step 3. Everything on this page needs Python 3.10 or newer.
+Install the integration from GitHub, along with LangChain, a model provider, and NumPy, which backs the in-memory vector search in step 3. The NumPy version below needs Python 3.12 or newer.
 
 ```bash
-pip install "git+https://github.com/agentmail-to/langchain-agentmail.git" langchain langchain-openai numpy
+pip install "git+https://github.com/agentmail-to/langchain-agentmail.git@0379efdddcd3f22da88bab2a7f5256297d085b2a" agentmail==2.0.30 langchain==1.6.0 langchain-openai==1.8.9 numpy==2.5.5
 ```
 
 Load the toolkit and print what your agent gets:
@@ -81,7 +81,7 @@ Each tool wraps one AgentMail operation:
 
 Tools return their results as JSON strings, with HTML stripped and long bodies truncated, so a single thread does not fill the model's context window.
 
-Every tool also works on its own. When a chain needs exactly one operation, construct that tool directly instead of the whole toolkit:
+Every tool also works on its own. When a chain needs exactly one operation, construct that tool directly. Import `AgentMailClient` from `langchain_agentmail`. The core Python SDK uses `AgentMail` for calls such as webhook registration.
 
 ```python
 from langchain_agentmail import AgentMailClient, AgentMailSendTool
@@ -184,7 +184,7 @@ For keyword matching without an embedding model, `AgentMailRetriever(inbox_id="<
 Webhooks let the agent react the moment mail arrives instead of polling for it. AgentMail signs each delivery, and the package's `webhooks` extra verifies that signature and parses the payload into a typed event. Install it together with a server to receive the deliveries:
 
 ```bash
-pip install "langchain-agentmail[webhooks] @ git+https://github.com/agentmail-to/langchain-agentmail.git" uvicorn
+pip install "langchain-agentmail[webhooks] @ git+https://github.com/agentmail-to/langchain-agentmail.git@0379efdddcd3f22da88bab2a7f5256297d085b2a" uvicorn==0.56.0
 ```
 
 Save this FastAPI receiver as `webhook_app.py`. On each `message.received` event, it points the agent from step 2 at the message that just arrived:
@@ -248,28 +248,27 @@ async def handle_webhook(request: Request) -> dict:
 Register the endpoint so AgentMail knows where to deliver. The URL must be reachable from the public internet over HTTPS. For a local test, a tunnel such as ngrok works.
 
 ```python
+import os
 from agentmail import AgentMail
 
 webhook = AgentMail().webhooks.create(
     url="https://<your-host>/agentmail",
     event_types=["message.received"],
 )
-print(webhook.secret)
+os.environ["AGENTMAIL_WEBHOOK_SECRET"] = webhook.secret
+os.execlp("uvicorn", "uvicorn", "webhook_app:app", "--port", "8000")
 ```
 
-The response includes the webhook's signing secret, which starts with `whsec_`. Export it and start the server:
-
-```bash
-export AGENTMAIL_WEBHOOK_SECRET="<WEBHOOK_SECRET>"
-uvicorn webhook_app:app --port 8000
-```
+This starts Uvicorn with `AGENTMAIL_WEBHOOK_SECRET` in its environment. For a persistent deployment, store the signing secret in the server’s secret manager when you register the endpoint. If you lose it, call `AgentMail().webhooks.get(webhook_id="<webhook_id>")` and save the returned `secret`. The list doesn’t include it.
 
 Send an email from your everyday account to the agent's inbox. You should get the agent's reply back in your account moments later, threaded under your email.
+
+This example runs the agent during the request. In production, save the inbox and message IDs and queue the work together before returning a `2xx`. A slow model call can trigger a retry, so skip work you’ve already queued for the same message.
 
 One note on the receiver: `parse_event` returns typed models for `message.received`, `message.sent`, `message.delivered`, `message.bounced`, `message.complained`, `message.rejected`, and `domain.verified`. Subscribe the webhook to more of these types when your handler acts on them, and extend the handler's `event_type` check to match.
 
 <Accordion title="Troubleshooting">
-- **Deliveries return a `400`.** A delivery passes verification only when it is signed with your webhook's secret over the exact raw request body. Anything else returns a `400`, which in practice means a wrong `AGENTMAIL_WEBHOOK_SECRET`.
+- **Deliveries return a `400`.** A delivery passes verification only when it is signed with your webhook's secret over the exact raw request body. Check the signing secret, original bytes, Svix headers and server clock.
 </Accordion>
 
 ## Scope the agent's tools
@@ -286,8 +285,8 @@ Limited to these three tools, the agent can only read conversations and send rep
 <Accordion title="Troubleshooting">
 
 - **Missing `AGENTMAIL_API_KEY`.** `AgentMailToolkit.from_api_key()` and every tool constructed without an explicit key read the environment variable, and raise `ValueError: AgentMail API key not found` when it is unset. Export the key before building the agent.
-- **Judging a run by its final message.** Tool failures return to the model as text rather than raising, so an agent can report success after a failed operation. When the outcome looks wrong, print the `ToolMessage` entries in `result["messages"]` to see each tool's actual response.
-- **Verifying a re-serialized body.** `verify_signature` needs the exact raw bytes of the request body. Parse the JSON only after verification, the way `webhook_app.py` does. A body that has been decoded and re-encoded fails with a `400`.
+- **Judging a run by its final message.** An AgentMail API error can reach the model as text, so an agent can report success after a failed operation. When the outcome looks wrong, inspect the `ToolMessage` entries in `result["messages"]` to see each tool's actual response.
+- **Verifying a re-serialized body.** `verify_signature` needs the exact raw bytes of the request body. Parse the JSON only after verification, the way `webhook_app.py` does. If re-encoding changes even a space, the receiver returns `400`.
 
 </Accordion>
 
@@ -308,14 +307,14 @@ Limited to these three tools, the agent can only read conversations and send rep
 
 # Give a LangChain or LangGraph agent an email inbox
 
-The `langchain-agentmail` package turns an AgentMail inbox into standard `langchain-core` tools, a document loader, a retriever, and typed webhook events. Use it when an agent built with `create_agent` or any LangGraph graph needs to send, search, and reply to email from its own `@agentmail.to` address.
+Send, search and answer mail from a LangChain or LangGraph agent's own `@agentmail.to` address. The `langchain-agentmail` package provides standard `langchain-core` tools, a document loader, a retriever and typed webhook events for agents built with `create_agent` or any LangGraph graph.
 
 ## Do this
 
-Python 3.10 or newer. Install from GitHub, export `AGENTMAIL_API_KEY` and `OPENAI_API_KEY`, then build the agent. Any LangChain chat model works in place of `ChatOpenAI`.
+Python 3.12 or newer. Install from GitHub, export `AGENTMAIL_API_KEY` and `OPENAI_API_KEY`, then build the agent. Any LangChain chat model works in place of `ChatOpenAI`.
 
 ```bash
-pip install "git+https://github.com/agentmail-to/langchain-agentmail.git" langchain langchain-openai numpy
+pip install "git+https://github.com/agentmail-to/langchain-agentmail.git@0379efdddcd3f22da88bab2a7f5256297d085b2a" agentmail==2.0.30 langchain==1.6.0 langchain-openai==1.8.9 numpy==2.5.5
 export AGENTMAIL_API_KEY="<API_KEY>"
 export OPENAI_API_KEY="<OPENAI_API_KEY>"
 ```
@@ -343,10 +342,11 @@ print(result["messages"][-1].content)
 
 ## SDK
 
-Install: `pip install "git+https://github.com/agentmail-to/langchain-agentmail.git"`. For webhook verification, install the `webhooks` extra plus a server: `pip install "langchain-agentmail[webhooks] @ git+https://github.com/agentmail-to/langchain-agentmail.git" uvicorn`.
+Install: `pip install "git+https://github.com/agentmail-to/langchain-agentmail.git@0379efdddcd3f22da88bab2a7f5256297d085b2a" agentmail==2.0.30 langchain==1.6.0 langchain-openai==1.8.9 numpy==2.5.5`. For webhook verification, install the `webhooks` extra plus a server: `pip install "langchain-agentmail[webhooks] @ git+https://github.com/agentmail-to/langchain-agentmail.git@0379efdddcd3f22da88bab2a7f5256297d085b2a" uvicorn==0.56.0`.
 
 - Build the toolkit: `AgentMailToolkit.from_api_key()` reads `AGENTMAIL_API_KEY`.
 - Get all 14 tools: `toolkit.get_tools()`.
+- Import `AgentMailClient` and `AgentMailSendTool` from `langchain_agentmail`. For direct SDK calls, use `from agentmail import AgentMail`.
 - Use one tool without the toolkit: `AgentMailSendTool(client=AgentMailClient()).invoke({"inbox_id": "...", "to": "...", "subject": "...", "text": "..."})`.
 - Load messages as documents: `AgentMailLoader(inbox_id="<inbox_id>", limit=100).load()`.
 - Keyword search without embeddings: `AgentMailRetriever(inbox_id="<inbox_id>", k=5).invoke("invoice")`.
@@ -365,7 +365,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - `AgentMailLoader` fetches the full body of every message it loads. Set `limit` on large inboxes.
 - Sent messages carry AgentMail's plain-text signature inside the body text.
 - `parse_event` returns typed models for `message.received`, `message.sent`, `message.delivered`, `message.bounced`, `message.complained`, `message.rejected`, and `domain.verified`.
-- The webhook signing secret starts with `whsec_` and is returned by `webhooks.create`. Store it as `AGENTMAIL_WEBHOOK_SECRET`.
+- Only `webhooks.create` and `webhooks.get` by ID return the signing `secret` (`whsec_`). `webhooks.list` leaves it out. Store it privately as `AGENTMAIL_WEBHOOK_SECRET`. Never print the secret or the raw delivery.
 - Webhook URLs must be reachable from the public internet over HTTPS.
 - A delivery passes `verify_signature` only when signed with the webhook's secret over the exact raw request body.
 - Creating an inbox with a taken username returns a `403` listing up to 3 available alternatives in `suggestions`. The full error text goes to the model, so the agent can pick one and retry in the same run.
@@ -374,15 +374,15 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 ## Not supported
 
 - The documented install source is the GitHub URL above, not a plain `pip install langchain-agentmail`.
-- Tool failures do not raise exceptions. Errors return to the model as text, so an agent can report success after a failed operation. Inspect the `ToolMessage` entries in `result["messages"]` when an outcome looks wrong.
-- `verify_signature` does not accept a JSON body that was decoded and re-encoded. Verify the exact raw bytes first, parse after.
+- An AgentMail API error can return to the model as text. Invalid tool arguments can raise a validation error before the request. Inspect the `ToolMessage` entries in `result["messages"]` when an outcome looks wrong.
+- `verify_signature` rejects any change to the signed bytes, including whitespace. Verify the exact raw bytes first, parse after. This example runs the agent during the request. In production, save the inbox and message IDs and queue the work together before returning a `2xx`. A slow model call can trigger a retry, so skip work you’ve already queued for the same message.
 
 ## Errors
 
 | Error | Status | Cause | Fix |
 | --- | --- | --- | --- |
 | `ValueError: AgentMail API key not found` | none, Python exception | `AGENTMAIL_API_KEY` unset when the toolkit or a tool is built without an explicit key | Export `AGENTMAIL_API_KEY` before building the agent |
-| `InvalidSignatureError` | return `400` | Wrong `AGENTMAIL_WEBHOOK_SECRET`, or the body was re-serialized before verification | Verify the raw request body with the secret from `webhooks.create` |
+| `InvalidSignatureError` | return `400` | Wrong `AGENTMAIL_WEBHOOK_SECRET`, or the bytes changed before verification | Verify the raw request body with the secret from `webhooks.create` or `webhooks.get` |
 | `403` from `agentmail_create_inbox` | 403 | Requested inbox username is taken | Use one of the up to 3 names in `suggestions`, or omit the username so AgentMail generates one |
 
 ## Verify

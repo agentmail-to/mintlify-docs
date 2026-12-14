@@ -1,24 +1,48 @@
 ---
 title: "Account lifecycle"
-description: "Delete data, exercise GDPR rights, and close your AgentMail account."
+description: "Claim an inbox, manage billing, request a suspension review, delete data, or close your account."
 icon: "door-open"
 ---
 
-This page covers the end of the lifecycle: deleting resources and their data through the API, what AgentMail retains and for how long, exercising your data protection rights, and closing an account.
+<span id="claim-an-agents-inbox" />
+
+## Claim an agent's inbox
+
+If your agent signed up in the US region and hasn't completed verification, you can claim its inbox in the AgentMail Console. This gives you ownership of the organization that holds the inbox. If the agent already linked a person to the account, sign in with that person's primary email address.
+
+1. Open [Claim an inbox](https://console.agentmail.to/claim) and sign in.
+2. Enter the original agent sign-up key only in the Console. Never email it or send it to support.
+3. Select **Continue**, check the address, then select **Claim inbox**.
+
+The organization moves to [Free](/advanced/plans-and-usage#start-on-the-free-plan). The agent keeps its key. If the agent already verified by code in the US, sign up in the Console with the attached email instead.
+
+## Request a suspension review
+
+For `403 account_suspended`, you can still receive and read mail. Sending and creating inboxes are blocked. Check `suspended_reason` on `GET /v0/organizations` with an organization key. If the [error code](/advanced/errors) is `inbox_suspended` or `pod_suspended`, the restriction applies to that inbox or pod.
+
+Email [support@agentmail.cc](mailto:support@agentmail.cc) with your organization ID and the reason. For a sign-up issue, explain who owns the account. For bounces or complaints, explain where addresses came from and how you handle opt-outs and failed deliveries. Changing keys won't lift a suspension.
+
+## Change or cancel your plan
+
+Organization admins manage billing in the [Console](https://console.agentmail.to) under **Settings** → **Billing**. Choose **Change plan** to upgrade or downgrade. Upgrades start immediately. Downgrades take effect at renewal.
+
+Under **Manage billing**, choose **Payment methods and invoices** to update a card or download an invoice. To return to Free, choose **Cancel plan**, review the end date, then confirm with **Schedule cancellation**. Under [section 6 of the Terms](https://www.agentmail.to/legal/terms), cancellation takes effect at the end of the subscription period without a refund for that period.
 
 ## Deleting data through the API
 
-Deletion covers every resource your agents create and is **permanent**: there is no undelete.
+Check the resource ID before you delete it. Save any messages you need to keep.
 
 | Resource | Endpoint | What happens |
 | --- | --- | --- |
 | Thread | `DELETE /v0/inboxes/{inbox_id}/threads/{thread_id}` | Permanently deletes the thread and its messages. |
-| Inbox | `DELETE /v0/inboxes/{inbox_id}` (also pod-scoped: `DELETE /v0/pods/{pod_id}/inboxes/{inbox_id}`) | Permanently deletes the inbox; its threads, messages, and attachments are cleaned up asynchronously after the delete returns. |
+| Inbox | `DELETE /v0/inboxes/{inbox_id}` (also pod-scoped: `DELETE /v0/pods/{pod_id}/inboxes/{inbox_id}`) | A `202` means deletion has started. If you get `409 cannot_delete` because the inbox has its own keys, revoke those keys first. |
 | Draft | `DELETE /v0/inboxes/{inbox_id}/drafts/{draft_id}` | Permanently deletes the draft. |
-| Domain | `DELETE /v0/domains/{domain_id}` (also pod-scoped) | Removes the domain from AgentMail. Existing mail data is retained. |
+| Domain | `DELETE /v0/domains/{domain_id}` (also pod-scoped) | Removes the domain from AgentMail. |
 | Pod | `DELETE /v0/pods/{pod_id}` | Deletes the pod. A pod that still contains inboxes or domains cannot be deleted; empty it first. |
-| Webhook | `DELETE /v0/webhooks/{webhook_id}` | Stops event delivery immediately. |
-| API key | `DELETE /v0/api-keys/{api_key}` | Revokes the credential immediately. |
+| Webhook | `DELETE /v0/webhooks/{webhook_id}` | Deletes the webhook. |
+| API key | `DELETE /v0/api-keys/{api_key_id}` | Revokes an active key by ID. |
+
+After a `202`, poll the same inbox path with `GET` and the same authorized key. Expect `409 resource_deleting` during deletion, then `404`. A `404` on its own can also mean the ID is wrong or outside your key’s scope.
 
 <Warning>
 Deleting is different from trashing. Adding the `trash` label to a message or thread only hides it from default list results and is reversible: remove the label and it comes back. `DELETE` removes the data permanently.
@@ -26,31 +50,18 @@ Deleting is different from trashing. Adding the `trash` label to a message or th
 
 ## What AgentMail retains
 
-From the [privacy policy](https://www.agentmail.to/legal/privacy-policy), the current retention periods for service data:
+The [Privacy Notice](https://www.agentmail.to/legal/privacy) covers personal information AgentMail keeps while you use the service or as needed for the purposes of collection or its business. Section 7 gives a separate 30-day deletion period for training data derived from email content for security models. The models can retain learned patterns. That period doesn't set a deadline for deleting messages or backups.
 
-- Email messages, drafts, attachments, and inbox records remain available until you delete them.
-- Database point-in-time recovery provides recovery points for up to 35 days.
-- Metrics are retained for up to 90 days.
-- Email open-tracking records are scheduled to expire after 90 days.
-- Most application, security, and diagnostic logs are retained for up to 365 days.
-
-This means data you delete can persist in encrypted backups for up to 35 days after deletion before it ages out of the recovery window.
+Organizations can ask [support](mailto:support@agentmail.cc) for early access to 24-hour message expiry. It's off by default. Once enabled, access ends 24 hours after AgentMail records a message. Copies you've already downloaded remain with you.
 
 ## GDPR and data protection rights
 
-If you are a resident of the EU or EEA, you have data protection rights under GDPR, including the right to access, update, or delete the information AgentMail holds on you; the rights of rectification, objection, and restriction; the right to data portability; and the right to withdraw consent.
+Depending on applicable law, you can request access, correction, deletion or a copy of your personal information, object to or restrict processing, or withdraw consent. Contact [contact@agentmail.cc](mailto:contact@agentmail.cc) for requests under the Privacy Notice.
 
-To find out what personal data AgentMail holds about you, or to have it removed, email [support@agentmail.cc](mailto:support@agentmail.cc). You may be asked to verify your identity before the request is processed, and some data necessary to provide the service cannot be removed while your account remains open.
+If you use AgentMail through a company with a written agreement covering your data, direct requests about that data to the company. Its agreement governs how AgentMail processes that data.
 
 ## Closing an account
 
-There is no self-serve "delete my account" API. Closing out fully looks like this:
+[Section 11 of the Terms](https://www.agentmail.to/legal/terms) covers account cancellation through the site or service. If you need help closing an organization, contact [support@agentmail.cc](mailto:support@agentmail.cc).
 
-1. **Delete your resources.** Remove inboxes, domains, and pods through the API or the [console](https://console.agentmail.to) so mail data is permanently deleted rather than left dormant.
-2. **Revoke credentials.** Delete all API keys so nothing can authenticate against the organization.
-3. **Leave or close the organization.** In the console you can leave an organization that has other members. If you are the organization's only member, the leave action is blocked; this is the one step that cannot be done self-serve.
-4. **Request closure.** Email [support@agentmail.cc](mailto:support@agentmail.cc) from the account's email address and ask for the organization to be closed and its data deleted. This is also the path for GDPR erasure of the account itself.
-
-<Note>
-Billing stops mattering once the paid subscription is cancelled. Do that in the console's billing settings (or through the Vercel dashboard, if you installed AgentMail through the Vercel Marketplace) before requesting closure.
-</Note>
+Before closing, check your subscription, save mail you need, and revoke keys you no longer use. For a paid subscription, check the [cancellation date](#change-or-cancel-your-plan). For a Vercel Marketplace installation, manage the subscription in Vercel.

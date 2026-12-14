@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with Vercel AI SDK"
 sidebarTitle: "Vercel AI SDK"
-description: Use the AgentMail toolkit directly in the Vercel AI SDK to send and receive emails
+description: "Build an agent that answers email as it arrives, using the Vercel AI SDK."
 icon: "/images/logos/vercel.svg"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/vercel.svg"
 
 
 <img src="/images/banners/integration-ai-sdk.svg" alt="" noZoom />
-Agents built with the [Vercel AI SDK](https://ai-sdk.dev) get email through the `agentmail-toolkit` package. This page walks you through an agent that creates its own `@agentmail.to` inbox, sends an email, and replies to one it receives, first from a script and then from a Next.js route that fires when mail arrives.
+Your [Vercel AI SDK](https://ai-sdk.dev) agent can carry on an email conversation from its own address. AgentMail provides the inbox and the `agentmail-toolkit` package gives the agent tools to read and reply. You'll send the first message from a script, then use a Next.js route to run the agent when mail arrives.
 
 ## 0. Get API keys
 
@@ -28,8 +28,8 @@ If you installed AgentMail through the Vercel Marketplace, your project's enviro
 Install the toolkit, the AI SDK, and a model provider. The toolkit builds its tools for AI SDK 6, so pin that major along with `@ai-sdk/openai` 3, the provider major that matches it:
 
 ```bash
-npm install agentmail-toolkit ai@6 @ai-sdk/openai@3
-npm install -D tsx
+npm install agentmail@0.5.58 agentmail-toolkit@0.18.0 ai@6.0.347 @ai-sdk/openai@3.0.149
+npm install -D tsx@4.23.16
 npm pkg set type=module
 ```
 
@@ -58,9 +58,9 @@ export async function runEmailAgent(prompt: string) {
 
 `stopWhen: stepCountIs(10)` is what turns one generation into an agent loop. After each tool call the model runs again with the result, up to ten steps, which leaves room for several email operations plus a final answer. The same `tools` object works in `streamText` when you want to stream the answer instead.
 
-`openai.chat("gpt-4o")` picks the Chat Completions API on purpose: through the provider's default Responses API, the model fills every optional tool field with empty strings, values the listing tools reject. The Troubleshooting accordion at the end of this page shows what that failure looks like.
+The example uses `openai.chat("gpt-4o")` for Chat Completions. The provider default, `openai("gpt-4o")`, uses the Responses API. With either option, the arguments the model passes must match the tool schema.
 
-`new AgentMailToolkit()` reads `AGENTMAIL_API_KEY` from the environment. To supply credentials differently, hand it a configured client: `new AgentMailToolkit(new AgentMailClient({ apiKey: "..." }))`.
+`new AgentMailToolkit()` reads `AGENTMAIL_API_KEY` from the environment. To pass a configured client, use `import { AgentMailClient } from "agentmail"` and then `new AgentMailToolkit(new AgentMailClient({ apiKey: "..." }))`.
 
 The hosted MCP server described in [MCP and Skills](/integrations/mcp-and-skills) is an alternative to the toolkit if you prefer to connect that way.
 
@@ -139,7 +139,9 @@ This scoped set limits the agent to reading and answering mail in inboxes that a
 
 The walkthrough prompts the agent by hand. Deployed on Vercel, your project can react on its own: AgentMail sends a signed `POST` to a route in your app whenever the inbox receives an email, and the route runs the agent to answer it.
 
-You need a webhook subscription pointing at the route's public URL, with its signing secret stored as `AGENTMAIL_WEBHOOK_SECRET`. [Webhooks](/advanced/webhooks) covers creating the subscription, choosing events, and handling retried deliveries. Install the verification library with `npm install svix`.
+Point the webhook at the route's public URL. Store the signing `secret` from the create response as `AGENTMAIL_WEBHOOK_SECRET`. To retrieve it later, [get the webhook by ID](/advanced/webhooks#list-and-inspect-your-webhooks). The list doesn’t include it.
+
+[Webhooks](/advanced/webhooks) covers creating the subscription, choosing events, and handling retried deliveries. Install the verification library with `npm install svix@2.11.2`.
 
 ```typescript app/api/agentmail/route.ts
 import { openai } from "@ai-sdk/openai";
@@ -155,7 +157,7 @@ type ReceivedEvent = {
 };
 
 export async function POST(request: Request) {
-  const payload = await request.text();
+  const payload = Buffer.from(await request.arrayBuffer());
 
   try {
     verifier.verify(payload, {
@@ -167,7 +169,7 @@ export async function POST(request: Request) {
     return new Response("invalid signature", { status: 400 });
   }
   // svix 2.x: verify() only checks the signature; parse the payload yourself
-  const event: ReceivedEvent = JSON.parse(payload);
+  const event: ReceivedEvent = JSON.parse(payload.toString("utf8"));
 
   if (event.event_type === "message.received") {
     await generateText({
@@ -186,6 +188,8 @@ export async function POST(request: Request) {
 }
 ```
 
+This example runs the agent during the request. In production, save the inbox and message IDs and queue the work together before returning a `2xx`. A slow model call can trigger a retry, so skip work you’ve already queued for the same message.
+
 The handler reads the raw body before anything else because the signature is computed over the exact bytes. A `message.received` event names the `inbox_id` and `thread_id` that changed, so the prompt hands both to the agent, and the toolkit is scoped to the two tools this job needs: `get_thread` to read the conversation and `reply_to_message` to answer it.
 
 <Accordion title="Troubleshooting">
@@ -193,7 +197,7 @@ The handler reads the raw body before anything else because the signature is com
 - **Missing `stopWhen`.** Without it the loop stops after one step (the default stop condition is `stepCountIs(1)`), so the model makes its first tool call and the run ends with empty `text`. Budget steps for the tool calls the task needs plus a final answer.
 - **Missing `OPENAI_API_KEY`.** The run fails with `AI_LoadAPIKeyError` before any email tool runs. The email tools run on `AGENTMAIL_API_KEY`, but the model behind `generateText` authenticates separately with OpenAI.
 - **Missing `AGENTMAIL_API_KEY`.** The run still finishes, but every email tool call errors with `Please provide 'apiKey' when initializing the client, or set the 'AGENTMAIL_API_KEY' environment variable`, and the agent reports it could not do the work. Set the variable in the environment the process runs in. A shell `export` only covers local runs, so a deployed route needs it in the project's environment settings.
-- **Calling the model with `openai("gpt-4o")`.** The provider default routes through the Responses API, where the model fills every optional tool field with empty strings and empty arrays. Each `list_threads` call then fails, first as `Type validation failed` from the tool's input check, then as `HTTP 400` from the API, and the agent gives up without reaching the thread. `openai.chat("gpt-4o")` routes through the Chat Completions API, where the model passes only the fields the call needs.
+- **`Type validation failed` on `list_threads`.** Check the arguments the model supplied. An empty string for `limit` fails validation before the tool calls AgentMail. Omit the field to use the default, or supply a number.
 - **Installing `ai` 7 next to the toolkit.** npm refuses with a conflicting peer dependency error naming `ai@"^6.0.0-beta.150"`, the range the toolkit accepts. Use `ai@6` together with `@ai-sdk/openai@3`.
 - **Misspelled tool names in `getTools([...])`.** Unknown names are silently dropped, leaving the agent with fewer tools than you meant to give it. Log `Object.keys(tools)` once to confirm the list.
 
@@ -203,7 +207,7 @@ The handler reads the raw body before anything else because the signature is com
 
 <CardGroup cols={2}>
   <Card title="Set up webhooks" icon="bolt" href="/advanced/webhooks">
-    Register the subscription your route needs and process deliveries exactly once.
+    Register the subscription your route needs and handle retried deliveries.
   </Card>
   <Card title="Set an authorization boundary" icon="shield" href="/advanced/safety">
     Keep untrusted email content from steering what your agent does.
@@ -216,13 +220,13 @@ The handler reads the raw body before anything else because the signature is com
 
 # Give a Vercel AI SDK agent an email inbox
 
-The `agentmail-toolkit` package exposes AgentMail operations as AI SDK `Tool` objects for `generateText` and `streamText`. Use it when an agent built on AI SDK 6 should create inboxes, send email, and read and reply to threads, from a script or from a Next.js route that fires on incoming mail.
+Give an AI SDK 6 agent its own inbox to send email and reply in the same thread. The `agentmail-toolkit` package exposes AgentMail operations as AI SDK `Tool` objects for `generateText` and `streamText`. Run the agent from a script or a Next.js route that handles incoming mail.
 
 ## Do this
 
 ```bash
-npm install agentmail-toolkit ai@6 @ai-sdk/openai@3
-npm install -D tsx
+npm install agentmail@0.5.58 agentmail-toolkit@0.18.0 ai@6.0.347 @ai-sdk/openai@3.0.149
+npm install -D tsx@4.23.16
 npm pkg set type=module
 export AGENTMAIL_API_KEY="<API_KEY>"
 export OPENAI_API_KEY="<OPENAI_API_KEY>"
@@ -253,14 +257,14 @@ export async function runEmailAgent(prompt: string) {
 
 ## SDK
 
-Install: `npm install agentmail-toolkit ai@6 @ai-sdk/openai@3`
+Install: `npm install agentmail@0.5.58 agentmail-toolkit@0.18.0 ai@6.0.347 @ai-sdk/openai@3.0.149`
 
 - Build the toolkit: `new AgentMailToolkit()` reads `AGENTMAIL_API_KEY` from the environment.
-- Pass credentials another way: `new AgentMailToolkit(new AgentMailClient({ apiKey: "..." }))`.
+- To pass a client, use `import { AgentMailClient } from "agentmail"` and then `new AgentMailToolkit(new AgentMailClient({ apiKey: "..." }))`.
 - Get every tool, keyed by tool name: `new AgentMailToolkit().getTools()`. The object goes straight into `tools:`.
 - Get a subset: `new AgentMailToolkit().getTools(["list_threads", "get_thread", "reply_to_message"])`.
 - The same `tools` object works in `streamText`.
-- Verify webhook deliveries with `svix` (`npm install svix`): `new Webhook(process.env.AGENTMAIL_WEBHOOK_SECRET).verify(rawBody, headers)` with headers `svix-id`, `svix-timestamp`, `svix-signature`.
+- Verify webhook deliveries with `svix` (`npm install svix@2.11.2`): `new Webhook(process.env.AGENTMAIL_WEBHOOK_SECRET).verify(rawBody, headers)` with headers `svix-id`, `svix-timestamp`, `svix-signature`.
 
 Core SDK and CLI installs: /integrations/sdks-and-cli
 
@@ -268,12 +272,13 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 
 - The toolkit builds its tools for AI SDK 6. Pin `ai@6` together with the matching provider major, `@ai-sdk/openai@3`.
 - The AI SDK's default stop condition is `stepCountIs(1)`. Without `stopWhen`, the run ends after the model's first tool call with empty `text`. Budget steps for the task's tool calls plus a final answer.
-- `openai.chat("gpt-4o")` routes through the Chat Completions API. The provider default `openai("gpt-4o")` routes through the Responses API, where the model fills every optional tool field with empty strings and empty arrays, values the listing tools reject.
+- `openai.chat("gpt-4o")` routes through the Chat Completions API. The provider default `openai("gpt-4o")` routes through the Responses API.
 - A failed tool call does not end the run. The AI SDK records it as a `tool-error` part and feeds the error text back to the model, which can retry in its next step.
 - Creating an inbox with a taken username fails with a `403` naming up to 3 available variants in `suggestions`. Creating past the plan's inbox cap fails with `403` `limit_exceeded`, an error that names the cap and the upgrade that raises it.
 - Tools the page exercises: `create_inbox`, `send_message`, `list_threads`, `get_thread`, `reply_to_message`.
 - A reply-only agent needs `list_threads`, `get_thread`, and `reply_to_message`. A webhook route needs only `get_thread` and `reply_to_message`, because the `message.received` event already names the `inbox_id` and `thread_id` that changed.
-- Webhook deliveries are signed over the exact raw request body. Read it with `await request.text()` before parsing, verify with the subscription's signing secret stored as `AGENTMAIL_WEBHOOK_SECRET`, return `400` on failure and `200` otherwise.
+- Only create and get by ID return the HTTP webhook’s signing `secret`. List responses leave it out.
+- Webhook deliveries are signed over the exact raw request body. Verify the original bytes from `await request.arrayBuffer()` with `AGENTMAIL_WEBHOOK_SECRET` and the Svix headers. Reject failed verification with `400`. This example runs the agent during the request. In production, save the inbox and message IDs and queue the work together before returning a `2xx`. A slow model call can trigger a retry, so skip work you’ve already queued for the same message.
 - Nothing carries over between runs. Each prompt must name the inbox to operate on.
 - Delivery takes about two seconds in each direction. An agent that reports an empty inbox most likely ran before the email arrived. Run it again.
 - A Vercel Marketplace install already carries AgentMail credentials in the project environment: /integrations/marketplaces.
@@ -282,7 +287,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 ## Not supported
 
 - `ai@7` does not install next to the toolkit. npm refuses with a conflicting peer dependency error naming `ai@"^6.0.0-beta.150"`, the range the toolkit accepts.
-- The Responses API route via `openai("gpt-4o")` does not work with the listing tools. Each `list_threads` call fails as `Type validation failed`, then `HTTP 400`, and the agent gives up.
+- An empty string is not a valid `limit` for `list_threads`. Omit the field to use the default, or supply a number.
 - Unknown names in `getTools([...])` are silently dropped, leaving the agent with fewer tools than intended. Log `Object.keys(tools)` once to confirm the list.
 - A missing `AGENTMAIL_API_KEY` does not fail the run. The run finishes with every email tool call erroring and the agent reporting it could not do the work.
 
@@ -292,7 +297,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 | --- | --- | --- | --- |
 | `AI_LoadAPIKeyError` | none, thrown | `OPENAI_API_KEY` unset. Fails before any email tool runs | Set `OPENAI_API_KEY` |
 | `Please provide 'apiKey' when initializing the client, or set the 'AGENTMAIL_API_KEY' environment variable` | none, per tool call | `AGENTMAIL_API_KEY` unset where the process runs | Set the variable in that environment. For a deployed route, the project's environment settings |
-| `Type validation failed`, then `HTTP 400` | 400 | Model called through the Responses API via `openai("gpt-4o")` | Use `openai.chat("gpt-4o")` |
+| `Type validation failed` | none, before the request | Invalid tool input, such as an empty string for `limit` | Check the arguments against the tool schema |
 | Conflicting peer dependency naming `ai@"^6.0.0-beta.150"` | none, npm install | `ai@7` installed next to the toolkit | Install `ai@6` with `@ai-sdk/openai@3` |
 | `403` with `suggestions` on `create_inbox` | 403 | Requested inbox username taken | Fed back to the model as a `tool-error`, so the agent retries with an available name. Or leave the username out |
 | `limit_exceeded` | 403 | Inbox creation at the plan's cap | The error names the cap and the upgrade that raises it |
@@ -311,7 +316,7 @@ Success prints the tool names, including `create_inbox`, `send_message`, `list_t
 
 ## Related
 
-- /advanced/webhooks - register the subscription the route needs and process deliveries exactly once
+- /advanced/webhooks - register the subscription the route needs and handle retried deliveries
 - /advanced/safety - keep untrusted email content from steering the agent
 - /integrations/marketplaces - AgentMail credentials provisioned through the Vercel Marketplace
 - /integrations/mcp-and-skills - hosted MCP server alternative to the toolkit

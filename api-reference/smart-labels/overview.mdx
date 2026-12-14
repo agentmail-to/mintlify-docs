@@ -1,0 +1,26 @@
+---
+title: "Smart labels (Labs)"
+description: "Automatically label incoming email based on what it says."
+---
+
+A smart label pairs a name like `invoice` with a yes/no question like “Is this an invoice or a receipt?” AgentMail adds the label when its confidence in a “yes” answer meets your threshold.
+
+Smart labels are in AgentMail Labs and aren't available in the EU region. To update a set, your organization must complete agent verification and join Labs. You can still read or delete the set after leaving Labs.
+
+## Choose a scope
+
+An inbox uses definitions from all three levels. If a name appears more than once, the inbox definition takes precedence over the pod's, and the pod's over the organization's.
+
+| Scope | Read | Replace the set | Remove the set |
+| --- | --- | --- | --- |
+| Organization | [Get](/api-reference/smart-labels/get) | [Update](/api-reference/smart-labels/update) | [Delete](/api-reference/smart-labels/delete) |
+| Pod | [Get](/api-reference/pods/smart-labels/get) | [Update](/api-reference/pods/smart-labels/update) | [Delete](/api-reference/pods/smart-labels/delete) |
+| Inbox | [Get](/api-reference/inboxes/smart-labels/get) | [Update](/api-reference/inboxes/smart-labels/update) | [Delete](/api-reference/inboxes/smart-labels/delete) |
+
+Read the current set before updating it. Include every definition you want to keep at that level.
+
+## Read a score
+
+In a [received event](/api-reference/webhooks/events/message-received), check `message.smart_label_scores` when present. Each entry gives the name (`smart_label`), the winning definition's `scope`, the `score` and its `threshold`. A score at or above the threshold adds the name to `message.labels`. If a question went unanswered, you may have no score for it.
+
+The optional `thread.smart_labels` lists labels that matched on a message and are still on the thread.

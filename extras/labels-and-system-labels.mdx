@@ -1,11 +1,12 @@
 ---
 title: "Labels and system labels"
+description: "Organize your agent's email and check which messages were delivered or bounced."
 icon: "tags"
 ---
 
 <Visibility for="humans">
 
-Labels classify messages and threads, but they also expose service state and control visibility. Use caller-managed labels for your workflow, leave service-owned labels to AgentMail, and treat an absent restricted resource as a permissions question before treating it as missing data.
+You can tag a message or a conversation with your own labels, such as `needs-review`. AgentMail adds system labels like `delivered` as the status of a message changes. If a message is missing, check whether your API key can read mail with restricted labels such as `spam`.
 
 ## Use caller-managed labels for application classification
 
@@ -85,7 +86,7 @@ flowchart TD
     G -->|Yes| H[Resource can appear]
 ```
 
-A direct lookup without the required label-read permission also reports the resource as not found. That response intentionally does not distinguish a hidden resource from an incorrect identifier. Check the credential's scope, the relevant label permission, and the list request's include option before assuming data was deleted.
+A direct lookup without the required label-read permission also reports the resource as not found. That response intentionally does not distinguish a hidden resource from an incorrect identifier. Check the credential's scope and the relevant label permission. Include options apply only to lists.
 
 ## Use inbox events to audit label changes
 
@@ -140,12 +141,14 @@ Full reference: `/integrations/sdks-and-cli`.
 - A direct lookup without the required label-read permission reports the resource as not found. That response intentionally does not distinguish a hidden resource from an incorrect identifier.
 - Label audit trail: `GET /v0/inboxes/{inbox_id}/events` lists inbox events, reverse chronological by default. Each event identifies the `event_type` (`label.added` or `label.removed`), `message_id`, the changed `label`, `event_at`, and `event_id`. Paginate when reconstructing a longer history.
 
-## Not supported
+<span id="not-supported" />
+
+## Limits and precautions
 
 - Callers cannot add or remove system labels through label creation or update input.
 - `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, and `scheduled` are rejected in `labels`, `add_labels`, and `remove_labels`.
 - `include_spam=true` alone does not reveal spam-labeled resources when the credential lacks `label_spam_read`. The include option and the permission are both required, and the same pairing applies to `blocked`, `unauthenticated`, and `trash`.
-- A not-found response on a direct lookup does not prove the resource was deleted. Check the credential's scope, the relevant label permission, and the list request's include option before assuming data is gone.
+- A not-found response on a direct lookup does not prove the resource was deleted. Check the credential's scope and label permissions. Include options apply only to lists.
 
 ## Verify
 

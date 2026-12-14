@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with OpenAI Agents SDK"
 sidebarTitle: "OpenAI Agents SDK"
-description: Use the AgentMail toolkit directly in the OpenAI Agents SDK to send and receive emails
+description: "Build a Python agent that sends email and answers replies with the OpenAI Agents SDK."
 icon: "/images/logos/openai.svg"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/openai.svg"
 
 
 <img src="/images/banners/integration-openai-agents-sdk.svg" alt="" noZoom />
-With the `agentmail-toolkit` package, an agent built on the [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) gets a working email address. On this page you will watch it create its own `@agentmail.to` inbox, send a message to you, and reply to one you send back.
+Write back to your agent's first email and it can continue the conversation in the same thread. AgentMail gives the agent its own `@agentmail.to` inbox. The `agentmail-toolkit` package turns email operations into tools for the [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/).
 
 ## 0. Get API keys
 
@@ -26,7 +26,7 @@ export OPENAI_API_KEY="<OPENAI_API_KEY>"
 Install the toolkit and the Agents SDK. The toolkit needs Python 3.11 or newer.
 
 ```bash
-pip install agentmail-toolkit openai-agents
+pip install agentmail-toolkit==0.3.2 openai-agents==0.27.0 agentmail==2.0.30
 ```
 
 Define your agent in `agent.py`. The toolkit's `get_tools()` returns the email tools as the SDK's own `FunctionTool` type, so the list goes straight into `Agent(tools=...)`:
@@ -45,7 +45,7 @@ agent = Agent(
 )
 ```
 
-`AgentMailToolkit()` picks up `AGENTMAIL_API_KEY` from the environment. To pass credentials some other way, give it a configured client: `AgentMailToolkit(client=AgentMail(api_key="..."))`.
+`AgentMailToolkit()` picks up `AGENTMAIL_API_KEY` from the environment. To pass a configured client, use `from agentmail import AgentMail` and then `AgentMailToolkit(client=AgentMail(api_key="..."))`.
 
 You can also connect through MCP instead of the toolkit, using the hosted server described in [MCP and Skills](/integrations/mcp-and-skills).
 
@@ -155,14 +155,14 @@ Scoped this way, the agent can read and reply to mail in inboxes that already ex
 
 # Give an OpenAI Agents SDK agent an email inbox
 
-The `agentmail-toolkit` package exposes AgentMail operations as the Agents SDK's own `FunctionTool` type. Use it when an agent built on the OpenAI Agents SDK needs to create inboxes, send email, and read and reply to threads.
+Let an OpenAI Agents SDK agent create an inbox, send email and reply in the same thread. The `agentmail-toolkit` package exposes AgentMail operations as the SDK's own `FunctionTool` objects.
 
 ## Do this
 
 Python 3.11 or newer.
 
 ```bash
-pip install agentmail-toolkit openai-agents
+pip install agentmail-toolkit==0.3.2 openai-agents==0.27.0 agentmail==2.0.30
 export AGENTMAIL_API_KEY="<API_KEY>"
 export OPENAI_API_KEY="<OPENAI_API_KEY>"
 ```
@@ -191,10 +191,10 @@ print(result.final_output)
 
 ## SDK
 
-Install: `pip install agentmail-toolkit openai-agents`
+Install: `pip install agentmail-toolkit==0.3.2 openai-agents==0.27.0 agentmail==2.0.30`
 
 - Build the toolkit: `AgentMailToolkit()` reads `AGENTMAIL_API_KEY` from the environment.
-- Pass credentials another way: `AgentMailToolkit(client=AgentMail(api_key="..."))`.
+- To pass a client, use `from agentmail import AgentMail` and then `AgentMailToolkit(client=AgentMail(api_key="..."))`.
 - Get every tool as `FunctionTool` objects: `AgentMailToolkit().get_tools()`. The list goes straight into `Agent(tools=...)`.
 - Get a subset: `AgentMailToolkit().get_tools(names=["list_threads", "get_thread", "reply_to_message"])`.
 - Run the agent: `Runner.run_sync(agent, prompt)` in scripts, `await Runner.run(agent, prompt)` inside a running event loop.

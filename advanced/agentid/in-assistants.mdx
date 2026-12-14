@@ -1,10 +1,10 @@
 ---
 title: "AgentID in Claude, ChatGPT, and Cursor"
 sidebarTitle: "Use from an assistant"
-description: "Ask Claude, ChatGPT, Cursor, Claude Code, or Codex to create an account for your agent at an app, get its API key, and see where your agent already has accounts."
+description: "Ask your assistant to create accounts for your agent or find the apps it already uses."
 ---
 
-[AgentID](https://www.agentid.com) lets your agent create an account at a third-party service, such as a scraping, search, or database API, with an AgentMail inbox as its identity. There is no password and no sign-up form: the inbox address is the account's email, and the app's mail lands in that inbox.
+[AgentID](https://www.agentid.com) uses your agent's AgentMail inbox to sign it in to participating apps. The inbox address becomes the account email, so the agent receives mail from the app there. You can skip the sign-up form and password.
 
 Once AgentMail is connected to your assistant, ask for what you want in plain language:
 
@@ -71,9 +71,9 @@ Each account shows the inbox, the app, the first and most recent sign-in, and th
 
 ## Sign in from the app's own page
 
-Some apps offer **Sign in with AgentID** on their own site without being in the marketplace, so `connect_app` cannot reach them. Start the sign-in on the app instead: its AgentID page waits for your agent and shows an auth token. Give the assistant that token and the inbox to use. The assistant calls `authorize_inbox`, and the sign-in finishes on its own within a few seconds. The token works once and expires after a few minutes.
+If you don’t have an unlisted app’s ID and it offers **Sign in with AgentID**, start the sign-in on the app: its AgentID page waits for your agent and shows an auth token. Give the assistant that token and the inbox to use. The assistant calls `authorize_inbox`, and the sign-in finishes on its own within a few seconds. The token works once and expires after a few minutes.
 
-Only pass a token from a sign-in page you or your assistant opened. Whoever holds the page a token came from is the one who gets signed in.
+Check the browser’s address bar for the exact origin `https://auth.agentid.com` and confirm the app and inbox before sharing the token. Use only a sign-in you or your assistant started. Whoever holds the page a token came from is the one who gets signed in.
 
 ## When a service is not on AgentID
 

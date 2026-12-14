@@ -1,6 +1,6 @@
 ---
 title: Send and reply
-description: Send new emails, reply and forward with automatic threading, schedule drafts, and make retries safe with idempotency keys.
+description: "Send email from your agent’s address and reply in the same conversation."
 ---
 
 <Visibility for="humans">
@@ -11,7 +11,7 @@ description: Send new emails, reply and forward with automatic threading, schedu
 
 ## Send an email
 
-A send goes out immediately from the inbox you choose. You address it with `to` (or `cc` or `bcc`), and at least one of those three must contain an address. Everything else is optional.
+AgentMail sends new mail immediately from the inbox you choose. Include at least one recipient in `to`, `cc`, or `bcc`. Everything else is optional. To send it later, schedule a draft.
 
 <CodeGroup>
 
@@ -86,9 +86,9 @@ Every value in the `headers` map must be a string. The only way to leave a custo
 
 The send returns the new message's `message_id` and the `thread_id` of the conversation it starts.
 - `message_id` is what you reply to or forward later
-- `thread_id` fetches the whole conversation when you [manage conversations](/core/conversations).
+- `thread_id` lets you [read the conversation page by page](/core/conversations#read-a-whole-thread).
 
-The sent copy appears in your inbox with the `sent` label plus any labels you passed.
+The sent copy appears in your inbox with the `sent` label plus any labels you passed. A `message_id` confirms that AgentMail accepted the send. For an end-to-end test, send to a separate address and check for the message there. An inbox can receive its own mail, but that doesn’t tell you whether mail reaches another address.
 
 <Note>
 Mail sent from a shared `@agentmail.to` address carries a "Sent via AgentMail" footer while your organization is on the Free plan or the Agent plan (the plan an agent lands on when it signs itself up). To send without it:
@@ -103,6 +103,20 @@ Mail sent from a shared `@agentmail.to` address carries a "Sent via AgentMail" f
 
 </Accordion>
 
+### Attach a file
+
+If the receipt is already online and you don't need to inspect it, add this field to the send request with your file's URL. AgentMail follows redirects and needs a final `2xx` response without custom headers or cookies. A signed URL must still work at send time.
+
+```json
+{
+  "attachments": [
+    { "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }
+  ]
+}
+```
+
+For a local file or one you need to check first, replace `url` with `content`. Encode the bytes with `base64.b64encode(path.read_bytes()).decode("ascii")` in Python (`path` is a `pathlib.Path`) or `readFileSync("receipt.pdf").toString("base64")` with `node:fs` in TypeScript. The CLI takes the same attachment object with `--attachments`.
+
 ## Set the name recipients see
 
 The name next to your address on an email app such as Gmail or Apple Mail is the inbox's `display_name`.
@@ -116,8 +130,7 @@ Both create fields are optional: `username` picks the local part of the address 
 
 ```bash CLI
 agentmail inboxes create \
-  --username "updates" \
-  --display-name "Acme Updates"
+  --json '{"username":"updates","display_name":"Acme Updates"}'
 ```
 
 ```bash API
@@ -162,7 +175,7 @@ You can update the `display_name` any time but the new name applies to messages 
 ```bash CLI
 agentmail inboxes update \
   --inbox-id "example@agentmail.to" \
-  --display-name "Acme Updates"
+  --json '{"display_name":"Acme Updates"}'
 ```
 
 ```bash API
@@ -196,15 +209,18 @@ print(inbox.display_name)
 <Accordion title="Troubleshooting">
 - **A display name containing a rejected character fails with a `400 ValidationError`** whose `errors` array lists the offending characters.
 - **A taken `username` returns a `403`.** Usernames are first come, first served: the code is `resource_taken` if a different organization owns it, or `already_exists` if your own organization does. Both list up to three currently available variants in `suggestions`, so your agent can pick one and retry. At your plan's inbox cap, `403 limit_exceeded` fires before the collision check, so a duplicate name can surface as the limit error instead.
-- **An empty update body returns a `400 ValidationError`** with the message "Must provide display_name or metadata".
+- **An empty update body returns a `400 ValidationError`**. Include at least one field, such as `display_name`.
 </Accordion>
 
 ## Reply to a message
 
-To reply, you need the `message_id` of the message you are answering. You get it when you [receive email](/core/receive) or list messages. Recipients are optional on a reply because AgentMail derives them from the original message:
+Already have the `inbox_id` and `message_id` from a webhook or a [listing](/core/receive)? Reply directly. You only need to fetch the message if you need its contents. For the next turn, use the id of the new incoming message.
 
-- With no `to`, the reply goes to the original message's `Reply-To` address, or to its sender if there is none.
-- Pass `to`, `cc`, or `bcc` to override that and address the reply yourself.
+- Omit all recipient fields to reply to the original `Reply-To` address, or to the sender if there is none.
+- To name the primary recipient yourself, set `to` on `/reply`. You can also pass `cc` and `bcc`.
+- Don't use `bcc` alone on a reply to keep the original sender out. Say a customer sent a message only to your inbox by BCC, with no `Reply-To`. If you reply with only a reviewer in `bcc`, the sent copy lists the customer in `to` and the reviewer in `bcc`. To write privately to the reviewer, [send a new email](#send-an-email).
+
+For curl, set `MESSAGE_ID` to the full id including its angle brackets. jq encodes it once for the URL path. Pass the raw id to the SDKs and CLI.
 
 <CodeGroup>
 
@@ -216,7 +232,7 @@ agentmail inboxes messages reply \
 ```
 
 ```bash API
-curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<message_id>/reply" \
+curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')/reply" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "text": "Thanks, the tracking number arrived." }'
@@ -242,7 +258,7 @@ print(reply.message_id, reply.thread_id)
 
 </CodeGroup>
 
-A reply takes the same body fields as a send. Your `text` or `html` goes above the quoted original, and AgentMail adds the quote block and the `Re:` subject for you (pass `subject` to override it). When you call the API directly, URL-encode the `message_id` in the path. It contains `<`, `>`, and `@`, which are not valid URL characters, so an unencoded id makes the request fail. The SDKs and CLI encode it for you.
+Your `text` or `html` goes above the quoted original, and AgentMail adds the quote block and the `Re:` subject for you.
 
 The reply returns a new `message_id` and the same `thread_id` as the message it answered, which is how the conversation stays grouped:
 
@@ -265,7 +281,7 @@ The reply lands in the same conversation because AgentMail sets the standard thr
 
 If you're building an auto-reply agent, you need to design for the case where it interacts with an out-of-office auto-responder or another bot.
 
-1. **Never respond to your own outbound mail.** If you consume webhook events, skip `message.sent` events entirely; they fire for your agent's own sends. If you poll, skip messages whose `from` is your inbox address.
+1. **Never respond to your own outbound mail.** If you consume webhook events, skip `message.sent` events entirely. They fire for your agent's own sends. For both webhooks and polling, skip incoming messages whose `from` address is your own inbox.
 2. **Skip auto-generated mail.** Received messages include a `headers` map. Do not reply when `Auto-Submitted` is present with any value other than `no`; that header marks out-of-office notices, delivery reports, and other machine-generated mail. (`Auto-Submitted: no` explicitly marks a human-originated message, so it stays safe to answer.)
 3. **Cap replies per thread.** Before replying, count your inbox's prior messages in the thread and stop past a fixed limit. This bounds the damage of any loop the first two checks miss.
 
@@ -286,7 +302,7 @@ agentmail inboxes messages reply-all \
 ```
 
 ```bash API
-curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<message_id>/reply-all" \
+curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')/reply-all" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "text": "Looping everyone in on the update." }'
@@ -310,7 +326,7 @@ reply = client.inboxes.messages.reply_all(
 
 </CodeGroup>
 
-A reply-all request that includes `to`, `cc`, or `bcc` sends to the derived list anyway. To pick the recipients yourself, send a [reply](#reply-to-a-message) with `to` instead.
+The reply-all endpoint takes no `to`, `cc` or `bcc` overrides. It doesn't carry over blind copies. To set `to` yourself, use [reply](#reply-to-a-message) and leave `reply_all` unset.
 
 The response has the same shape as a reply: a new `message_id` and the thread's `thread_id`.
 
@@ -329,7 +345,7 @@ agentmail inboxes messages forward \
 ```
 
 ```bash API
-curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<message_id>/forward" \
+curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')/forward" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -379,7 +395,7 @@ The returned `thread_id` is the source conversation's, so the forward stays atta
 
 ## Schedule an email with a draft
 
-A draft is a saved, unsent message. It takes the same fields as a send, plus `send_at` as an ISO 8601 datetime. AgentMail delivers it at that time, with no cron job or polling on your side. A scheduled draft must already have a recipient (unless it is a reply draft created with `in_reply_to`, which derives its recipients from the source message).
+A draft is a saved, unsent message. To schedule it, set `send_at` to a future ISO 8601 datetime. AgentMail queues it for that time, with no cron job or polling on your side. The shell examples use jq to schedule delivery 24 hours from now. A scheduled draft must already have a recipient (unless it is a reply draft created with `in_reply_to`, which derives its recipients from the source message).
 
 <CodeGroup>
 
@@ -389,19 +405,19 @@ agentmail inboxes drafts create \
   --to "you@example.com" \
   --subject "Following up" \
   --text "Checking in ahead of our call tomorrow." \
-  --send-at "2026-08-26T09:00:00Z"
+  --send-at "$(jq -nr 'now + 86400 | todateiso8601')"
 ```
 
 ```bash API
 curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/drafts" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{
-    "to": ["you@example.com"],
-    "subject": "Following up",
-    "text": "Checking in ahead of our call tomorrow.",
-    "send_at": "2026-08-26T09:00:00Z"
-  }'
+  -d "$(jq -nc '{
+    to: ["you@example.com"],
+    subject: "Following up",
+    text: "Checking in ahead of our call tomorrow.",
+    send_at: (now + 86400 | todateiso8601)
+  }')"
 ```
 
 ```typescript TypeScript
@@ -429,7 +445,7 @@ print(draft.draft_id, draft.send_status)
 
 </CodeGroup>
 
-Due drafts are checked every minute, so delivery starts within a minute of `send_at`. A `send_at` in the past is accepted and goes out on the next check.
+AgentMail checks for due drafts every minute. Delivery can take longer. A `send_at` in the past is accepted and goes out on the next check.
 
 ```json Sample response
 {
@@ -440,12 +456,12 @@ Due drafts are checked every minute, so delivery starts within a minute of `send
   "subject": "Following up",
   "to": ["you@example.com"],
   "text": "Checking in ahead of our call tomorrow.",
-  "send_at": "2026-08-26T09:00:00Z",
+  "send_at": "2030-08-26T09:00:00Z",
   "preview": "Checking in ahead of our call tomorrow.",
   "send_status": "scheduled",
   "labels": ["draft", "scheduled"],
-  "updated_at": "2026-08-24T14:44:52.387Z",
-  "created_at": "2026-08-24T14:44:52.387Z"
+  "updated_at": "2030-08-25T09:00:00.387Z",
+  "created_at": "2030-08-25T09:00:00.387Z"
 }
 ```
 
@@ -469,8 +485,8 @@ stateDiagram-v2
     sent: sent, draft deleted
     [*] --> scheduled: create with send_at
     scheduled --> sending: send_at arrives
-    sending --> sent: delivery succeeds
-    sending --> failed: delivery fails
+    sending --> sent: send succeeds
+    sending --> failed: send fails
 ```
 
 A draft that sends successfully is deleted, so a draft you can still fetch has not gone out.
@@ -481,7 +497,7 @@ A draft that sends successfully is deleted, so a draft you can still fetch has n
 
 ## Send a draft now
 
-Sending a draft delivers it immediately, whether it is scheduled or a plain unscheduled draft. This is also the approval step when a human reviews drafts an agent wrote: the agent creates the draft, and your review flow sends it.
+You can send a draft now, even if you scheduled it for later. This is also the approval step when a human reviews drafts an agent wrote: the agent creates the draft, and your review flow sends it.
 
 <CodeGroup>
 
@@ -534,7 +550,7 @@ The send returns the new message's `message_id` and `thread_id`, and the draft i
 
 ## Make sends idempotent
 
-Retries are unavoidable, and a retried send without protection delivers the same email twice. Pass an `Idempotency-Key` header (`idempotencyKey` in TypeScript, `idempotency_key` in Python) on any send your code might retry and AgentMail sends exactly once, replaying the original `message_id` and `thread_id` on retries. Key rules, the replay window, and the `409`/`400` failure modes are on [Make sends safe to retry](/advanced/errors#make-sends-safe-to-retry).
+Give each email its own `Idempotency-Key` header (`idempotencyKey` in TypeScript, `idempotency_key` in Python). For 24 hours after the send completes, an identical retry with that key returns the original `message_id` and `thread_id`. See [Make sends safe to retry](/advanced/errors#make-sends-safe-to-retry) for key rules and how to handle a `409` or `400`.
 
 ## Next Steps
 
@@ -557,7 +573,7 @@ These endpoints send new mail from an inbox, answer or forward existing messages
 
 ## Do this
 
-Send a new email. At least one of `to`, `cc`, `bcc` must contain an address. Add an `Idempotency-Key` header so a retry cannot deliver a duplicate:
+Send a new email. At least one of `to`, `cc`, `bcc` must contain an address. Use a fresh `Idempotency-Key` for each intended send and reuse it only for identical retries within the replay window.
 
 ```bash
 curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/send" \
@@ -574,10 +590,10 @@ curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/
 
 Keep the returned `message_id` (needed to reply or forward later) and `thread_id` (fetches the conversation).
 
-To answer a message the inbox holds, POST body fields to its reply endpoint. Recipients are derived from the original message:
+Reply directly with the receiving `inbox_id` and `MESSAGE_ID` from the webhook or list. Use the raw id, brackets included. For each new turn, reply to the new inbound id. Omit all recipient fields for the default reply.
 
 ```bash
-curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<url_encoded_message_id>/reply" \
+curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')/reply" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "text": "Thanks, the tracking number arrived." }'
@@ -597,8 +613,8 @@ npm install -g agentmail-cli # CLI
 - Forward: TypeScript `client.inboxes.messages.forward(inboxId, messageId, { to, text })`, Python `client.inboxes.messages.forward(inbox_id=..., message_id=..., to=[...], text=...)`, CLI `agentmail inboxes messages forward`
 - Schedule a draft: TypeScript `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })`, Python `client.inboxes.drafts.create(inbox_id=..., to=[...], send_at=...)`, CLI `agentmail inboxes drafts create --send-at`
 - Send a draft now: TypeScript `client.inboxes.drafts.send(inboxId, draftId, {})`, Python `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, CLI `agentmail inboxes drafts send`
-- Idempotency: TypeScript request option `{ idempotencyKey: "..." }`, Python keyword `idempotency_key="..."`
-- Display name: TypeScript `client.inboxes.create({ username, displayName })` and `client.inboxes.update(inboxId, { displayName })`, Python `client.inboxes.create(request=CreateInboxRequest(username=..., display_name=...))` and `client.inboxes.update(inbox_id=..., display_name=...)`, CLI `agentmail inboxes create` and `agentmail inboxes update`
+- Idempotency: TypeScript request option `{ idempotencyKey: "..." }`, Python keyword `idempotency_key="..."`, CLI `--idempotency-key`
+- Display name: TypeScript `client.inboxes.create({ username, displayName })` and `client.inboxes.update(inboxId, { displayName })`, Python `client.inboxes.create(request=CreateInboxRequest(username=..., display_name=...))` and `client.inboxes.update(inbox_id=..., display_name=...)`, CLI `agentmail inboxes create --json '{"display_name":"Acme Updates"}'` and `agentmail inboxes update --inbox-id ... --json '{"display_name":"Acme Updates"}'`
 
 Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
@@ -608,36 +624,43 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - One message reaches up to 50 recipients across `to`, `cc`, and `bcc` combined.
 - Body fields are `text` and `html`. Sending both helps deliverability, and clients that cannot render HTML fall back to `text`.
 - `reply_to` sets the address or list of addresses replies go to instead of the sending inbox.
-- Each `attachments` entry takes `filename` plus exactly one source: `content` (Base64 file bytes) or `url` (a link AgentMail downloads at send time).
+- For a file you don't need to inspect, pass `attachments: [{ "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }]` with a working URL accessible without custom headers or cookies. For local or inspected bytes use Base64 `content` instead. Use one source per file.
+- BCC addresses appear on the sent copy. Check that other recipients cannot see them.
 - `labels` stores custom labels on the sent message, and AgentMail adds `sent` on top. The sent copy appears in the inbox.
 - Mail from a shared `@agentmail.to` address on the Free or Agent plan carries a "Sent via AgentMail" footer. A verified custom domain (any plan) or a paid plan (Developer and above) sends without it.
-- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/reply` with no `to` sends to the original message's `Reply-To` address, or its sender if there is none. Pass `to`, `cc`, or `bcc` to override.
-- A reply takes the same body fields as a send. The `text` or `html` goes above the quoted original, and AgentMail adds the quote block and the `Re:` subject (pass `subject` to override). The response is a new `message_id` and the same `thread_id`.
+
+### Reply to a message
+
+- `POST /v0/inboxes/{inbox_id}/messages/{message_id}/reply` with no recipients uses the original `Reply-To` or sender. Set `to` to name the primary recipient and leave `reply_all` unset.
+- If the original sender used only BCC and set no `Reply-To`, a reply with only `bcc` keeps that sender in `to` and adds the blind copy. For a private message to the reviewer alone, use `/send`.
+- AgentMail adds the quote block and the `Re:` subject. The response is a new `message_id` and the same `thread_id`.
 - Replies thread because AgentMail sets the standard `In-Reply-To` and `References` SMTP headers on the outgoing email. Received messages expose those ids as the `in_reply_to` and `references` fields.
-- Reply-loop prevention, in order: never respond to your own outbound mail (skip `message.sent` webhook events, or when polling skip messages whose `from` is your inbox address); do not reply when a received message's `headers` map has `Auto-Submitted` with any value other than `no` (that header marks out-of-office notices and other machine-generated mail; `Auto-Submitted: no` explicitly marks human-originated mail and stays safe to answer); cap your own replies per `thread_id` so any loop that slips through is bounded.
+- Reply-loop prevention, in order: never respond to your own outbound mail (skip `message.sent` webhook events, and skip incoming messages from your own inbox in both webhooks and polls); do not reply when a received message's `headers` map has `Auto-Submitted` with any value other than `no` (that header marks out-of-office notices and other machine-generated mail; `Auto-Submitted: no` explicitly marks human-originated mail and stays safe to answer); cap your own replies per `thread_id` so any loop that slips through is bounded.
 - `headers` is a map of custom SMTP headers on immediate sends: new messages, replies, reply-alls, and forwards. Every value must be a string. Drafts do not take it: a `headers` field on draft create is silently ignored, so mail that needs custom headers must go through an immediate send. Sends from shared-domain (`agentmail.to`) inboxes always carry AgentMail's `List-Unsubscribe` headers; custom-domain inboxes pass their own headers through.
 - `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/reply-all` derives `to` as the original `To` line plus the sender (or the sender's `Reply-To` address), minus the replying inbox's own address, and keeps the original `Cc` line.
 - `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/forward` requires a recipient in `to`, `cc`, or `bcc`. The subject defaults to `Fwd:` plus the original (pass `subject` to override), the original's attachments ride along with any added in the request, and the returned `thread_id` is the source conversation's.
 - A `message_id` contains `<`, `>`, and `@`. URL-encode it in reply, reply-all, and forward paths built by hand. The SDKs and CLI encode it automatically.
-- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/drafts` takes the same fields as a send plus `send_at` (ISO 8601). Due drafts are checked every minute, and a `send_at` in the past goes out on the next check.
+
+### Schedule an email with a draft
+
+- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/drafts` accepts `send_at` (ISO 8601). Choose a future UTC time. Due drafts are checked every minute, and a `send_at` in the past goes out on the next check.
 - A scheduled draft must have a recipient unless it is a reply draft created with `in_reply_to`, which derives recipients from the source message.
 - A scheduled draft comes back with `draft_id`, `send_status` of `scheduled`, and the labels `draft` and `scheduled`. Listing drafts filtered by the `scheduled` label shows everything queued in an inbox.
 - Reschedule a draft with a new `send_at`, unschedule with `send_at` set to `null` (the draft stays editable), cancel by deleting the draft.
 - `send_status` values: `scheduled` (queued), `sending` (going out now), `failed` (set a new `send_at` to retry).
 - A draft that sends successfully is deleted, so a draft that can still be fetched has not gone out.
-- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/drafts/{draft_id}/send` delivers a draft immediately, scheduled or not. Optional `add_labels` and `remove_labels` adjust the labels stored on the sent message. Returns `message_id` and `thread_id`.
+- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/drafts/{draft_id}/send` starts sending a draft immediately, scheduled or not. Optional `add_labels` and `remove_labels` adjust the labels stored on the sent message. Returns `message_id` and `thread_id`.
 - The `Idempotency-Key` header works on every send: new messages, replies, reply-alls, forwards, and draft sends. A key is 1 to 256 characters from `A-Z a-z 0-9 - . _ ~`, one key per email.
-- A retry with the same key and the same request returns the original `message_id` and `thread_id` and sends nothing, for 24 hours after the send. After 24 hours the key is free to reuse.
-- When two simultaneous requests share a key, one sends and the other gets a `409`. Retrying the `409` request returns the replayed result.
+- A retry with the same key and the same request returns the original `message_id` and `thread_id` and sends nothing, for 24 hours after the send. After 24 hours, check your own records before resending.
+- When two simultaneous requests share a key, one sends and the other gets a `409`. Wait for completion before retrying the identical request.
 - The sender name recipients see is the inbox's `display_name`, up to 256 characters. Rejected characters: `( ) < > @ , ; : \ " [ ]` and control characters.
-- Set `display_name` on `POST https://api.agentmail.to/v0/inboxes` (`username` and `display_name` both optional, AgentMail generates an address when `username` is omitted) or on `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}` (must include `display_name`, `metadata`, or both).
+- Set `display_name` on `POST https://api.agentmail.to/v0/inboxes` (`username` and `display_name` both optional, AgentMail generates an address when `username` is omitted) or on `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}`. An update needs at least one of `display_name`, `status`, `deactivate_at`, `signature` or `metadata`.
 - A new `display_name` applies to messages sent after the change. Delivered mail keeps the name it went out with, and the inbox's `email` address stays the same.
 
 ## Not supported
 
 - There is no `body` field. A `body` field is dropped silently and the email goes out with an empty body. Use `text` and `html`.
-- Reply-all does not take recipient overrides. A reply-all request with `to`, `cc`, or `bcc` sends to the derived list anyway. To pick recipients, use the reply endpoint with `to`.
-- An inbox cannot mail its own address.
+- Reply-all takes no recipient overrides and doesn't carry over BCC. Use `/reply` for explicit `to`, `cc` or `bcc`.
 - A forward does not start a new thread. It stays attached to the conversation it was forwarded from.
 - A sent draft cannot be fetched or reused. The draft is deleted when it sends, and the `draft_id` no longer resolves.
 - A draft with `send_status` of `sending` can no longer be edited or canceled.
@@ -651,25 +674,25 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | Error | HTTP | Cause | Fix |
 | --- | --- | --- | --- |
 | `to, cc, or bcc must be specified` | 400 | A send or forward reached AgentMail with no recipients, often an empty list or a misspelled field name. | Put at least one address in `to`, `cc`, or `bcc`. |
-| `ValidationError` | 400 | A `display_name` containing a rejected character, or an inbox update with an empty body (`Must provide display_name or metadata`). | Correct the fields named in the `errors` array. |
+| `ValidationError` | 400 | A `display_name` containing a rejected character, or an inbox update with an empty body. | Correct the fields named in the `errors` array. |
 | `ValidationError` | 400 | A draft was scheduled with no recipients. The `errors` array says the scheduled draft must specify to, cc, or bcc. | Give the draft a recipient before setting `send_at`. |
 | `resource_taken` | 403 | The inbox `username` belongs to another organization. | Pick one of the up to 3 available variants in `suggestions` and retry. |
 | `already_exists` | 403 | The organization already owns that `username`. | Use the existing inbox or pick a variant from `suggestions`. |
 | `limit_exceeded` | 403 | The plan's inbox cap is reached. This check runs before the collision check, so a duplicate `username` can surface as this error. | Resolve the cap, then retry. |
 | `Message not found` | 404 | No message with that id is visible to the credential, most often the `message_id` belongs to a different inbox. | Reply from the inbox that holds the message. |
 | `Draft not found` | 404 | The draft already sent, by its schedule or an earlier call, and was deleted with the send. | Use the `message_id` and `thread_id` the send returned. |
-| `conflict` (`IdempotencyKeyConflictError`) | 409 | The same `Idempotency-Key` was used for a different request, or a simultaneous duplicate is still in flight. | Retry the identical request, or generate a new key for a new message. |
+| `conflict` (`IdempotencyKeyConflictError`) | 409 | The same `Idempotency-Key` was used for a different request, or a simultaneous duplicate is still in flight. | Wait for an in-flight send or restore the original request. Give each new email a new key. |
 
 ## Verify
 
-A `200` response with `message_id` and `thread_id` confirms the send went out. To see the stored copy:
+Use the returned `message_id` as `MESSAGE_ID` to check the stored copy. Acceptance doesn't confirm delivery.
 
 ```bash
-curl -s "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages?labels=sent&limit=1" \
+curl -fsS "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-The newest entry carries the `sent` label plus any labels passed with the send.
+Check `sent`, the body, all recipients and `thread_id`. For replies, check `in_reply_to` against the incoming id. An inbox can receive its own mail. To test delivery end to end, send to a separate address and check for the message there. For the BCC-only example above, check that the sent copy lists the sender in `to` and the reviewer in `bcc`. The sender's received copy should show no reviewer address.
 
 ## Related
 

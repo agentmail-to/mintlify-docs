@@ -1,19 +1,19 @@
 ---
 title: Introduction
-description: What AgentMail is, why an agent needs its own inbox, and which surface to start with.
+description: Give your AI agent its own email address so people can contact it directly or CC it on a thread.
 ---
 
 <Visibility for="humans">
 
 
 <img src="/images/banners/start-intro.svg" alt="" noZoom />
-AgentMail is an API platform that gives AI agents their own email inboxes to send, receive, and act on email.
+AgentMail is an email API. Your code can create an inbox for each agent and get notified when mail arrives. The agent can then read the conversation and reply from its own address.
 
 ## What your agent can do with its own inbox
 
 - Sign up for services and read the verification codes and receipts that come back.
 - Hold a real identity on [your own domain](/advanced/custom-domains) that teammates can CC and forward to.
-- Reach anyone, and be reached, over the protocol everyone already speaks.
+- Exchange email with people who use their regular email accounts. Before verification, an agent that signed up through the CLI can email only its attached owner.
 - Keep agent mail out of human mailboxes.
 
 ## Why AgentMail
@@ -21,13 +21,13 @@ AgentMail is an API platform that gives AI agents their own email inboxes to sen
 - Create an inbox in one call, then [send](/core/send), [receive](/core/receive), and reply from it.
 - [Webhooks](/advanced/webhooks) and [WebSockets](/advanced/websockets) wake your agent the moment mail lands.
 - [Threads](/core/conversations) arrive assembled, quotes stripped, attachments [extracted to text](/core/receive).
-- Viruses and spam are screened out before your agent sees them. Nothing to configure.
+- AgentMail rejects viruses and hides mail labeled `spam`, `blocked`, or `unauthenticated` from default listings.
 - Server-side [allow and block lists](/core/inbound-control) bound who an inbox can mail. [Drafts](/core/send) act as a human-approval gate.
-- SPF, DKIM, and DMARC pass out of the box. A [custom domain](/advanced/custom-domains) gets its DNS records generated.
+- AgentMail handles email authentication for `@agentmail.to`. For a [custom domain](/advanced/custom-domains), publish the DNS records AgentMail generates.
 
 ## Examples
 
-- An [outbound SDR agent](/examples/outbound-gtm-sdr-agent) that researches leads, sends first touches, and follows up.
+- An [inbound sales agent](/examples/inbound-sales-agent) that drafts replies to demo requests from contacts you register in advance.
 - A [customer support agent](/examples/customer-support-agent) that answers a support inbox from your docs.
 - An [AI employee](/examples/ai-employee-with-its-own-inbox) with an address teammates can CC and forward to.
 
@@ -125,21 +125,26 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 
 ## Facts
 
-- An AgentMail inbox is a real email address. The agent receives mail at the address and sends from the address through the API.
+### What your agent can do with its own inbox
+
+- An AgentMail inbox is a real email address. The agent receives mail at the address and sends from the address through the API. Before verification, an agent that signed up through the CLI can email only its attached owner.
 - The inbox address appears in the From line of the agent's mail and can live on your own domain (see `/advanced/custom-domains`).
 - Mail addressed to the agent's inbox stays out of human mailboxes because the address belongs to the agent.
 - Allow and block lists decide who an inbox can send to and receive from (see `/core/inbound-control`).
 - AgentMail handles the SPF, DKIM, and DMARC authentication that keeps an inbox's mail deliverable (see `/advanced/deliverability`).
-- Inbound mail is screened before the agent sees anything. Viruses are rejected at the gateway. Everything else is labeled on arrival (see `/core/receive`).
-- Labels such as `spam` and `unauthenticated` are hidden from the agent's default view.
+- Inbound mail is screened before the agent sees anything. AgentMail rejects viruses and messages that fail an enforced DMARC check. It labels the mail it accepts (see `/core/receive`).
+- Labels such as `spam`, `blocked`, and `unauthenticated` are hidden from the agent's default view.
 - When a message lands, a webhook (`/advanced/webhooks`) or WebSocket (`/advanced/websockets`) event wakes the agent.
 - The agent reads the whole thread for context (`/core/conversations`), then sends its reply through the same API into the same conversation (`/core/send`).
 - `extracted_text` on a message holds only what the sender just wrote, with quoted history stripped. Attachments such as PDFs, Word documents, and spreadsheets return pre-extracted text via `text_url` (see `/core/receive`).
 - Errors that reach the API return a stable `code` and a `docs` link, plus a `fix` field stating the corrective action when a generic remedy applies. A taken inbox username returns up to three available alternatives in `suggestions` (see `/advanced/errors`).
-- Send endpoints accept an `Idempotency-Key`, so a retried send cannot deliver the same email twice (see `/core/send`).
+- Retry an identical send with the same `Idempotency-Key` within 24 hours of completion to get the original IDs without sending again (see `/core/send`).
 - Drafts double as a human-approval gate: the agent writes the draft, a human reviews and sends it (see `/core/send`).
 - Pods isolate tenants inside an organization, and API keys scope to the organization, one pod, or one inbox (see `/advanced/multi-tenant`).
 - Receiving email is free. Plans meter outbound sends (see `/advanced/plans-and-usage`).
+
+### Connect it to your agent
+
 - The Quickstart (`/quickstart`) covers getting a key, creating an inbox, and running the full send, receive, and reply loop from the CLI, curl, or the SDKs.
 - Integration setup pages exist under `/integrations/` for LangChain, OpenAI Agents SDK, Vercel AI SDK, Google ADK, Mastra, eve, LiveKit Agents, Sim, Replit, OpenClaw, Grok, Hermes, Claude Cowork, OpenAI Codex, Cursor, and Devin.
 - Any MCP-capable client can connect through MCP and Skills (see `/integrations/mcp-and-skills`).
@@ -149,9 +154,9 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 ## Not supported
 
 - Running email flows through AgentMail requires no person watching an email client.
-- You do not configure SPF, DKIM, or DMARC yourself. AgentMail handles that authentication.
+- AgentMail handles authentication for `@agentmail.to`. For a custom domain, publish the DNS records AgentMail generates.
 - A message carrying a virus is rejected at the gateway and does not reach the agent.
-- Mail labeled `spam` or `unauthenticated` does not appear in the agent's default view.
+- Mail labeled `spam`, `blocked`, or `unauthenticated` does not appear in the agent's default view.
 
 ## Related
 
@@ -159,7 +164,7 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 - [/architecture](/architecture) - the organization, pod, and inbox hierarchy, and where every other resource attaches.
 - [/core/inbound-control](/core/inbound-control) - allow and block lists for both directions.
 - [/integrations/mcp-and-skills](/integrations/mcp-and-skills) - connect any MCP-capable client.
-- [/examples/outbound-gtm-sdr-agent](/examples/outbound-gtm-sdr-agent) - outbound SDR agent that sends, follows up, and reads replies.
+- [/examples/inbound-sales-agent](/examples/inbound-sales-agent) - draft a reply when a contact you registered asks for a demo.
 - [/examples/customer-support-agent](/examples/customer-support-agent) - support agent that answers from docs and past threads.
 - [/examples/ai-employee-with-its-own-inbox](/examples/ai-employee-with-its-own-inbox) - AI employee teammates can CC and forward to.
 - [/advanced/multi-tenant](/advanced/multi-tenant) - isolated inboxes, domains, and keys per customer.

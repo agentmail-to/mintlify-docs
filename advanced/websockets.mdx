@@ -1,6 +1,6 @@
 ---
 title: WebSockets
-description: Stream events to an agent that cannot expose a public HTTP endpoint, over one outbound connection.
+description: "Get notified when mail arrives, even if your agent runs on a laptop with no public URL."
 ---
 
 <Visibility for="humans">
@@ -9,17 +9,23 @@ description: Stream events to an agent that cannot expose a public HTTP endpoint
 <img src="/images/banners/advanced-websockets.svg" alt="" noZoom />
 <Info>If you don't have an API key yet, follow the [Quickstart](/quickstart) first.</Info>
 
-AgentMail can tell your agent about mail three ways. Pick the transport that matches how the agent runs:
+With a WebSocket, your agent can wait for a reply without repeatedly checking its AgentMail inbox.
 
 - Use WebSockets when the agent has no public HTTP endpoint, which is common for local and desktop agents. The agent opens one outbound connection and events are pushed over it. They also fit an agent waiting briefly for an expected reply: hold the connection open, act on the event, then close it.
-- Use [webhooks](/advanced/webhooks) when a server can accept requests at a public HTTPS endpoint. They are the durable choice for server-side delivery in production.
-- Keep [polling](/core/receive) when periodic checks are enough and delayed detection is acceptable.
+- Use [webhooks](/advanced/webhooks) when a server can accept requests at a public HTTPS endpoint. AgentMail retries failed HTTP deliveries.
+- Use a [polling webhook](/advanced/webhooks#read-queued-events) to read queued events between runs. [List messages](/core/receive) if you only need the current contents of the inbox.
 
 A WebSocket is a live delivery channel, not an event archive. Events that fire while you are disconnected are not replayed, so reconcile through the mail API after every interruption before treating the connection as current again. [Disconnection and recovery](#disconnection-and-recovery) shows how.
 
 ## Events reference
 
-A connection can deliver these event types. The payload field names where the details sit in the frame:
+The SDK accepts the same event names in different filters. Which events you can subscribe to depends on the endpoint and your key.
+
+For `message.security.completed`, `message.security.review` and `message.security.override`, you need `message_read`. Read the scan result from `message.agent_armor` for the first two. A release carries `message.manual_override` instead.
+
+The six `calendar.event.*` types carry `calendar_event` and require `calendar_event_read`.
+
+The SDK includes `audit_log.created` in its shared filter type but leaves it out of WebSocket responses. Use an organization or pod webhook for audit logs.
 
 | Event type | Payload field | Fires when |
 | --- | --- | --- |
@@ -32,10 +38,10 @@ A connection can deliver these event types. The payload field names where the de
 | `message.bounced` | `bounce` | A sent message bounces |
 | `message.complained` | `complaint` | A recipient reports a sent message as spam |
 | `message.rejected` | `reject` | A send is rejected before it goes out |
-| `message.opened` | `open` | A tracked message is opened for the first time |
+| `message.opened` | `open` | AgentMail records the first open of a tracked message |
 | `domain.verified` | `domain` | A [custom domain](/advanced/custom-domains) finishes verification |
 
-`message.opened` fires once per message, on the first open of an HTML message sent with open tracking from a custom domain that has tracking enabled.
+The `message.opened` payload describes the first recorded open per message. Set `track_opens` on an HTML message and send it from a custom domain with tracking enabled.
 
 The spam, blocked, and unauthenticated variants describe mail that inboxes hide by default, so they are delivered only when the API key that opened the connection holds the matching [label permission](/extras/labels-and-system-labels):
 
@@ -43,7 +49,7 @@ The spam, blocked, and unauthenticated variants describe mail that inboxes hide 
 - `message.received.blocked` requires `label_blocked_read`
 - `message.received.unauthenticated` requires `label_unauthenticated_read`
 
-A key created without an explicit permissions object holds every permission. Permissions are fixed on the connection when it opens. The same rule applies with no filter at all, where the restricted variants are left out of the stream when the key lacks the permission.
+Check the key’s label permissions even if you omitted `permissions` when creating it. Permissions are fixed on the connection when it opens. The same rule applies with no filter at all, where the restricted variants are left out of the stream when the key lacks the permission.
 
 <Accordion title="Troubleshooting">
 
@@ -72,7 +78,7 @@ Connect to `wss://ws.agentmail.to/v0` with the same API key you use for the rest
 - an `api_key` query parameter, for clients that cannot set headers on the handshake
 - an `auth_token` query parameter, which works the same as `api_key`
 
-The SDKs pass the key for you when you create the client.
+The SDKs pass the key for you. The TypeScript SDK (0.5.58) sends the key in both the header and the URL by default. Redact `api_key` in URL logs. On a raw connection, prefer the header to keep the key out of the URL. A webhook signing secret or polling token won’t authenticate this connection.
 
 <CodeGroup>
 
@@ -81,8 +87,6 @@ The SDKs pass the key for you when you create the client.
 npx wscat -c "wss://ws.agentmail.to/v0" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 
-# or authenticate in the query when you cannot set headers
-npx wscat -c "wss://ws.agentmail.to/v0?api_key=$AGENTMAIL_API_KEY"
 ```
 
 ```typescript TypeScript
@@ -142,10 +146,10 @@ const socket = await client.websockets.connect();
 
 socket.on("message", (event) => {
   if (event.type === "subscribed") {
-    console.log("subscribed to", event.inboxIds);
+    console.log("subscribed");
   }
   if (event.type === "event" && event.eventType === "message.received") {
-    console.log("received", event.message.messageId, event.message.subject);
+    console.log(event.eventType, event.eventId);
   }
 });
 
@@ -171,9 +175,9 @@ with client.websockets.connect() as socket:
 
     for event in socket:
         if isinstance(event, Subscribed):
-            print("subscribed to", event.inbox_ids)
+            print("subscribed")
         elif isinstance(event, MessageReceivedEvent):
-            print("received", event.message.message_id, event.message.subject)
+            print(event.event_type, event.event_id)
 ```
 
 </CodeGroup>
@@ -187,14 +191,14 @@ with client.websockets.connect() as socket:
 
 Everything except `type` is optional. A frame with neither `inbox_ids` nor `pod_ids` subscribes to the key's whole scope: the organization for an organization key, the pod for a pod key, the inbox for an inbox key.
 
-Without an `event_types` filter, a subscription delivers every event type in the [Events reference](#events-reference) that the key's permissions allow. Filter when your agent acts on only some of them, so the stream carries only what it handles.
+Name calendar events explicitly in `event_types`. Without a filter, you receive the other supported events your key can read. When you subscribe again for the same inbox, include every type you still want.
 
 Use `inbox_ids` for one or a small set of named inboxes, and `pod_ids` when the agent owns every inbox in a pod. Subscribe at the narrowest scope that covers the agent's work instead of subscribing broadly and filtering in your own code.
 
 </Step>
 <Step title="Wait for the subscribed confirmation">
 
-The server confirms each subscribe frame with a `subscribed` frame that echoes the scope. Wait for it before you rely on delivery. You can send more subscribe frames later to add scopes to the same connection.
+Wait for the `subscribed` frame before you rely on delivery. Check any scope and event filters it echoes against your request. The server can confirm the inbox subscription without echoing `event_types`. It doesn’t mean an event has occurred. You can send more subscribe frames later to add scopes to the same connection.
 
 ```json Sample response
 {
@@ -227,10 +231,12 @@ A frame whose `type` is neither `subscribe` nor `unsubscribe` gets `{"message": 
 Everything the gateway sends is a JSON frame. Check `type` first:
 
 - `subscribed` and `unsubscribed` confirm your own frames
-- `event` carries a mail or domain event, with `event_type` naming what happened
+- `event` carries an event, with `event_type` naming what happened
 - `error` reports a frame that failed
 
-For an event, the payload sits under the field named in the [Events reference](#events-reference). An event for a received message carries the full `message` object, body included, plus a `thread` summary of the conversation it belongs to, so your agent can usually act without another API call.
+For an event, the payload sits under the field named in the [Events reference](#events-reference). A received email has a `message` and a `thread` summary. Read `message.from` in JSON or TypeScript and `message.from_` in Python. Text, HTML, previews and attachments are optional.
+
+The WebSocket schema omits the inline body when the stored body exceeds 64 KiB or the serialized event would exceed 30 KiB. Use the private `body_url` before `body_expires_at` or [fetch the message](/core/receive#read-one-message-in-full) by inbox and message ID.
 
 ```json Sample event frame
 {
@@ -258,6 +264,7 @@ For an event, the payload sits under the field named in the [Events reference](#
     "inbox_id": "example@agentmail.to",
     "thread_id": "7d54a1cf-20b8-4e19-9d63-52c40a8e2b91",
     "labels": ["received", "unread"],
+    "timestamp": "2026-08-25T09:20:43.000Z",
     "senders": ["You <you@example.com>"],
     "recipients": ["example@agentmail.to"],
     "subject": "Order 4512 refund",
@@ -274,10 +281,10 @@ The fields you will reach for:
 
 - `message.message_id` is what you pass to [reply](/core/send#reply-to-a-message), from the same `inbox_id` that received the message.
 - `thread_id` groups the conversation, and the `thread` object summarizes it, including `message_count` and who is involved.
-- `event_id` identifies this event. Store it and skip duplicates.
+- `event_id` identifies this event. Store it and skip duplicate frames.
 - `labels` shows the classification. The restricted receive variants carry `spam`, `blocked`, or `unauthenticated` alongside `received`.
 
-The SDKs parse each frame into a typed object: match with `isinstance` in Python and narrow on `event.type` and `event.eventType` in TypeScript, as in the subscribe example. If you prefer callbacks to iterating in Python, register them with `socket.on` using the `EventType` enum from `agentmail.core.events` (open, message, error, close) and run `socket.start_listening()`. In TypeScript, `socket.on` takes the same four events as strings, and `socket.close()` ends the connection.
+For received mail, the SDKs expose typed fields: match with `isinstance` in Python and narrow on `event.type` and `event.eventType` in TypeScript, as in the subscribe example. If you prefer callbacks to iterating in Python, register them with `socket.on` using the `EventType` enum from `agentmail.core.events` (open, message, error, close) and run `socket.start_listening()`. In TypeScript, `socket.on` takes the same four events as strings, and `socket.close()` ends the connection.
 
 ## Disconnection and recovery
 
@@ -304,9 +311,9 @@ async def main():
     headers = {"Authorization": f"Bearer {os.environ['AGENTMAIL_API_KEY']}"}
     async with websockets.connect("wss://ws.agentmail.to/v0", additional_headers=headers) as ws:
         await ws.send(json.dumps({"type": "subscribe", "inbox_ids": ["example@agentmail.to"]}))
-        print(await ws.recv())  # subscribed
+        print(json.loads(await ws.recv())["type"])  # subscribed
         await ws.send(json.dumps({"type": "unsubscribe", "inbox_ids": ["example@agentmail.to"]}))
-        print(await ws.recv())  # unsubscribed
+        print(json.loads(await ws.recv())["type"])  # unsubscribed
 
 asyncio.run(main())
 ```
@@ -325,34 +332,34 @@ The server confirms with an `unsubscribed` frame echoing the scope you removed:
 
 In TypeScript, read the confirmation off the raw frame: it reaches your message handler with `type: "unsubscribed"` and snake_case keys, and the SDK logs a validation warning you can ignore.
 
-Closing the connection ends every subscription on it, so unsubscribe only when the connection stays open for other scopes.
+Closing the connection ends all its subscriptions. A raw unsubscribe doesn’t remove the subscription saved by the TypeScript SDK (0.5.58). It can return on reconnect. To drop a scope permanently, close the socket and open a new one with only the subscriptions you still need.
 
 Losing the connection is the harder case. A subscription confirms only the connection it was made on, and events that fire before you resubscribe never reach the socket, so reconnecting alone is not enough for workflows that must see every message.
 
-Store enough state to know which inboxes you were watching and when you last processed an event. On a close or connection error: wait with backoff, connect again, resubscribe, wait for the `subscribed` confirmation, then reconcile through the mail API before treating new socket events as current. Two reconcile queries cover most agents:
+Save your subscriptions and the IDs of messages you’ve handled in each inbox. After a disconnect, reconnect with backoff and resubscribe. The TypeScript SDK (0.5.58) retries the connection and resends saved subscriptions by default. Wait for `subscribed` and buffer incoming frames while you [list messages](/core/receive) in each inbox.
 
-- If your agent removes the `unread` label once a message is handled, [list messages](/core/receive) with `labels=unread` in each subscribed inbox and work through what is left.
-- Otherwise, keep the `timestamp` of the last processed message as a checkpoint and list messages with `after` set to it.
+A late email can have a `timestamp` from before the disconnect. Its `created_at` tells you when AgentMail recorded it. Don’t set `after` to the last sender timestamp or stop paging when you see an old date. Follow every `next_page_token` and check received messages against your saved IDs. Include any hidden categories you monitor and apply the same review rules as for live mail. Use `labels=unread` only if you control when that label is cleared.
 
-Make handling idempotent with the event's `event_id` or the message's `message_id`, since a message can arrive once over the socket and again during reconciliation.
+Deduplicate by `event_id` across frames and by `inbox_id` and `message_id` across the stream and the list. Listing mail recovers messages you can still read. It can’t reconstruct every missed event.
 
 ```text Reconnect and reconcile pseudocode
-lastProcessed = loadCheckpoint()
-
 while running:
-  connect()
+  connectWithBackoff()
   subscribe(savedScope, savedEventTypes)
   waitForSubscribed()
+  bufferLiveFrames()
 
-  reconcileMailStateAfter(lastProcessed)
+  for inbox in watchedInboxes:
+    for message in allPagesOfReceivedMail(inbox):
+      saveJobOnce(inbox.inbox_id, message.message_id)
 
-  for event in socket:
-    if event is already processed:
-      continue
-    process(event)
-    saveCheckpoint(event)
-
-  wait(nextBackoffDelay())
+  for frame in bufferedThenLiveFrames():
+    if frame.type != "event":
+      handleControlFrame(frame)
+    else if frame is a received message:
+      saveJobOnce(frame.message.inbox_id, frame.message.message_id)
+    else:
+      handleEventOnce(frame.event_id)
 ```
 
 ## Connection limits
@@ -388,7 +395,7 @@ Keep one connection per agent process when its subscription set fits within 100 
 
 # Stream AgentMail events over a WebSocket
 
-One outbound connection to `wss://ws.agentmail.to/v0` carries the same mail events as webhooks, pushed as JSON frames. Use it when the agent has no public HTTP endpoint, common for local and desktop agents, or to hold a connection briefly while waiting for an expected reply.
+One outbound connection to `wss://ws.agentmail.to/v0` streams mail events as JSON frames. Use it when the agent has no public HTTP endpoint, common for local and desktop agents, or to hold a connection briefly while waiting for an expected reply.
 
 ## Do this
 
@@ -399,13 +406,17 @@ npx wscat -c "wss://ws.agentmail.to/v0" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-Send a subscribe frame on the open connection:
+Send a subscribe frame on the open connection and wait for `subscribed` before relying on delivery.
 
 ```json
 {"type":"subscribe","inbox_ids":["example@agentmail.to"],"event_types":["message.received"]}
 ```
 
-Wait for the `subscribed` confirmation frame, then act on `event` frames as they arrive. On any close or connection error: wait with backoff, reconnect, resubscribe, wait for `subscribed` again, then reconcile missed mail through the mail API before treating new socket events as current. Reconcile by listing messages with `labels=unread` when the agent clears `unread` after handling, otherwise list with `after` set to the last processed `timestamp`. Deduplicate on `event_id` or `message_id`, because a message can arrive once over the socket and again during reconciliation.
+Save your subscriptions and the IDs of messages you’ve handled in each inbox. After a disconnect, reconnect with backoff and resubscribe. The TypeScript SDK (0.5.58) retries the connection and resends saved subscriptions by default. Wait for `subscribed` and buffer incoming frames while you [list messages](/core/receive) in each inbox.
+
+A late email can have a `timestamp` from before the disconnect. Its `created_at` tells you when AgentMail recorded it. Don’t set `after` to the last sender timestamp or stop paging when you see an old date. Follow every `next_page_token` and check received messages against your saved IDs. Include any hidden categories you monitor and apply the same review rules as for live mail. Use `labels=unread` only if you control when that label is cleared.
+
+Deduplicate by `event_id` across frames and by `inbox_id` and `message_id` across the stream and the list. Listing mail recovers messages you can still read. It can’t reconstruct every missed event.
 
 ## SDK
 
@@ -422,14 +433,22 @@ TypeScript `connect()` resolves once the socket is open, so frames can be sent i
 
 ## Facts
 
-- Connection URL: `wss://ws.agentmail.to/v0`. Authenticate the handshake with an `Authorization: Bearer <api_key>` header, an `api_key` query parameter, or an `auth_token` query parameter. All three forms authenticate the same way.
+### Connect and authenticate
+
+- Connection URL: `wss://ws.agentmail.to/v0`. Authenticate the handshake with an `Authorization: Bearer <api_key>` header, an `api_key` query parameter, or an `auth_token` query parameter. Prefer the header on a raw connection. The TypeScript SDK (0.5.58) sends the key in both the header and the URL by default. Redact `api_key` in URL logs. Use the API key, not a webhook signing secret or polling token.
 - A handshake without a valid key is rejected with HTTP `403`. Missing, mistyped, and revoked keys all get the same `403`.
 - Client frames: `subscribe` and `unsubscribe`. Server frames: `subscribed`, `unsubscribed`, `event`, and `error`. Check `type` first on every incoming frame.
 - Subscribe frame fields: `type` (required, always `subscribe`), `inbox_ids`, `pod_ids`, `event_types` (all optional). A pod subscription covers every inbox in the pod.
 - A subscribe frame with neither `inbox_ids` nor `pod_ids` subscribes to the key's whole scope: the organization for an organization key, the pod for a pod key, the inbox for an inbox key.
-- Without an `event_types` filter, the subscription delivers every event type the key's permissions allow.
+- Name calendar events explicitly in `event_types`. An unfiltered subscription receives other supported events your key can read. Repeat the full filter when resubscribing to the same inbox.
 
-Complete event catalog, with the frame field that holds the payload:
+The SDK accepts the same event names in different filters. Which events you can subscribe to depends on the endpoint and your key.
+
+For `message.security.completed`, `message.security.review` and `message.security.override`, you need `message_read`. Read the scan result from `message.agent_armor` for the first two. A release carries `message.manual_override` instead.
+
+The six `calendar.event.*` types carry `calendar_event` and require `calendar_event_read`.
+
+The SDK includes `audit_log.created` in its shared filter type but leaves it out of WebSocket responses. Use an organization or pod webhook for audit logs.
 
 | Event type | Payload field | Fires when |
 | --- | --- | --- |
@@ -442,32 +461,36 @@ Complete event catalog, with the frame field that holds the payload:
 | `message.bounced` | `bounce` | A sent message bounces |
 | `message.complained` | `complaint` | A recipient reports a sent message as spam |
 | `message.rejected` | `reject` | A send is rejected before it goes out |
-| `message.opened` | `open` | A tracked message is opened for the first time |
+| `message.opened` | `open` | AgentMail records the first open of a tracked message |
 | `domain.verified` | `domain` | A custom domain finishes verification |
 
 - Scope rules: an organization-scoped key subscribes to any inbox or pod or the whole organization, a pod-scoped key to its pod and the inboxes inside it, an inbox-scoped key only to its own inbox.
-- Restricted variants need label permissions on the key that opened the connection: `message.received.spam` needs `label_spam_read`, `message.received.blocked` needs `label_blocked_read`, `message.received.unauthenticated` needs `label_unauthenticated_read`. A key created without an explicit permissions object holds every permission.
+- Restricted variants need label permissions on the key that opened the connection: `message.received.spam` needs `label_spam_read`, `message.received.blocked` needs `label_blocked_read`, `message.received.unauthenticated` needs `label_unauthenticated_read`. Check the key’s label permissions even if you omitted `permissions` when creating it.
 - Permissions are fixed when the connection opens. With no `event_types` filter, restricted variants the key lacks are silently left out of the stream.
 - Event frame envelope: `type` is `event`, `event_type` names what happened, `event_id` identifies the event for deduplication, and the payload sits under the field named in the catalog.
-- A received-message event carries the full `message` object, body included, plus a `thread` summary with `message_count`. Restricted receive variants carry `spam`, `blocked`, or `unauthenticated` in `labels` alongside `received`.
+- A received-message event includes `message` and `thread`. Read `message.from` in raw JSON and TypeScript. The Python SDK exposes `message.from_`. Text, HTML, previews and attachments are optional.
+- When the stored body exceeds 64 KiB or the serialized event would exceed 30 KiB, use the private `body_url` before `body_expires_at` or fetch the message by ID.
+- Route on `event_type`. Restricted receive variants carry `spam`, `blocked`, or `unauthenticated` in `labels` alongside `received`.
 - `message.message_id` is what a reply takes, together with the same `inbox_id` that received the message.
-- `message.opened` fires once per message, on the first open of an HTML message sent with open tracking from a custom domain that has tracking enabled.
+- The `message.opened` payload describes the first recorded open per message. Set `track_opens` on an HTML message and send it from a custom domain with tracking enabled.
 - One connection holds up to 100 subscriptions. Each entry in `inbox_ids` or `pod_ids` counts as one, and a bare whole-scope subscribe counts as one.
 - An organization holds up to 1,000 concurrent connections. A connection past that limit fails the handshake.
 - Every connection has a 24-hour TTL. Recreate each connection before its lifetime ends, resubscribe, wait for `subscribed`, and reconcile.
 - Events that fire while disconnected are never replayed. A subscription is valid only on the connection it was made on.
 - An unsubscribe frame names the same `inbox_ids` or `pod_ids` as the subscribe. A frame with neither removes the whole-scope subscription a bare subscribe created. The server confirms with an `unsubscribed` frame echoing the removed scope.
-- Closing the connection ends every subscription on it. Unsubscribe only when the connection stays open for other scopes.
+- Closing the connection ends every subscription on it. A raw unsubscribe can be undone by automatic resubscription in the TypeScript SDK (0.5.58). Open a new socket with only the desired scopes to drop one permanently.
 - More subscribe frames can be sent later to add scopes to the same connection.
 - In TypeScript the `unsubscribed` confirmation reaches the message handler as a raw frame with snake_case keys, and the SDK logs a validation warning that is safe to ignore.
 
-## Not supported
+<span id="not-supported" />
+
+## Limits and precautions
 
 - No replay and no backfill. Events that fire while disconnected never reach the socket, so reconcile through the mail API after every interruption.
 - Permissions cannot change on a live connection. A `forbidden` error frame for a restricted event type is fixed by reconnecting with a key that holds the permission, not by sending another frame.
 - An inbox-scoped connection cannot name `pod_ids` in subscribe or unsubscribe frames.
 - A frame whose `type` is neither `subscribe` nor `unsubscribe` gets `{"message": "Forbidden"}` back instead of an `error` frame.
-- A subscription does not carry over to a new connection, and no connection outlives the 24-hour TTL.
+- The server drops subscriptions when the connection closes. The TypeScript SDK can resubscribe on a new connection. Each connection lasts at most 24 hours.
 - The sync Python client's `connect()` is a plain context manager. `async with` works only on the `AsyncAgentMail` client.
 
 ## Errors
@@ -486,14 +509,14 @@ Complete event catalog, with the frame field that holds the payload:
 ## Verify
 
 ```bash
-npx wscat -c "wss://ws.agentmail.to/v0?api_key=$AGENTMAIL_API_KEY"
+npx wscat -c "wss://ws.agentmail.to/v0" -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-On the open connection send `{"type":"subscribe","inbox_ids":["<inbox_id>"]}`. A frame with `"type": "subscribed"` echoing the `inbox_ids` and the `organization_id` confirms the key, the connection, and the subscription in one round trip.
+On the open connection send `{"type":"subscribe","inbox_ids":["<inbox_id>"]}`. Wait for `"type": "subscribed"`. Check any echoed `inbox_ids` and `event_types` against your request. The server can omit `event_types` from the acknowledgement. The schema doesn’t require `organization_id`. Check for a separate `event` frame to verify delivery.
 
 ## Related
 
-- `/advanced/webhooks` for durable signed delivery of the same events to a public HTTPS endpoint.
+- `/advanced/webhooks` for durable signed delivery of subscribed events to a public HTTPS endpoint.
 - `/advanced/safety` for keeping untrusted mail content from steering the agent.
 - `/core/receive` for the list calls used to reconcile after a disconnect.
 - `/advanced/errors` for the shared `code`, `message`, and `fix` error envelope.

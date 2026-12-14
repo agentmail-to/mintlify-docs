@@ -1,0 +1,34 @@
+---
+title: "Use AgentMail in a Vercel project"
+description: "Connect a Vercel project to AgentMail without copying an API key into your code."
+---
+
+Vercel Marketplace supplies an AgentMail API key to your server functions. You can check the connection by listing one inbox without creating an address or sending mail.
+
+## Connect the project
+
+Install [AgentMail from Vercel Marketplace](https://vercel.com/marketplace/agentmail). Each resource represents an AgentMail organization. Before connecting a project, decide which environments need access to its inboxes. Keep production keys out of previews and browser code.
+
+## Run locally
+
+Vercel provides the key through `AGENTMAIL_API_KEY`. To test locally, link your project directory to the same Vercel project in the Vercel CLI.
+
+Before pulling development variables, check for local changes to `.env.local` and exclude it from version control. Run `vercel env pull .env.local` in the project directory and load that file in your server runtime.
+
+Run `bun add agentmail@0.5.58` to install the TypeScript client. The function below reads the key from the server environment and requests at most one inbox.
+
+```typescript
+import { AgentMailClient } from "agentmail";
+
+export async function checkInboxAccess() {
+  const apiKey = process.env.AGENTMAIL_API_KEY;
+  if (!apiKey) throw new Error("AgentMail key missing");
+  const client = new AgentMailClient({ apiKey });
+  const page = await client.inboxes.list({ limit: 1 });
+  return page.inboxes.length > 0;
+}
+```
+
+Call `await checkInboxAccess()` in the server function. A result of `true` means the key could list at least one inbox. A successful request with an empty list returns `false`, which can be expected for a new organization.
+
+If the function throws `AgentMail key missing`, check the connected project and environment. If the API rejects the request, inspect the [error code](/advanced/errors) without logging the key. Manage the resource and plan in Vercel.

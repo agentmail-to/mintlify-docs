@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with OpenClaw"
 sidebarTitle: "OpenClaw"
-description: Use the AgentMail plugin directly in OpenClaw to send and receive emails
+description: "Reach your OpenClaw agent by email and get its answer in the same thread."
 icon: "/images/logos/openclaw.svg"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/openclaw.svg"
 
 
 <img src="/images/banners/integration-openclaw.svg" alt="" noZoom />
-OpenClaw is an open-source AI assistant that runs on your own hardware and talks to you over chat channels such as WhatsApp, Telegram, and Discord. AgentMail publishes an official plugin for it on ClawHub, the OpenClaw package registry. The plugin adds two surfaces: a CLI-backed skill your agent uses to create inboxes and send email, and an email channel so inbound mail can drive the agent directly.
+You can email your agent from an address you approve and get a reply from its own AgentMail inbox. The official AgentMail plugin on ClawHub adds email as an OpenClaw channel. It also includes a skill for creating inboxes and sending new messages from the command line.
 
 ## 0. Get an API key
 
@@ -23,7 +23,7 @@ AGENTMAIL_API_KEY=<API_KEY>
 AGENTMAIL_WEBHOOK_SECRET=<WEBHOOK_SECRET>
 ```
 
-The plugin bundles the AgentMail CLI for macOS, Linux, and Windows, so this key is the only credential you manage. Check the [ClawHub listing](https://clawhub.ai/agentmail/plugins/agentmail) for the OpenClaw and Node.js versions the current plugin release supports.
+The ClawHub package for plugin 0.2.3 bundles AgentMail CLI 0.7.14 for Apple silicon Macs only. On other hosts, use the [standalone CLI](/integrations/sdks-and-cli) with its own command syntax. The email channel works independently of the bundled CLI. Check the [ClawHub listing](https://clawhub.ai/agentmail/plugins/agentmail) for the OpenClaw and Node.js versions the current plugin release supports.
 
 ## 1. Install the plugin
 
@@ -166,7 +166,7 @@ Configure the channel under `channels.agentmail` in `~/.openclaw/openclaw.json`,
 }
 ```
 
-With `AGENTMAIL_WEBHOOK_SECRET` set, the channel receives Svix-signed webhooks. Without it, the channel falls back to WebSocket ingress. Mail reaches the agent either way, with no polling loop.
+For signed HTTP deliveries, set `AGENTMAIL_WEBHOOK_SECRET` to the secret returned when you create the webhook or [get it by ID](/advanced/webhooks#list-and-inspect-your-webhooks). The list omits the secret. A polling token reads queued events. Without `AGENTMAIL_WEBHOOK_SECRET`, the channel falls back to WebSockets, which use your API key and don’t replay events missed while disconnected.
 
 To run several inboxes, configure each one under `channels.agentmail.accounts.<id>`.
 
@@ -195,7 +195,7 @@ The channel is locked down by default:
 Use the plugin on OpenClaw. For hosts that discover `SKILL.md` instructions, such as Claude Code, Cursor, and Codex, install with:
 
 ```bash
-npx skills add agentmail-to/agentmail-skills
+npx skills@1.10.1 add agentmail-to/agentmail-skills
 ```
 
 The installer asks which host to target. On an OpenClaw host, verify with `openclaw skills list --eligible`: the list should include `agentmail`. For the full skill and MCP options, see [MCP and Skills](/integrations/mcp-and-skills).
@@ -217,7 +217,7 @@ The installer asks which host to target. On an OpenClaw host, verify with `openc
 
 # Give an OpenClaw agent email with the AgentMail plugin
 
-The official AgentMail plugin on ClawHub adds two surfaces to OpenClaw: a CLI-backed skill the agent uses to create inboxes and send email, and an email channel that turns inbound mail into agent turns with replies in the same thread. Use it when an OpenClaw agent should send from its own address or be reachable at an allowlisted one.
+Let approved senders reach your OpenClaw agent by email and receive replies in the same thread. The official AgentMail plugin on ClawHub adds an email channel for incoming mail and a CLI-backed skill for creating inboxes and sending new messages.
 
 ## Do this
 
@@ -229,11 +229,28 @@ AGENTMAIL_API_KEY=<API_KEY>
 AGENTMAIL_WEBHOOK_SECRET=<WEBHOOK_SECRET>
 ```
 
-2. Install and enable the plugin, then restart the Gateway so it loads:
+2. Install and enable the plugin. For the bundled CLI on Apple silicon Macs, configure the key in `~/.openclaw/openclaw.json` before restarting the Gateway.
 
 ```bash
 openclaw plugins install clawhub:@agentmail/agentmail
 openclaw plugins enable agentmail
+```
+
+```json5 ~/.openclaw/openclaw.json
+{
+  plugins: {
+    entries: {
+      agentmail: {
+        config: {
+          apiKey: { source: "env", provider: "default", id: "AGENTMAIL_API_KEY" },
+        },
+      },
+    },
+  },
+}
+```
+
+```bash
 openclaw gateway restart
 ```
 
@@ -277,25 +294,25 @@ openclaw agentmail -- --format json inboxes:messages send \
 ## Facts
 
 - Install source: ClawHub, the OpenClaw package registry. Keep the `clawhub:` prefix in `openclaw plugins install clawhub:@agentmail/agentmail` so OpenClaw resolves the package on ClawHub instead of npm, git, or a local path.
-- The plugin bundles the AgentMail CLI for macOS, Linux, and Windows. The ClawHub listing at `https://clawhub.ai/agentmail/plugins/agentmail` states the supported OpenClaw and Node.js versions.
-- Both the email channel and the CLI-backed skill authenticate with `AGENTMAIL_API_KEY` from the Gateway environment. A different key or API base URL goes in `plugins.entries.agentmail.config` in `~/.openclaw/openclaw.json` (`apiKey` plus `baseUrl: "https://api.agentmail.to/v0"`).
+- The ClawHub package for plugin 0.2.3 bundles AgentMail CLI 0.7.14 for Apple silicon Macs only. On other hosts, use the [standalone CLI](/integrations/sdks-and-cli) with its own command syntax. The email channel works independently of the bundled CLI. The ClawHub listing at `https://clawhub.ai/agentmail/plugins/agentmail` states the supported OpenClaw and Node.js versions.
+- Set `plugins.entries.agentmail.config.apiKey` for the bundled CLI. An optional `baseUrl` there takes the bare host, such as `https://api.agentmail.to`. The CLI adds `/v0`.
 - Passthrough syntax: `openclaw agentmail -- <cli arguments>`. Everything after `--` is forwarded to the bundled AgentMail CLI, which runs on the OpenClaw host. A sandboxed agent needs permission to execute it there.
 - The skill reads the bundled CLI's help at runtime. It covers inboxes, messages, threads, drafts, webhooks, domains, pods, and API keys, and new AgentMail resources work without a plugin update.
 - A send returns `message_id` and `thread_id`. Use `thread_id` to follow up in the same thread.
 - Requesting a taken username returns `403` with up to 3 currently available variants of the name in `suggestions`.
-- With `AGENTMAIL_WEBHOOK_SECRET` set, the channel receives Svix-signed webhooks. Without it, the channel falls back to WebSocket ingress. Mail reaches the agent either way, with no polling loop.
+- For signed HTTP deliveries, set `AGENTMAIL_WEBHOOK_SECRET` to the secret returned when you create the webhook or [get it by ID](/advanced/webhooks#list-and-inspect-your-webhooks). The list omits the secret. A polling token reads queued events. Without `AGENTMAIL_WEBHOOK_SECRET`, the channel falls back to WebSockets, which use your API key and don’t replay events missed while disconnected.
 - `dmPolicy` defaults to `allowlist`. An empty `allowFrom` denies every sender. `dmPolicy: "open"` accepts mail from anyone and requires `allowFrom` to include `"*"`.
 - Every reply re-authorizes the `From` of the message that triggered it, so a forged `Reply-To` does not change where the reply goes.
 - Inbound mail is committed durably before it is acknowledged. A Gateway restart mid-turn does not lose the message.
 - Several inboxes: configure each one under `channels.agentmail.accounts.<id>`.
 - `mediaMaxMb` caps attachment size in MB.
 - Keep the casing of `inboxId` stable across config changes. It identifies the channel's durable receive queue, and changing only the case can deliver already-handled messages one more time.
-- On hosts that discover `SKILL.md` instructions (Claude Code, Cursor, Codex), install the standalone skill with `npx skills add agentmail-to/agentmail-skills` instead of the plugin. On an OpenClaw host, `openclaw skills list --eligible` should list `agentmail`.
+- On hosts that discover `SKILL.md` instructions (Claude Code, Cursor, Codex), install the standalone skill with `npx skills@1.10.1 add agentmail-to/agentmail-skills` instead of the plugin. On an OpenClaw host, `openclaw skills list --eligible` should list `agentmail`.
 
 ## Not supported
 
 - Passthrough arguments cannot override `--api-key`, `--base-url`, or `--environment`, and inherited proxy variables such as `HTTP_PROXY` and `HTTPS_PROXY` are stripped. An argument whose value must literally start with `--base-url` or `--environment` needs `--option=value` form, for example `--subject=--base-url-is-restricted`.
-- The CLI ignores API keys inherited from the process that invokes it. Only the Gateway environment or the plugin config supplies the key.
+- The CLI ignores API keys inherited from the process that invokes it. Point the plugin config at the variable in the Gateway environment.
 - An `apiKey` set only under `channels.agentmail` configures the channel alone and leaves the CLI-backed skill without a credential.
 - The channel is reply-only, with `replyAll: false`. A channel turn answers the message that triggered it. New email to other recipients goes through the CLI-backed skill.
 

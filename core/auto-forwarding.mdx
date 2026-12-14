@@ -1,0 +1,238 @@
+---
+title: "Auto-forwarding"
+description: "Keep a helpdesk or archive up to date without giving it access to your AgentMail account."
+---
+
+AgentMail sends a copy of each eligible incoming message to the verified addresses in your forwarding rule. You can set a rule for one inbox or a group of inboxes.
+
+<span id="verify-the-destination" />
+
+## Verifying an address
+
+**Choose a destination authorized to read the entire inbox, including attachments.** Each copy counts toward sending usage. A reply can reach the original sender, so check the destination’s automatic replies before enabling a rule.
+
+Verification confirms the destination mailbox owner approves the request. You can add an unverified address to a list, but it won’t receive copies yet.
+
+Start with a verified AgentMail organization and an [API key](/advanced/permissions) with `pod_update` permission for verification. The examples use the US API. Include `Authorization: Bearer <your API key>` on requests and `Content-Type: application/json` on requests with a body.
+
+1. Replace `archive@example.com` with your approved destination. Send `POST https://api.agentmail.to/v0/forwarding/verifications` with `{"destination":"archive@example.com"}`. This emails a code to that mailbox.
+2. Have the mailbox owner confirm the request. Submit the same `destination` and the received `code` together in a JSON object to `POST https://api.agentmail.to/v0/forwarding/verifications/confirm`. Keep the code out of logs.
+
+## Set the list
+
+Use an inbox rule to leave other inboxes unchanged. The key needs `inbox_read` to inspect the list and `inbox_update` to change it.
+
+Inspect the inbox first. Set `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX_ID` on your server. The output includes destination addresses, so keep it private.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+agentmail inboxes forwarding get --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" |
+  jq -r '{destinations, unverified}'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+curl -fsS "https://api.agentmail.to/v0/inboxes/$inbox/forwarding" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" |
+  jq -r '{destinations, unverified}'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const client = new AgentMailClient();
+const rule = await client.inboxes.forwarding.get(inbox);
+console.log(rule.destinations, rule.unverified);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+client = AgentMail()
+rule = client.inboxes.forwarding.get(inbox)
+print(rule.destinations, rule.unverified)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	if inbox == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/forwarding"
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Destinations []string
+		Unverified   []string
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	if result.Destinations == nil {
+		fmt.Println("Inherited")
+	} else {
+		fmt.Println(result.Destinations)
+	}
+	fmt.Println("Unverified:", result.Unverified)
+}
+```
+
+</CodeGroup>
+
+**Updating the rule replaces the whole list and can start forwarding mail.** Only run this separate example if the archive should be the sole destination. Set `AGENTMAIL_DESTINATION` to the verified address.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+body=$(jq -n --arg destination "${AGENTMAIL_DESTINATION:?Set a verified address}" '{"destinations":[$destination]}')
+agentmail inboxes forwarding update --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --json "$body" |
+  jq -r '.destinations[]'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+body=$(jq -n --arg destination "${AGENTMAIL_DESTINATION:?Set a verified address}" '{"destinations":[$destination]}')
+curl -fsS -X PUT "https://api.agentmail.to/v0/inboxes/$inbox/forwarding" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body" |
+  jq -r '.destinations[]'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+const destination = process.env.AGENTMAIL_DESTINATION;
+if (!inbox || !destination) throw new Error("Missing input");
+const client = new AgentMailClient();
+const rule = await client.inboxes.forwarding.update(inbox, {
+  destinations: [destination],
+});
+console.log(rule.destinations);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+destination = os.environ["AGENTMAIL_DESTINATION"]
+if not destination:
+    raise ValueError("Missing input")
+client = AgentMail()
+rule = client.inboxes.forwarding.update(inbox, destinations=[destination])
+print(rule.destinations)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	destination := os.Getenv("AGENTMAIL_DESTINATION")
+	if inbox == "" || destination == "" {
+		panic("Missing input")
+	}
+	input, err := json.Marshal(map[string]interface{}{"destinations": []string{destination}})
+	if err != nil {
+		panic(err)
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/forwarding"
+	req, err := http.NewRequest("PUT", endpoint, strings.NewReader(string(input)))
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Destinations []string
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	fmt.Println(result.Destinations)
+}
+```
+
+</CodeGroup>
+
+Read the list again. The archive should appear in `destinations` and be absent from `unverified`. Check that the next expected message reaches it once.
+
+## Stop forwarding or inherit a rule
+
+A pod groups inboxes within an organization. To find the rule that applies to one inbox, check these paths in order on `https://api.agentmail.to`.
+
+| Level | Forwarding settings |
+| --- | --- |
+| Inbox | `/v0/inboxes/{inbox_id}/forwarding` |
+| Pod | `/v0/pods/{pod_id}/forwarding` |
+| Organization | `/v0/forwarding` |
+
+AgentMail uses the first list it finds. It doesn't combine lists. A `null` value means to check the next level. If the organization also has no list, nothing is forwarded.
+
+- To stop forwarding even when the pod has a rule, send `PUT` to the inbox URL with `{"destinations":[]}`.
+- **Check the parent rule before using `DELETE`.** Removing the inbox rule restores inheritance and can restart forwarding.
+
+If the rules look right but a copy is missing, check for filtered mail, an automatic reply or an [Agent Armor hold](/advanced/agent-armor#hold-mode).

@@ -1,6 +1,6 @@
 ---
 title: "Manage conversations"
-description: "List and read whole email threads, search them, watch every inbox in your organization, and track conversation state with labels."
+description: "Find past emails across your inboxes and mark conversations that need a reply."
 ---
 
 <Visibility for="humans">
@@ -11,7 +11,7 @@ description: "List and read whole email threads, search them, watch every inbox 
 
 ## List the threads in an inbox
 
-A message is one email. A thread is the conversation around it: the message that started it plus every reply, in both directions. 
+AgentMail groups the first email and all its replies into a thread. Your agent can read the whole thread before answering and add a label to a message to track who needs to reply next.
 
 `inbox_id` is the only required input. 
 
@@ -49,12 +49,14 @@ for thread in threads.threads:
 | `labels` | string[] | Only threads that carry every label you list. See [Track conversation state with labels](#track-conversation-state-with-labels). |
 | `before`, `after` | RFC 3339 timestamp | Bound the results by time, like `2026-08-24T00:00:00Z`. |
 | `ascending` | boolean | Oldest first instead of newest first. |
-| `senders`, `recipients`, `subject` | string[] | Match against any sender, any recipient, or the subject. Values match whole words and word starts. Pass several and every value must match. |
+| `senders`, `recipients`, `subject` | string[] | Match against any sender, any recipient, or the subject. Pass several and every value must match. |
 | `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash` | boolean | Also return threads those labels normally hide. |
 
-Sending an email creates a new `thread_id`, which you can use when reading the thread.
+For lists and searches, keep your filters and pass `next_page_token` as `page_token` until the token is absent. To include hidden threads in a list, your key needs [read access to the matching labels](/core/receive#choose-which-messages-you-list).
 
-A thread you started that nobody has replied to yet is not in the default threads list until the first reply arrives. To get these  threads, filter `labels` by `sent`.
+Sending a new email creates a `thread_id`, which you can use when reading the thread.
+
+The default list shows threads with received mail, most recently received first. To include threads with only outbound mail, filter `labels` by `sent`.
 
 ```json Sample response
 {
@@ -103,21 +105,21 @@ Each entry summarizes the whole conversation rather than any single message:
 
 - `labels` is the union of every label on the thread's messages. `received` and `sent` together mean the conversation has traffic in both directions.
 - `senders` and `recipients` accumulate everyone who has appeared, as a bare address or `Display Name <address>` depending on what the mail carried.
-- `preview` is the beginning of the newest message, and `message_count` and `size` tell you how much conversation there is.
+- When available, `preview` shows the beginning of the newest message. `message_count` and `size` tell you how much conversation there is.
 - `timestamp` is the newest activity, with `received_timestamp` and `sent_timestamp` for the newest in each direction.
 
-`thread_id` is what you pass to read the whole conversation next. `last_message_id` is the newest message's id, ready to hand to a [reply call](/core/send#reply-to-a-message) without fetching anything else.
+`thread_id` is what you pass to read the whole conversation next. If the newest message is the one you want to answer, pass `last_message_id` straight to the [reply call](/core/send#reply-to-a-message). Check the direction first. The latest message could be yours.
 
 <Accordion title="Troubleshooting">
 When the list looks wrong:
 
 - A `404` with "Inbox not found" means the inbox is not visible to your API key (usually, it is a typo in the `inbox_id`).
-- A conversation you expected but don't see is usually an outbound thread with no reply yet (filter `labels` by `sent`) or one hidden behind `spam`, `blocked`, `unauthenticated`, or `trash` (pass the matching include flag).
+- A conversation you expected but don't see is usually a thread with only outbound mail (filter `labels` by `sent`) or one hidden behind `spam`, `blocked`, `unauthenticated`, or `trash` (pass the matching include flag).
 </Accordion>
 
 ## Read a whole thread
 
-With a `thread_id` from a list, a search, a send response, or a webhook, one call returns the entire conversation: the summary fields above plus every message in full. `thread_id` is the only input. The request names only the thread, so any key whose scope covers the owning inbox can use it.
+Use `thread_id` from a list, a search or a send response to read the messages in full. For a `message.received` webhook, use `message.thread_id`. Your key needs `message_read` and access to the owning inbox. The maximum `limit` is 100. The first page holds the newest messages, ordered oldest first within the page. Each `next_page_token` takes you further back.
 
 <CodeGroup>
 
@@ -132,20 +134,35 @@ curl "https://api.agentmail.to/v0/threads/<thread_id>" \
 ```
 
 ```typescript TypeScript
-const thread = await client.threads.get("<thread_id>");
-const newest = thread.messages[thread.messages.length - 1];
-console.log(newest.extractedText ?? newest.text);
+let pageToken: string | undefined;
+const pages = [];
+do {
+  const thread = await client.threads.get("<thread_id>", { limit: 100, pageToken });
+  pages.push(thread.messages);
+  pageToken = thread.nextPageToken;
+} while (pageToken);
+for (const message of pages.reverse().flat()) {
+  console.log(message.extractedText || message.text || message.html);
+}
 ```
 
 ```python Python
-thread = client.threads.get(thread_id="<thread_id>")
-newest = thread.messages[-1]
-print(newest.extracted_text or newest.text)
+page_token = None
+pages = []
+while True:
+    thread = client.threads.get(thread_id="<thread_id>", limit=100, page_token=page_token)
+    pages.append(thread.messages)
+    page_token = thread.next_page_token
+    if not page_token:
+        break
+for page in reversed(pages):
+    for message in page:
+        print(message.extracted_text or message.text or message.html)
 ```
 
 </CodeGroup>
 
-Messages come back oldest first: the first element started the thread and the last one is the newest. To continue the conversation, reply to that newest message from the inbox that owns the thread.
+`count` is the number of messages on this page. `message_count` covers the thread. To read from the beginning, reverse the order of the pages and keep the messages within each page in order. Pass the token with `--page-token "$token"` in the CLI or `curl -G` with `--data-urlencode "page_token=$token"`.
 
 Each message carries its body in up to four fields, and the difference matters once replies start quoting each other:
 
@@ -159,6 +176,7 @@ Give your model the thread once for context, then read each new message's `extra
   "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
+  "count": 2,
   "thread_id": "9cedb4c5-e13c-4afd-a907-eaf09d53360c",
   "labels": ["sent", "received", "unread"],
   "timestamp": "2026-08-24T15:06:22Z",
@@ -209,11 +227,13 @@ When the call fails:
 - A `400 ValidationError` naming "Invalid UUID" means the value is not a thread id at all (usually, a `message_id` was passed instead: thread ids are UUIDs, message ids look like `<...@email.amazonses.com>`).
 </Accordion>
 
+<span id="searching-threads" />
+
 ## Search threads and messages
 
 List filters match specific fields and keep everything in time order. Search takes free text, looks at who sent it, who received it, the subject, and the full message bodies, and ranks conversations by how well they match. Reach for it when your agent knows what it is looking for but not where it is.
 
-`q` is the only required input. The full parameter list is below the code.
+`q` is the only required search parameter. Searching the body returns highlights. To read the matching email, [get the message by id](/core/receive#read-one-message-in-full). If you already have the ids and need only metadata, use [batch get](/api-reference/inboxes/messages/batch-get).
 
 <CodeGroup>
 
@@ -246,7 +266,7 @@ for thread in results.threads:
 
 | Param | Type | What it means |
 | --- | --- | --- |
-| `q` | string | The search text. Matched against senders, recipients, and the subject as whole words and word starts, and against message bodies as full text (`refund` also finds `refunds`). |
+| `q` | string | The search text. Matched against senders, recipients, and the subject, and against message bodies as full text (`refund` also finds `refunds`). |
 | `limit` | integer | Results per page, up to 100. |
 | `page_token` | string | Where to resume. Pass the `next_page_token` from the previous page. |
 | `before`, `after` | RFC 3339 timestamp | Bound the results by time. |
@@ -255,7 +275,7 @@ How search behaves:
 
 - Results are ranked by relevance, not recency. When only a time window matters, bound it with `before` and `after` and let the ranking sort within it.
 - Search covers sent and received mail alike, including outbound threads the default list leaves out. Threads carrying `spam`, `trash`, `blocked`, or `unauthenticated` are always excluded.
-- New mail and label changes take a few seconds to become searchable.
+- New mail and label changes can take time to become searchable.
 
 You get the same thread summaries as listing, each with one addition: `highlights`, showing where the query matched. A key (`from`, `recipients`, `subject`, or `text`) is present only when that field matched, and matched terms are wrapped in `**`. That tells your agent which conversation to open when several come back, and gives it the matching line to quote.
 
@@ -435,13 +455,15 @@ Each inbox holds its own copy of a conversation, so mail between two of your own
 
 ## Track conversation state with labels
 
-Labels are plain string tags on messages, and a thread carries the union of every label on its messages. They are how an agent leaves state on a conversation where every other agent, and every list filter, can see it. There are two kinds:
+Labels are plain string tags on messages, and a thread carries the union of every label on its messages. They are how an agent leaves state on a conversation where every other agent, and every list filter, can see it. There are three kinds.
 
 - System labels record what happened to the mail: `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, and `scheduled`. AgentMail writes them, and the API rejects edits to them.
 - Custom labels are any other string, yours to add and remove: `triaged`, `waiting-reply`, `needs-human-review`, a campaign tag.
 - Filter labels hide a message from default listings: `spam`, `blocked`, and `unauthenticated`, which AgentMail adds on arrival, and `trash`. You can add or remove these yourself.
 
-You can attach custom labels at [send time](/core/send) with the `labels` field. To change them afterward, update the message. `inbox_id` and `message_id` are required, plus `add_labels`, `remove_labels`, or both.
+For the whole thread, use `PATCH /v0/inboxes/{inbox_id}/threads/{thread_id}` to update labels on threads with fewer than 100 messages. `DELETE` on the same path permanently deletes the thread and its messages.
+
+You can attach custom labels at [send time](/core/send) with the `labels` field. To change them afterward, update the message. `inbox_id` and `message_id` are required, plus `add_labels`, `remove_labels`, or both. Set `MESSAGE_ID` to the raw id for curl. jq encodes it for the path.
 
 <CodeGroup>
 
@@ -454,7 +476,7 @@ agentmail inboxes messages update \
 ```
 
 ```bash API
-curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<message_id>" \
+curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "add_labels": ["triaged"], "remove_labels": ["waiting-reply"] }'
@@ -529,7 +551,7 @@ Three things about label filters:
 
 - Pass several labels and a thread must carry all of them, in any spread across its messages.
 - Like the default listing, a label filter only shows threads that have received mail, unless `sent` is one of the labels you pass. A campaign tag alone will miss unanswered sends. Filter by the tag plus `sent` to cover them.
-- Label filters are served by search, so a change takes a few seconds to show up in them. Reading the message or thread directly shows it immediately.
+- Label filters are served by search, so changes can take time to show up in them. Reading the message or thread directly shows it immediately.
 
 When a poll returns a whole page to process, label the messages in one call instead of one at a time: the same change applied to up to 50 message ids.
 
@@ -610,25 +632,25 @@ A thread is the conversation around a message: the email that started it plus ev
 
 ## Do this
 
-Work an inbox in three calls: list its threads, read one thread in full, then label the handled message.
+List threads, read the pages you need, then label the handled message. If you already have its `inbox_id` and `message_id` and know what to say, [reply directly](/core/send#reply-to-a-message).
 
 ```bash
 # 1. List threads. Default view: threads with at least one received message, newest received first.
 curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/threads?limit=10" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 
-# 2. Read a whole thread by the thread_id from step 1. Messages come back oldest first.
+# 2. Read the newest page. Follow next_page_token as page_token for older pages.
 curl "https://api.agentmail.to/v0/threads/<thread_id>" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 
-# 3. Track state: label the handled message. URL-encode the message_id in the path.
-curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/<url_encoded_message_id>" \
+# 3. Track state: label the handled message. Set MESSAGE_ID to the raw message_id for jq.
+curl -X PATCH "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn --arg id "$MESSAGE_ID" '$id | @uri')" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{ "add_labels": ["triaged"], "remove_labels": ["waiting-reply"] }'
 ```
 
-Feed the model each new message's `extracted_text`, not `text`, so it does not re-read the quoted history replayed inside every reply.
+Use `extracted_text` for the latest reply. If it’s missing, fall back to `text`, then `html`. Those fields can include quoted history.
 
 ## SDK
 
@@ -647,35 +669,42 @@ Full reference: `/integrations/sdks-and-cli`.
 
 ## Facts
 
-- Sending an email creates its thread immediately. The send response returns the new `thread_id`, and `GET /v0/threads/{thread_id}` works right away.
-- The default `GET /v0/inboxes/{inbox_id}/threads` list holds only threads with at least one received message, ordered by the newest received message. An outbound thread nobody has answered is absent from it.
+- Sending a new email creates its thread immediately. The send response returns the new `thread_id`, and `GET /v0/threads/{thread_id}` works right away.
+
+### List the threads in an inbox
+
+- The default `GET /v0/inboxes/{inbox_id}/threads` list holds only threads with at least one received message, ordered by the newest received message. Threads with only outbound mail are absent from it.
 - Filtering `GET /v0/inboxes/{inbox_id}/threads` by `labels=sent` returns every thread with sent mail, newest send first. That view covers unanswered outbound threads.
 - Thread list parameters: `limit`, `page_token`, `labels`, `before`, `after` (RFC 3339 timestamps), `ascending`, `senders`, `recipients`, `subject`, `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash`.
-- `senders`, `recipients`, and `subject` values match whole words and word starts, every passed value must match, and any of these filters routes the request through search, which caps `limit` at 100.
-- A thread summary's `labels` is the union of every label on the thread's messages. `preview` is the beginning of the newest message. `timestamp` is the newest activity, with `received_timestamp` and `sent_timestamp` per direction. `last_message_id` is the newest message's id, ready for a reply call.
-- `GET /v0/threads/{thread_id}` returns the whole conversation, messages oldest first. Any key whose scope covers the owning inbox can call it.
+- `senders`, `recipients`, and `subject` filters require every passed value to match. Filtered requests use search, which caps `limit` at 100.
+- A thread summary's `labels` is the union of every label on the thread's messages. When present, `preview` shows the beginning of the newest message. `timestamp` is the newest activity, with `received_timestamp` and `sent_timestamp` per direction. `last_message_id` is the newest message's id. Check that it’s inbound before auto-replying.
+
+### Read a whole thread
+
+- `GET /v0/threads/{thread_id}` requires `message_read` and inbox access. The response includes full messages, oldest first within each page. The newest page comes first. Pass `next_page_token` as `page_token` until absent, then reverse page order only. `limit` is at most 100. Compare the number of distinct ids with `message_count`. For a `message.received` webhook, use `message.thread_id`.
+- Keep filters and include flags on every list page. Each hidden category needs its matching [label permission](/core/receive#choose-which-messages-you-list). Search returns highlights and batch get returns metadata. Use message or thread GET for bodies.
 - Thread ids are UUIDs. Message ids look like `<...@email.amazonses.com>` and contain `<`, `>`, and `@`, so URL-encode a `message_id` when building an API path by hand. The CLI and SDKs encode it automatically.
 - Message bodies: `text` and `html` are the body as sent, including the quoted copy of earlier messages. `extracted_text` and `extracted_html` are only what the message added.
 - Search endpoints: `GET /v0/inboxes/{inbox_id}/threads/search`, `GET /v0/inboxes/{inbox_id}/messages/search`, and `GET /v0/threads/search`. `q` is required. Optional: `limit` (up to 100), `page_token`, `before`, `after`.
-- Search matches `q` against senders, recipients, and subject as whole words and word starts, and against message bodies as full text (`refund` also finds `refunds`). Results rank by relevance, not recency.
+- Search matches `q` against senders, recipients, and subject, and against message bodies as full text (`refund` also finds `refunds`). Results rank by relevance, not recency.
 - Search covers sent and received mail, including outbound threads the default list leaves out. Threads carrying `spam`, `trash`, `blocked`, or `unauthenticated` are always excluded from search.
 - Search hits add `highlights`. Keys `from`, `recipients`, `subject`, and `text` appear only when that field matched, with matched terms wrapped in `**`.
 - Reach of the organization-wide `GET /v0/threads` and `GET /v0/threads/search` follows the API key: an organization key covers every inbox, a pod key covers its pod's inboxes, an inbox key covers only its own inbox. Every result row carries its `inbox_id`.
 - Each inbox holds its own copy of a conversation. Mail between two owned inboxes shows up once per inbox, with a different `thread_id` in each.
-- System labels are written by AgentMail: `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, `scheduled`. Custom labels are any other string.
+- System labels are written by AgentMail: `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, `scheduled`. Filter labels (`spam`, `blocked`, `unauthenticated`, `trash`) affect visibility. Use a custom label like `triaged` for your own state.
+- Use `PATCH /v0/inboxes/{inbox_id}/threads/{thread_id}` for thread labels. It returns `422` for 100 or more messages. `DELETE` on the same path permanently deletes the thread and its messages.
 - Label update: `PATCH /v0/inboxes/{inbox_id}/messages/{message_id}` with `add_labels`, `remove_labels`, or both. The response is the message's full label set after the change.
 - Labels are trimmed and lowercased on write. A label can be up to 256 characters, and a message can carry up to 256 labels. Custom labels can also be attached at send time via the `labels` field.
 - Adding a label a message already has, or removing one it lacks, changes nothing, so retrying a label update is safe. A label in both lists ends up removed.
-- A label filter only shows threads with received mail unless `sent` is among the passed labels. Label filters are served by search, so new mail and label changes take a few seconds to show in them. Reading the message or thread directly shows changes immediately.
+- A label filter only shows threads with received mail unless `sent` is among the passed labels. Label filters are served by search, so new mail and label changes can take time to appear. Reading the message or thread directly shows changes immediately.
 - Batch label update: `POST /v0/inboxes/{inbox_id}/messages/batch-update` with `message_ids` (up to 50) plus `add_labels` and/or `remove_labels`. The batch is atomic: every resolved message changes or none do. Ids that do not resolve (deleted, another inbox's message, or hidden from the key) are skipped silently.
 - In a batch response, `limit` is the number of ids sent and `count` the number updated. `count` below `limit` means some ids were skipped. Compare `updates[].message_id` with the sent ids to find which.
 
 ## Not supported
 
-- No endpoint creates, edits, or deletes a thread. AgentMail builds threads automatically from reply headers.
 - System labels cannot be added or removed. A system label in `add_labels` or `remove_labels` returns `400` `validation_error` ("Cannot use system label: sent").
 - A label update with both `add_labels` and `remove_labels` empty returns `400` `validation_error`.
-- The default thread list does not show outbound threads with no reply yet. Filter `labels` by `sent` or fetch the thread directly by `thread_id`.
+- The default thread list omits threads with only outbound mail. Filter `labels` by `sent` or fetch the thread directly by `thread_id`.
 - Search has no include flags. Threads carrying `spam`, `trash`, `blocked`, or `unauthenticated` never appear in search results.
 - Search and filtered lists reject `limit` above 100.
 - Batch update rejects more than 50 `message_ids` or the same id twice, and does not report skipped ids as errors.
@@ -701,7 +730,7 @@ curl -s -w "\n%{http_code}\n" "https://api.agentmail.to/v0/inboxes/example@agent
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-A `200` with `count` and a `threads` array confirms the key and inbox. Each thread carries `thread_id`, `labels`, `message_count`, and `last_message_id`. A label update verifies itself: the `PATCH` response is the full label set after the change.
+Use a returned `thread_id` to get a known thread with `limit=1`. Follow all pages, check the distinct message count against `message_count` and confirm the replies point to their parents through `in_reply_to`. Check the label set returned by `PATCH`.
 
 ## Related
 

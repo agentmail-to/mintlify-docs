@@ -32,22 +32,22 @@ export const LandingUseCases = () => {
       </div>
 
       <div className="uc-grid">
-        {/* 1 — Outbound GTM / SDR agent */}
-        <a className="uc-card" href="/examples/outbound-gtm-sdr-agent">
+        {/* 1 — Inbound sales agent */}
+        <a className="uc-card" href="/examples/inbound-sales-agent">
           <div className="uc-tag-row">
-            <span className="uc-tag">/messages/send</span>
+            <span className="uc-tag">messages.reply</span>
             <span className="uc-arrow">↗</span>
           </div>
-          <h3 className="uc-title">Outbound GTM / SDR agent</h3>
+          <h3 className="uc-title">Inbound sales agent</h3>
           <p className="uc-desc">
-            Researches every lead, sends personal first touches from its own
-            inbox, follows up on silence, and hands hot leads to a human.
+            When a contact you registered asks for a demo, the agent drafts
+            a reply for you to approve.
           </p>
           <div className="uc-mock">
-            <div className="uc-row"><span>Re: pricing for 50 seats</span><Chip variant="fill">INTERESTED</Chip></div>
-            <div className="uc-row"><span>Out of office until Monday</span><Chip>FOLLOW UP</Chip></div>
-            <div className="uc-row"><span>Re: not right now, thanks</span><Chip>ARCHIVE</Chip></div>
-            <div className="uc-note">hot lead → handed to sales@yourco.com</div>
+            <div className="uc-row"><span>SSO demo for 80 users</span><Chip variant="fill">DEMO</Chip></div>
+            <div className="uc-row"><span>20 minutes on single sign-on</span><Chip>REVIEW</Chip></div>
+            <div className="uc-row"><span>Tuesday morning works</span><Chip>REPLIED</Chip></div>
+            <div className="uc-note">reply received → reminder cleared</div>
           </div>
         </a>
 

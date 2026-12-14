@@ -1,32 +1,16 @@
 ---
 title: "Security and compliance"
-description: "AgentMail's SOC 2 compliance, email authentication, and spam and virus protection."
+description: "Check how AgentMail protects email and request a SOC 2 report for your security review."
 icon: "shield-check"
 ---
 
-How AgentMail protects your data and your mail: SOC 2 Type I and Type II compliance, the email authentication protocols behind every domain, and the automatic scanning applied to every inbound message. For procurement, legal, or security-review requests, see [Requesting documents](#requesting-documents) at the end of this page.
+AgentMail helps receiving servers verify mail from your domain and scans incoming messages for spam and viruses. For audit reports and other documents your team needs, see [Requesting documents](#requesting-documents).
 
 ## SOC 2 compliance
 
-> AgentMail has achieved **SOC 2 Type I** (July 2025) and **Type II** (Q1 2026) compliance.
-
 ### Current status
 
-<CardGroup cols={2}>
-  <Card title="Type I Achieved" icon="circle-check">
-    **Completed July 2025** - Controls properly designed and in place
-  </Card>
-  <Card title="Type II Achieved" icon="circle-check">
-    **Completed Q1 2026** - Operational effectiveness validated over time
-  </Card>
-</CardGroup>
-
-| Phase | Period | Status |
-|-------|--------|--------|
-| **Type I Preparation** | June 2025 | Completed |
-| **Type I Assessment** | July 2025 | Completed |
-| **Type II Observation Period** | Aug 2025 - Dec 2025 | Completed |
-| **Type II Certification** | Q1 2026 | Completed |
+AgentMail’s [SOC 2 statement](https://www.agentmail.to/legal/soc2), updated September 23, 2026, reports that AgentMail completed its first Type II audit in 2025. Request the latest report through the [Trust Center](https://app.vanta.com/agentmail.to/trust/1oqosh1a62stku80d8hdep) to check the audit period and controls covered. Access requires approval.
 
 ### What is SOC 2?
 
@@ -41,77 +25,13 @@ How AgentMail protects your data and your mail: SOC 2 Type I and Type II complia
 There are two report types:
 
 - **Type I**: Verifies that security controls are properly **designed** at a point in time.
-- **Type II**: Validates that controls **operate effectively** over a period (typically 6–12 months).
-
-<Check>
-  AgentMail's SOC 2 Type I and Type II reports confirm that our security infrastructure is properly designed, implemented, and operates effectively over time.
-</Check>
+- **Type II**: Validates that controls **operate effectively** over an observation period.
 
 ### Security controls implemented
 
-The following controls have been audited and verified as part of our SOC 2 Type I & Type II compliance:
+The [security overview](https://www.agentmail.to/security) covers scoped permissions, allow and block lists, and checks for spam and malware. For evidence of specific controls or help with a security questionnaire, request access through the Trust Center.
 
-**Access control**
-
-- Role-based access; **least privilege** enforced
-- **MFA** (Multi-Factor Authentication) for administrative access and sensitive operations
-- Quarterly access reviews and revocation upon role change
-
-**Encryption & key management**
-
-- **TLS 1.2+** for all service/API communications
-- Data at rest encrypted using industry-standard ciphers
-- Centralized **KMS** (Key Management Service) for key generation, rotation, and revocation
-- **Encrypted point-in-time backups** with 30-day retention
-
-See [Security Overview](https://agentmail.to/security) for more details.
-
-**Email authentication & anti-abuse**
-
-- **SPF, DKIM, DMARC** configured across all sending domains
-- Real-time scanning of inbound/outbound messages for malware/phishing
-- IP-based **rate limiting** and behavioral abuse detection
-
-See [Email authentication](#email-authentication-spf-dkim-dmarc) below for technical details.
-
-**Monitoring & incident response**
-
-- Centralized logging and anomaly detection with alerting
-- Documented incident response process: detect → triage → contain → eradicate → recover → post-incident review
-- Responsible disclosure channel for external security researchers
-
-**Resilience, backup & recovery**
-
-- Daily encrypted backups with **30-day retention**
-- Regular **restore tests** to validate RTO/RPO targets
-- Multi-AZ/high-availability architecture for critical components
-
-### SOC 2 control mapping
-
-| Control Area | Implementation | SOC 2 Criteria |
-| --- | --- | --- |
-| Access Control | RBAC, MFA, quarterly reviews | CC6.1–CC6.7 |
-| Encryption & KMS | TLS 1.2+, at-rest encryption, key rotation | CC6.8–CC6.9 |
-| Email Authentication | SPF/DKIM/DMARC, anti-abuse filters | CC7.1–CC7.4 |
-| Threat Monitoring | Centralized logs, alerts, malware scanning | CC7.2–CC7.4 |
-| Backup & Recovery | Daily backups, 30-day retention, restore tests | CC7.3 |
-| Incident Response | Runbooks, post-mortems, disclosure program | CC7.4–CC7.5 |
-| Workforce Security | Security training, NDAs, background checks | CC5.3–CC5.4 |
-
-> The above mappings reflect our audited Type I and Type II controls.
-
-### Type II certification
-
-AgentMail completed the **Type II observation period** (August 2025 - December 2025) and received full **SOC 2 Type II certification** in Q1 2026 from an independent CPA firm.
-
-What was validated:
-
-- **Continuous Operation**: Controls functioned consistently without gaps
-- **Change Management**: Security maintained through system updates and changes
-- **Evidence Collection**: Logs, tickets, training records, access reviews
-- **Incident Handling**: Real-world response to security events
-
-SOC 2 Type II certification provides the highest level of assurance that AgentMail's security controls are not only well-designed but also operate effectively over time.
+For backup and recovery requirements, confirm the retention schedule and restore procedures for your agreement with [support](mailto:support@agentmail.cc). See [what AgentMail retains](/extras/account-lifecycle#what-agentmail-retains) for the scope of the Privacy Notice.
 
 ## Email authentication (SPF, DKIM, DMARC)
 
@@ -119,8 +39,8 @@ When you add a custom domain to AgentMail, we ask you to add several records to 
 
 In short, by adding these records, you are giving AgentMail **permission** to do two things:
 
-1. **Send emails on your behalf** that are trusted and pass spam filters.
-2. **Receive emails for you** so your agents can process them.
+1. **Send emails on your behalf** with authentication that receiving servers can check. Authentication doesn’t guarantee inbox placement.
+2. **Receive emails for you** if you route incoming mail to AgentMail. A [send-only domain](/advanced/custom-domains#register-a-custom-domain) keeps incoming mail with your current provider.
 
 This process is standard practice for any third-party email service, and it does **not** give us control over your website or any other part of your domain. Let's break down what each piece does.
 
@@ -129,7 +49,7 @@ To prevent spam and phishing, the modern email ecosystem relies on these three c
 ### SPF: Sender Policy Framework
 
 - **What it is:** Think of SPF as a public list of all the servers that are allowed to send email for your domain.
-- **How it works:** You add a `TXT` record to your DNS that lists the approved IP addresses or domains. When an email server receives a message from `you@your-domain.com`, it checks the SPF record for `your-domain.com`. If the server that sent the email is on that list, the check passes.
+- **How it works:** Receiving servers check the sending server against the SPF record for the envelope sender’s domain. That domain can differ from the address in the visible `From` header.
 - **Your Record:**
   ```text
   TXT | mail.domain.com | v=spf1 include:amazonses.com -all
@@ -138,7 +58,7 @@ To prevent spam and phishing, the modern email ecosystem relies on these three c
 
 ### DKIM: DomainKeys Identified Mail
 
-- **What it is:** DKIM is like a digital signature for your emails. This signature proves two things: that the email actually came from your domain and that its content hasn't been messed with in transit from you to who you are trying to send to.
+- **What it is:** DKIM lets receivers verify the signing domain and the signed parts of a message. The signing domain can differ from the visible `From` domain.
 - **How it works:** We generate a unique, secure key for your domain. When we send an email, we "sign" it with this key. The public part of that key is published in your DNS. Receiving servers use this public key to verify the signature.
 - **Your Records:**
   ```text
@@ -152,16 +72,16 @@ Legacy orgs should keep existing working DNS records in place. For new domain se
 
 ### DMARC: Domain-based Message Authentication, Reporting, and Conformance
 
-- **What it is:** DMARC is the policy that ties SPF and DKIM together. It tells receiving email servers what to do if an email claims to be from you but fails the SPF or DKIM checks (or both).
+- **What it is:** DMARC is the policy that ties SPF and DKIM together. DMARC passes when either SPF or DKIM passes with a domain aligned with the visible `From` domain.
 - **How it works:** You publish a `TXT` record that specifies your policy. You can tell servers to `reject` the message, quarantine it (mark as spam), or do nothing. It also allows you to get reports on which emails are passing and failing these checks.
 
-We typically tell servers to reject the message as this increases deliverability.
+Use the records returned for your domain. If you already have a DMARC record, don’t add a second one.
 
 - **Your Record:**
   ```text
   TXT | _dmarc.domain.com | v=DMARC1; p=reject; rua=mailto:dmarc@agentmail.to
   ```
-  This policy tells servers to `reject` any email that fails authentication. The `rua` tag specifies that aggregate reports about these failures should be sent to `dmarc@agentmail.to`, allowing us to monitor your domain's health and deliverability on your behalf.
+  This policy asks servers to reject messages that fail DMARC. The `rua` tag specifies that aggregate reports about these failures should be sent to `dmarc@agentmail.to`, allowing us to monitor your domain's health and deliverability on your behalf.
 
 ### Receiving mail: the MX records
 
@@ -174,7 +94,7 @@ Finally, **MX (Mail Exchange)** records tell the internet where to deliver your 
   MX | domain.com | 10 inbound-smtp.us-east-1.amazonaws.com
   MX | mail.domain.com | 10 feedback-smtp.us-east-1.amazonses.com
   ```
-  The hostnames are AWS ones because AgentMail's mail infrastructure runs on Amazon SES. The first record directs all incoming mail for your domain to our servers, so we can ingest it and trigger your agents. The second `feedback-smtp` record is specifically for routing automated feedback, like bounce and complaint notifications from other mail servers, which is crucial for maintaining a healthy sender reputation.
+  The hostnames are AWS ones because AgentMail's mail infrastructure runs on Amazon SES. The first record routes incoming mail to AgentMail when it’s the only MX for your domain. Use the regional values AgentMail returns and omit this record for send-only domains. The second `feedback-smtp` record is specifically for routing automated feedback, like bounce and complaint notifications from other mail servers, which is crucial for maintaining a healthy sender reputation.
 
 ## Spam and virus detection
 
@@ -182,13 +102,13 @@ AgentMail automatically scans every inbound message for spam and viruses before 
 
 ### Virus detection
 
-Emails that contain viruses or malware are **rejected at the gateway** and are never stored. Your inboxes will never contain a message flagged as infected. This protects your agents from processing potentially dangerous content.
+AgentMail rejects messages it identifies as infected.
 
 ### Spam detection
 
-Emails identified as spam are still **stored** in your inbox so you never lose a message that might be a false positive. However, they are **excluded from API results by default** to keep your agent's workflow clean.
+Emails identified as spam are still **stored** in your inbox for review. However, they are **excluded from API results by default** to keep your agent's workflow clean.
 
-When you call the [List Threads](/core/conversations#list-the-threads-in-an-inbox) or [List Messages](/core/receive#list-all-messages-in-an-inbox) endpoint, spam messages are filtered out unless you explicitly request them.
+When you call the [List Threads](/core/conversations#list-the-threads-in-an-inbox) or [List Messages](/core/receive#list-all-messages-in-an-inbox) endpoint, spam messages are filtered out unless your key has `label_spam_read` and you explicitly request them.
 
 ### Accessing spam threads
 
@@ -198,22 +118,23 @@ To include spam in your results, pass the `include_spam` (`includeSpam` in TypeS
 ```bash CLI
 # list threads including spam
 agentmail inboxes threads list \
-  --inbox-id <id> \
+  --inbox-id "example@agentmail.to" \
   --include-spam true
 ```
 ```typescript TypeScript
-const threads = await client.threads.list({
+const threads = await client.inboxes.threads.list("example@agentmail.to", {
     includeSpam: true,
 });
 ```
 ```python Python
-threads = client.threads.list(
+threads = client.inboxes.threads.list(
+    inbox_id="example@agentmail.to",
     include_spam=True,
 )
 ```
 </CodeGroup>
 
-Each thread object includes a `spam` label indicating whether it was flagged as spam, so you can handle flagged threads differently in your application logic.
+Check the thread’s `labels` for `spam` to handle flagged threads separately.
 
 ```json Example spam thread
 {
@@ -229,7 +150,7 @@ Each thread object includes a `spam` label indicating whether it was flagged as 
 
 Organizations evaluating AgentMail can request compliance and legal documentation:
 
-- **SOC 2 reports** — [request SOC 2 documentation](mailto:security@agentmail.to)
+- **SOC 2 reports** — [request access in the Trust Center](https://app.vanta.com/agentmail.to/trust/1oqosh1a62stku80d8hdep)
 - **Subprocessors** — the current list is published at [agentmail.to/legal/subprocessors](https://www.agentmail.to/legal/subprocessors)
-- **Privacy policy** — [agentmail.to/legal/privacy-policy](https://www.agentmail.to/legal/privacy-policy)
-- **Security overview** — [agentmail.to/security](https://agentmail.to/security)
+- **Privacy Notice** — [agentmail.to/legal/privacy](https://www.agentmail.to/legal/privacy)
+- **Security overview** — [agentmail.to/security](https://www.agentmail.to/security)

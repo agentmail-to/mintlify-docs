@@ -1,0 +1,118 @@
+---
+title: "Extract the latest reply"
+description: "Pass the latest reply to your agent without including the whole conversation."
+---
+
+AgentMail separates new text from quoted history and keeps the original email available. You can read the new text first and fetch the conversation only when you need context.
+
+## Get the full message
+
+For a reply like “Tuesday works,” the new text tells you the day. The earlier messages tell you which Tuesday.
+
+[List the inbox’s messages](/core/receive#list-all-messages-in-an-inbox) using a key with `message_read`. Save the reply’s `message_id` and the inbox’s `inbox_id`. A preview or arrival notification can omit the body.
+
+For a US test inbox, set `AGENTMAIL_API_KEY`, `AGENTMAIL_INBOX_ID` and `AGENTMAIL_MESSAGE_ID`. Use the exact IDs, including angle brackets. These examples display the reply, so use synthetic mail and keep output out of shared logs.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+agentmail inboxes messages get --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --message-id "$AGENTMAIL_MESSAGE_ID" |
+  jq -r 'if ((.extracted_text // "") | test("\\S")) then .extracted_text else (.text // "") end'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+message=$(jq -nr --arg id "$AGENTMAIL_MESSAGE_ID" '$id | @uri')
+curl -fsS "https://api.agentmail.to/v0/inboxes/$inbox/messages/$message" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" |
+  jq -r 'if ((.extracted_text // "") | test("\\S")) then .extracted_text else (.text // "") end'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+const message = process.env.AGENTMAIL_MESSAGE_ID;
+if (!inbox || !message) throw new Error("Missing input");
+const client = new AgentMailClient();
+const msg = await client.inboxes.messages.get(inbox, message);
+const text = msg.extractedText?.trim() ? msg.extractedText : msg.text ?? "";
+console.log(text);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+message = os.environ["AGENTMAIL_MESSAGE_ID"]
+client = AgentMail()
+msg = client.inboxes.messages.get(inbox, message)
+text = msg.extracted_text or ""
+print(text if text.strip() else msg.text or "")
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	message := os.Getenv("AGENTMAIL_MESSAGE_ID")
+	if inbox == "" || message == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/messages/" + url.PathEscape(message)
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Extracted string `json:"extracted_text"`
+		Text      string
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	if strings.TrimSpace(result.Extracted) == "" {
+		result.Extracted = result.Text
+	}
+	fmt.Println(result.Extracted)
+}
+```
+
+</CodeGroup>
+
+For a message containing “Tuesday works” above the original question, expect just “Tuesday works” when extraction succeeds. If `extracted_text` is missing or blank, the examples fall back to `text`, which can contain quoted messages. Keep `thread_id` to find the original conversation. You don’t need a separate parser such as Talon.
+
+## Decide when to read more
+
+Open the [thread](/core/conversations) to confirm the date and time before booking. Even extracted text can retain a quote or omit an answer written inline.
+
+For an HTML-only reply, check `extracted_html` and sanitize it before displaying it. Treat message content as untrusted input. If an answer is in an attachment, [read the file](/core/receive#download-an-attachment-from-a-message) separately.

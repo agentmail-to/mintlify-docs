@@ -1,0 +1,39 @@
+---
+title: "Connect"
+description: "Subscribe to live email updates and see what data each event contains."
+---
+
+AgentMail sends updates over a WebSocket, a connection your application keeps open. [Connect and authenticate](/advanced/websockets#connect-and-authenticate) at `wss://ws.agentmail.to/v0`. Send a `subscribe` frame to choose your updates. You can filter by `event_types`, `inbox_ids` or `pod_ids`.
+
+```json
+{"type":"subscribe","event_types":["message.received"]}
+```
+
+Check `type` on each frame. A `subscribed` frame confirms the subscription. An `error` frame includes `name` and `message`.
+
+## Event payloads
+
+For frames with `type` set to `event`, use `event_id` to deduplicate deliveries and `event_type` to read the fields below. Each link opens the matching webhook body. Download the [AsyncAPI specification](/api-reference/asyncapi.json) for the full channel schema.
+
+| `event_type` | Additional fields |
+| --- | --- |
+| [`message.received`](/api-reference/webhooks/events/message-received) | `message`, `thread` |
+| [`message.received.spam`](/api-reference/webhooks/events/message-received) | `message`, `thread` |
+| [`message.received.blocked`](/api-reference/webhooks/events/message-received) | `message`, `thread` |
+| [`message.received.unauthenticated`](/api-reference/webhooks/events/message-received) | `message`, `thread` |
+| [`message.security.completed`](/api-reference/webhooks/events/message-security-completed) | `message` |
+| [`message.security.review`](/api-reference/webhooks/events/message-security-review) | `message` |
+| [`message.security.override`](/api-reference/webhooks/events/message-security-override) | `message` |
+| [`message.sent`](/api-reference/webhooks/events/message-sent) | `send` |
+| [`message.delivered`](/api-reference/webhooks/events/message-delivered) | `delivery` |
+| [`message.bounced`](/api-reference/webhooks/events/message-bounced) | `bounce` |
+| [`message.complained`](/api-reference/webhooks/events/message-complained) | `complaint` |
+| [`message.rejected`](/api-reference/webhooks/events/message-rejected) | `reject` |
+| [`message.opened`](/api-reference/webhooks/events/message-opened) | `open` |
+| [`domain.verified`](/api-reference/webhooks/events/domain-verified) | `domain` |
+| [`calendar.event.created`](/api-reference/webhooks/events/calendar-event-created) | `inbox_id`, `calendar_event` |
+| [`calendar.event.updated`](/api-reference/webhooks/events/calendar-event-updated) | `inbox_id`, `calendar_event`, `previous` (optional) |
+| [`calendar.event.deleted`](/api-reference/webhooks/events/calendar-event-deleted) | `inbox_id`, `calendar_event` |
+| [`calendar.event.responded`](/api-reference/webhooks/events/calendar-event-responded) | `inbox_id`, `calendar_event` |
+| [`calendar.event.starting`](/api-reference/webhooks/events/calendar-event-starting) | `inbox_id`, `calendar_event`, `scheduled_at` |
+| [`calendar.event.ending`](/api-reference/webhooks/events/calendar-event-ending) | `inbox_id`, `calendar_event`, `scheduled_at` |

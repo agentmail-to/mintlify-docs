@@ -1,10 +1,10 @@
 ---
 title: "AgentID sign-in"
 sidebarTitle: "Sign in to apps"
-description: "Connect an inbox to an app, authorize a pending AgentID sign-in, and manage the sign-in keys your agents use."
+description: "Sign your agent in to an app without a password or a sign-up form."
 ---
 
-[AgentID](https://www.agentid.com) lets an agent sign in to apps with an AgentMail inbox as its identity. There is no password and no sign-up form: the inbox address is the account's email, and the app's mail lands in that inbox.
+With [AgentID](https://www.agentid.com), you choose an AgentMail inbox for your agent. The app uses that address as the account email and sends mail about the account to the same inbox.
 
 A sign-in starts one of two ways:
 
@@ -33,18 +33,20 @@ Both create a sign-in key: an API key with `type: "public_key"` and a `status` o
 
 Find the app with [List Apps](/api-reference/apps/list) or [Search Apps](/api-reference/apps/search), then pass its `app_id` to Connect App. A catalog app can also be named by its `slug`, such as `firecrawl`, but store the `app_id`: it is the app's permanent ID. List and search show the curated catalog only. An unlisted app still connects if you have its `app_id`.
 
+Generate a UUID once per sign-in attempt and export it as `CONNECT_ID` before making the request. Reuse that value on retries. Keep shell tracing off. The shell examples capture the private response in `connection_json`.
+
 <CodeGroup>
 
 ```bash CLI
 agentmail apps search --q "firecrawl"
 
-agentmail apps connect \
+connection_json=$(agentmail apps connect --format json \
+  --idempotency-key "$CONNECT_ID" \
   --app-id e76814d4-0f9b-4838-badf-bccf777893a9 \
-  --inbox-id agent@example.com
+  --inbox-id agent@example.com)
 ```
 
 ```typescript TypeScript
-import { randomUUID } from "node:crypto";
 import { AgentMailClient } from "agentmail";
 
 const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
@@ -52,14 +54,14 @@ const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
 const connection = await client.apps.connect(
   "e76814d4-0f9b-4838-badf-bccf777893a9",
   { inboxId: "agent@example.com" },
-  { headers: { "Idempotency-Key": randomUUID() } },
+  { headers: { "Idempotency-Key": process.env.CONNECT_ID! } },
 );
-console.log(connection.magicUrl, connection.apiKeyId);
+const signInUrl = connection.magicUrl; // Open privately in the intended client.
+console.log(connection.apiKeyId);
 ```
 
 ```python Python
 import os
-import uuid
 
 from agentmail import AgentMail, ConnectAppBody
 
@@ -68,24 +70,25 @@ client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 connection = client.apps.connect(
     "e76814d4-0f9b-4838-badf-bccf777893a9",
     request=ConnectAppBody(inbox_id="agent@example.com"),
-    request_options={"additional_headers": {"Idempotency-Key": str(uuid.uuid4())}},
+    request_options={"additional_headers": {"Idempotency-Key": os.environ["CONNECT_ID"]}},
 )
-print(connection.magic_url, connection.api_key_id)
+sign_in_url = connection.magic_url  # Open privately in the intended client.
+print(connection.api_key_id)
 ```
 
 ```bash cURL
-curl -X POST "https://api.agentmail.to/v0/apps/e76814d4-0f9b-4838-badf-bccf777893a9/connect" \
+connection_json=$(curl -X POST "https://api.agentmail.to/v0/apps/e76814d4-0f9b-4838-badf-bccf777893a9/connect" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
-  -H "Idempotency-Key: $(uuidgen)" \
+  -H "Idempotency-Key: $CONNECT_ID" \
   -H "Content-Type: application/json" \
-  -d '{"inbox_id": "agent@example.com"}'
+  -d '{"inbox_id": "agent@example.com"}')
 ```
 
 </CodeGroup>
 
-Open the returned `magic_url` in the client that will hold the sign-in. It is single-use and valid for five minutes; `expires_at` gives the exact time. Keep it private and out of logs: whichever browser opens it is signed in as the inbox. Save `api_key_id` to check activation.
+Pass `magic_url` (`signInUrl` in TypeScript or `sign_in_url` in Python) privately to the intended client. The link is single-use and valid for five minutes; `expires_at` gives the exact time. Keep it out of logs: whichever browser opens it is signed in as the inbox. Save `api_key_id` to check activation.
 
-To retry the same connect attempt, resend the same `Idempotency-Key`. The CLI generates one and reuses it across its own retries; pass `--idempotency-key` to reuse one across separate runs.
+To retry the same connect attempt, resend the same `Idempotency-Key`. If you omit the flag, the CLI generates a key and reuses it across its own retries; pass `--idempotency-key` to reuse one across separate runs.
 
 You can omit `inbox_id` when your API key is already scoped to the inbox.
 
@@ -219,7 +222,7 @@ A sign-in involves several objects, each with its own lifetime. Ending one does 
 
 | Object | Created by | Held by | Lifetime | Ends when | Not affected |
 | --- | --- | --- | --- | --- | --- |
-| Bearer API key | You, in the Console or with [Create API Key](/api-reference/api-keys/create) | AgentMail | Until deleted, or its own `expires_at` | You delete it | The sign-in keys it created |
+| Bearer API key | You, in the Console or with [Create API Key](/api-reference/api-keys/create) | Your application or secret store | Until deleted, or its own `expires_at` | You delete it | The sign-in keys it created |
 | Pending sign-in key | Connect or authorize, using that bearer key | AgentMail, until the client activates it | At most five minutes | Activation, expiry, or delete (cancel) | Nothing depends on it yet |
 | Active sign-in key | The client that finished the sign-in | AgentMail records the public key; the private key stays in that client | 30 days from activation | Expiry, or delete (revoke) | Tokens already issued, the remembered approval, the app's session |
 | Remembered approval | The first approved sign-in of an inbox at an app | AgentID | 180 days from the latest sign-in, per inbox and app | It lapses, or the app changes its redirect URI or scopes | The app's session, and any key |

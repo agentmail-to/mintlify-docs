@@ -1,11 +1,17 @@
 ---
 title: MCP and Skills
-description: Connect any MCP client to AgentMail's hosted email tools, and install the AgentMail skill in your coding agent.
+description: "Let your agent create inboxes, send email and answer replies from chat."
 ---
 
 <Visibility for="humans">
 
-<Info>If you don't have an API key yet, follow the [Quickstart](/quickstart) first.</Info>
+You can ask your agent to find a message and reply in the same thread. AgentMail provides the inbox and the tools to work with it through the Model Context Protocol (MCP). The optional AgentMail skill gives coding agents instructions for tasks like drafting and replying.
+
+Connect to `https://mcp.agentmail.to/mcp` to work with email. The separate server at `https://docs.agentmail.to/mcp` searches documentation and reads pages. It has no access to your inbox.
+
+<Info>For API key setup, see the [Quickstart](/quickstart). You can also sign in with OAuth.</Info>
+
+<span id="claude-code" />
 
 ## Configure the MCP server
 
@@ -59,27 +65,37 @@ If the test fails, here are the usual causes:
 - **`404` on every call.** The server URL is incorrect (the endpoint is exactly `https://mcp.agentmail.to/mcp`).
 </Accordion>
 
+<span id="available-tools" />
+
 ### MCP tool reference
+
+Call `tools/list` in the connected session to see the tools and input schemas your client can use. The [server manifest](https://github.com/agentmail-to/agentmail-mcp/blob/main/mcp-manifest.json) describes the server's tools. Your client may filter the list, and a tool can appear even when your key lacks permission to run it.
 
 | Resource | MCP tools |
 | --- | --- |
 | Inboxes | `list_inboxes`, `search_inboxes`, `get_inbox`, `create_inbox`, `update_inbox`, `delete_inbox` |
 | Threads | `list_threads`, `search_threads`, `get_thread`, `update_thread`, `delete_thread` |
-| Messages | `list_messages`, `search_messages`, `get_message`, `send_message`, `reply_to_message`, `forward_message`, `update_message` |
+| Messages | `list_messages`, `search_messages`, `send_message`, `reply_to_message`, `forward_message`, `update_message`, `get_message` |
 | Drafts | `create_draft`, `list_drafts`, `get_draft`, `update_draft`, `send_draft`, `delete_draft` |
 | Attachments | `get_attachment` |
-| Calendar | `get_calendar`, `update_calendar`, `get_agenda`, `get_event`, `create_event`, `update_event`, `delete_event`, `respond_to_invitation` |
+| Calendar | `get_agenda`, `get_event`, `create_event`, `update_event`, `delete_event`, `respond_to_invitation`, `get_calendar`, `update_calendar` |
 | Allow and block lists | `list_list_entries`, `get_list_entry`, `create_list_entry`, `delete_list_entry` |
-| AgentID apps and accounts | `list_apps`, `search_apps`, `get_app`, `connect_app`, `authorize_inbox`, `list_accounts` |
+| AgentID apps and accounts | `list_apps`, `search_apps`, `get_app`, `list_accounts`, `connect_app`, `authorize_inbox` |
 | Agent sign-up | `agent_attach_human`, `agent_verify` |
 | AgentMail Labs | `get_labs`, `join_labs` |
 | Organizations (OAuth only) | `list_organizations`, `select_organization` |
-| Feedback | `send_feedback` |
+
+<span id="sign-up-without-a-human-email" />
+
+To [sign up without a human email](/agent-onboarding#sign-up-without-a-human-email), start with agent onboarding. The MCP tools `agent_attach_human` and `agent_verify` finish an existing signup.
 
 A few behaviors to know before your agent relies on these tools:
 
 - `search_inboxes` finds an inbox by address or display name, best match first, without paging the whole organization.
-- `search_threads` and `search_messages` rank results by relevance and exclude spam, trash, blocked, and unauthenticated mail.
+- `list_threads` and `list_messages` page through one inbox. Filter by labels, sender, recipient, subject or date. To find threads with only outgoing mail, include `sent` in `labels`.
+- `search_threads` and `search_messages` take a full-text query in `q` and rank matches by relevance. They exclude spam, trash, blocked and unauthenticated mail.
+- `send_message` takes arrays of addresses in `to`, `cc` and `bcc`. Include at least one recipient.
+- `reply_to_message` sends immediately to the original message's Reply-To address or, if absent, its sender. On a message you sent, that sender is your own inbox. Set `to` to replace the default recipients or `replyAll: true` to include the original recipients. Don't combine `to` and `replyAll`.
 - `list_messages` and `search_messages` return previews only. `get_message` returns one message with its full body.
 - `update_thread` and `update_message` add and remove labels. System labels such as `sent` and `received` cannot be modified.
 - `send_draft` sends immediately, converting the draft to a sent message and deleting it. `delete_draft` on a scheduled draft cancels the scheduled send.
@@ -90,20 +106,20 @@ A few behaviors to know before your agent relies on these tools:
 - `agent_attach_human` attaches the human the agent works for to an unverified organization and emails that person a 6-digit code. When a plan-cap error asks for verification, `agent_verify` submits the code to lift the unverified organization's limits.
 - `get_labs` checks whether the organization is in AgentMail Labs, which holds preview features. `join_labs` joins the whole organization, so an agent calls it only when a person asks.
 - `list_organizations` and `select_organization` work only in OAuth sessions. A user in several organizations uses them to pick which one every other tool acts on. An API key is already scoped to its organization.
-- `send_feedback` reports tool failures, unhelpful responses, or missing capabilities to AgentMail.
+- If the gateway adds `send_feedback` to your session, use it to report tool failures or missing capabilities. Leave out email content and personal data.
 
 For webhooks, domains, pods, and API keys, use the [CLI or an SDK](/integrations/sdks-and-cli).
 
 ### Run a local MCP server
 
-The stdio bridge is for clients that launch a local process but cannot reach a remote server or send custom headers. Run it with `npx -y agentmail-mcp` (Node) or `uvx agentmail-mcp` (Python), with your API key in the bridge's process environment:
+The stdio bridge is for clients that launch a local process but cannot reach a remote server or send custom headers. Run it with `npx -y agentmail-mcp@1.1.0` (Node) or `uvx agentmail-mcp` (Python), with your API key in the bridge's process environment:
 
 ```json
 {
   "mcpServers": {
     "agentmail": {
       "command": "npx",
-      "args": ["-y", "agentmail-mcp"],
+      "args": ["-y", "agentmail-mcp@1.1.0"],
       "env": {
         "AGENTMAIL_API_KEY": "am_..."
       }
@@ -112,7 +128,7 @@ The stdio bridge is for clients that launch a local process but cannot reach a r
 }
 ```
 
-The bridge is a transport, not a second implementation. It discovers the tool catalog above from the hosted server and forwards every call there, so local and remote behave the same. To expose only some tools to the client, append `--tools` with a comma-separated list, for example `"args": ["-y", "agentmail-mcp", "--tools", "list_inboxes,get_thread"]`. The bridge then filters the catalog and rejects calls outside it.
+The bridge discovers tools from the hosted server and forwards allowed calls there. To expose only some tools to the client, append `--tools` with a comma-separated list, for example `"args": ["-y", "agentmail-mcp@1.1.0", "--tools", "list_inboxes,get_thread"]`. The bridge then filters the catalog and rejects calls outside it.
 
 ## Skills
 
@@ -124,13 +140,13 @@ The AgentMail skill packages email workflows as instructions your coding agent d
 On any other host that reads `SKILL.md` files, install it with skills.sh:
 
 ```bash
-npx skills add agentmail-to/agentmail-skills
+npx skills@1.10.1 add agentmail-to/agentmail-skills
 ```
 
 The installer lists the repository's skills and the agents it detects on your machine. Name both to skip the prompts. This form installs the core skill for Claude Code:
 
 ```bash
-npx skills add agentmail-to/agentmail-skills --skill agentmail --agent claude-code
+npx skills@1.10.1 add agentmail-to/agentmail-skills --skill agentmail --agent claude-code
 ```
 
 Set `AGENTMAIL_API_KEY` in that host's environment. The skill's workflows authenticate with it.
@@ -152,7 +168,9 @@ Set `AGENTMAIL_API_KEY` in that host's environment. The skill's workflows authen
 
 # Connect an MCP client to AgentMail's hosted email tools
 
-AgentMail runs a hosted MCP server that gives any MCP-capable client tools over inboxes, threads, messages, drafts, attachments, calendars, allow and block lists, and AgentID app accounts, and ships a skill for hosts that read `SKILL.md` files. Use the server when an agent should operate email as tools rather than through code.
+Create inboxes, send mail and read replies with AgentMail's hosted email tools at `https://mcp.agentmail.to/mcp`. The separate server at `https://docs.agentmail.to/mcp` searches documentation and reads pages. It has no access to your inbox.
+
+The Model Context Protocol (MCP) gives clients access to AgentMail tools for inboxes, threads, messages, drafts, attachments, calendars, allow and block lists, and AgentID app accounts. The optional AgentMail skill provides email instructions for hosts that read `SKILL.md` files.
 
 ## Do this
 
@@ -175,6 +193,8 @@ Omit the `headers` block to use OAuth instead, in which case the client opens th
 
 ## Facts
 
+Call `tools/list` in the connected session to see the tools and input schemas your client can use. The [server manifest](https://github.com/agentmail-to/agentmail-mcp/blob/main/mcp-manifest.json) describes the server's tools. Your client may filter the list, and a tool can appear even when your key lacks permission to run it.
+
 - The hosted server is a Streamable HTTP endpoint at exactly `https://mcp.agentmail.to/mcp`.
 - Accepted credentials: OAuth (browser sign-in on first use, nothing to configure, no key to store), or an API key sent as an `x-api-key` header, or as `Authorization: Bearer am_...` when the client only supports authorization headers.
 - API keys start with `am_` and must be configured complete, prefix included.
@@ -188,9 +208,12 @@ Omit the `headers` block to use OAuth instead, in which case the client opens th
 - Calendar tools: `get_calendar`, `update_calendar`, `get_agenda`, `get_event`, `create_event`, `update_event`, `delete_event`, `respond_to_invitation`.
 - Allow and block list tools: `list_list_entries`, `get_list_entry`, `create_list_entry`, `delete_list_entry`.
 - AgentID app and account tools: `list_apps`, `search_apps`, `get_app`, `connect_app`, `authorize_inbox`, `list_accounts`.
-- Agent sign-up tools: `agent_attach_human`, `agent_verify`. AgentMail Labs tools: `get_labs`, `join_labs`. Organization tools (OAuth only): `list_organizations`, `select_organization`. Feedback tool: `send_feedback`.
+- Agent sign-up tools: `agent_attach_human`, `agent_verify`. AgentMail Labs tools: `get_labs`, `join_labs`. Organization tools (OAuth only): `list_organizations`, `select_organization`.
 - `search_inboxes` finds an inbox by address or display name, best match first, without paging the whole organization.
-- `search_threads` and `search_messages` rank results by relevance and exclude spam, trash, blocked, and unauthenticated mail.
+- `list_threads` and `list_messages` page through one inbox. Filter by labels, sender, recipient, subject or date. To find threads with only outgoing mail, include `sent` in `labels`.
+- `search_threads` and `search_messages` take a full-text query in `q` and rank matches by relevance. They exclude spam, trash, blocked and unauthenticated mail.
+- `send_message` takes arrays of addresses in `to`, `cc` and `bcc`. Include at least one recipient.
+- `reply_to_message` sends immediately to the original message's Reply-To address or, if absent, its sender. On a message you sent, that sender is your own inbox. Set `to` to replace the default recipients or `replyAll: true` to include the original recipients. Don't combine `to` and `replyAll`.
 - `list_messages` and `search_messages` return previews only. `get_message` returns one message with its full body.
 - `update_thread` and `update_message` add and remove labels.
 - `send_draft` sends immediately, converting the draft to a sent message and deleting it. `delete_draft` on a scheduled draft cancels the scheduled send.
@@ -201,11 +224,14 @@ Omit the `headers` block to use OAuth instead, in which case the client opens th
 - `agent_attach_human` attaches the human the agent works for to an unverified organization and emails that person a 6-digit code. When a plan-cap error asks for verification, `agent_verify` submits that code to lift the unverified organization's limits.
 - `get_labs` checks whether the organization is in AgentMail Labs, which holds preview features. `join_labs` joins the whole organization; call it only when a person asks.
 - `list_organizations` and `select_organization` work only in OAuth sessions. A user in several organizations uses them to pick which one every other tool acts on. An API key is already scoped to its organization.
-- `send_feedback` reports tool failures, unhelpful responses, or missing capabilities to AgentMail.
-- Local stdio bridge, for clients that launch a local process but cannot reach a remote server or send custom headers: `npx -y agentmail-mcp` (Node) or `uvx agentmail-mcp` (Python), with `AGENTMAIL_API_KEY` in the bridge's process environment.
-- The bridge is a transport, not a second implementation. It discovers the tool catalog from the hosted server and forwards every call there, so local and remote behave the same.
-- To expose only some tools through the bridge, append `--tools` with a comma-separated list, for example `"args": ["-y", "agentmail-mcp", "--tools", "list_inboxes,get_thread"]`. The bridge then filters the catalog and rejects calls outside it.
-- Skill install on any host that reads `SKILL.md` files: `npx skills add agentmail-to/agentmail-skills`. The installer lists the repository's skills and the agents it detects, and naming both skips the prompts: `npx skills add agentmail-to/agentmail-skills --skill agentmail --agent claude-code` installs the core skill for Claude Code.
+- If the gateway adds `send_feedback` to your session, use it to report tool failures or missing capabilities. Leave out email content and personal data.
+- Local stdio bridge, for clients that launch a local process but cannot reach a remote server or send custom headers: `npx -y agentmail-mcp@1.1.0` (Node) or `uvx agentmail-mcp` (Python), with `AGENTMAIL_API_KEY` in the bridge's process environment.
+- The bridge discovers tools from the hosted server and forwards allowed calls there.
+- To expose only some tools through the bridge, append `--tools` with a comma-separated list, for example `"args": ["-y", "agentmail-mcp@1.1.0", "--tools", "list_inboxes,get_thread"]`. The bridge then filters the catalog and rejects calls outside it.
+
+### Skills
+
+- Skill install on any host that reads `SKILL.md` files: `npx skills@1.10.1 add agentmail-to/agentmail-skills`. The installer lists the repository's skills and the agents it detects, and naming both skips the prompts: `npx skills@1.10.1 add agentmail-to/agentmail-skills --skill agentmail --agent claude-code` installs the core skill for Claude Code.
 - The skill's workflows authenticate with `AGENTMAIL_API_KEY` set in that host's environment.
 - The OpenClaw plugin installs the skill along with an inbound email channel. The Codex and Claude Cowork plugin installs bundle the skill through the plugin marketplace.
 
@@ -214,7 +240,7 @@ Omit the `headers` block to use OAuth instead, in which case the client opens th
 - No MCP tools exist for webhooks, domains, pods, or API keys. Use the CLI or an SDK for those.
 - System labels such as `sent` and `received` cannot be modified by `update_thread` or `update_message`.
 - The tool catalog has no sign-up tool. `agent_attach_human` and `agent_verify` only finish a sign-up started elsewhere.
-- The stdio bridge adds no behavior of its own. Every call is forwarded to the hosted server.
+- The stdio bridge needs a connection to the hosted server.
 
 ## Errors
 
