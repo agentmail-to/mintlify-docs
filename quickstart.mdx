@@ -563,10 +563,13 @@ Full mapping for every operation: `/integrations/sdks-and-cli`.
 ## Not supported
 
 - There is no `body` field on send or reply. Use `text` and/or `html`.
-- An `AGENTMAIL_BASE_URL` that already contains `/v0` does not work. CLI and SDK requests then hit `/v0/v0/...` and return `404 Not Found`.
-- Message summaries do not include full bodies. HTML-only mail may also lack a `preview`.
-- A raw `message_id` does not work unencoded in a hand-built URL. URL-encode the `<`, `>`, and `@` characters. The SDKs and CLI encode automatically.
 - The "Sent via AgentMail" footer cannot be removed on the Free and Agent plans while sending from an `@agentmail.to` address.
+
+## Good to know
+
+- Leave `/v0` out of `AGENTMAIL_BASE_URL`. If the value already contains `/v0`, CLI and SDK requests hit `/v0/v0/...` and return `404 Not Found`.
+- Message summaries do not include full bodies. HTML-only mail may also lack a `preview`.
+- URL-encode the `<`, `>`, and `@` characters when you put a `message_id` in a hand-built URL. A raw `message_id` does not work unencoded. The SDKs and CLI encode it for you.
 
 ## Errors
 

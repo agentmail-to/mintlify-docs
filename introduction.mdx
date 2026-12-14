@@ -151,12 +151,14 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 - The four surfaces: CLI and SDKs (`/integrations/sdks-and-cli`), MCP and Skills (`/integrations/mcp-and-skills`), the Console web dashboard at `https://console.agentmail.to`, and the HTTP API reference (`/api-reference/inboxes/list`).
 - Support: the AgentMail Discord at `https://discord.gg/hTYatWYWBc`, or email `support@agentmail.cc` for anything you would rather not post publicly.
 
-## Not supported
+<span id="not-supported" />
 
-- Running email flows through AgentMail requires no person watching an email client.
-- AgentMail handles authentication for `@agentmail.to`. For a custom domain, publish the DNS records AgentMail generates.
-- A message carrying a virus is rejected at the gateway and does not reach the agent.
-- Mail labeled `spam`, `blocked`, or `unauthenticated` does not appear in the agent's default view.
+## What AgentMail handles for you
+
+- AgentMail runs email flows for your agent. No person needs to watch an email client.
+- AgentMail handles email authentication for `@agentmail.to` addresses. For a custom domain, AgentMail generates the DNS records and you publish them.
+- AgentMail rejects a message that carries a virus at the gateway. The message does not reach the agent.
+- AgentMail keeps mail labeled `spam`, `blocked`, or `unauthenticated` out of the agent's default view.
 
 ## Related
 

@@ -326,9 +326,14 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - A new `adk run` has no memory of the previous one. Each prompt must name the inbox address to operate on.
 - Mail takes about two seconds in each direction. An agent that reports an empty inbox probably checked before the email arrived. Ask it to check again.
 
-## Not supported
+<span id="not-supported" />
 
-- `pip install google-adk` without the `[mcp]` extra does not install the MCP client, so the `McpToolset` import fails.
+## Requirements
+
+- Install ADK with the `[mcp]` extra. `pip install google-adk` without the extra does not install the MCP client, so the `McpToolset` import fails.
+
+## Good to know
+
 - Starting the agent or discovering tools does not confirm that the key can run them. Check access by asking the agent to list your inboxes.
 - `adk run email_agent` does not resolve the agent from anywhere. The argument is a path resolved from the current folder.
 

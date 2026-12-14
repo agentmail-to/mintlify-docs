@@ -661,13 +661,16 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 - There is no `body` field. A `body` field is dropped silently and the email goes out with an empty body. Use `text` and `html`.
 - Reply-all takes no recipient overrides and doesn't carry over BCC. Use `/reply` for explicit `to`, `cc` or `bcc`.
-- A forward does not start a new thread. It stays attached to the conversation it was forwarded from.
 - A sent draft cannot be fetched or reused. The draft is deleted when it sends, and the `draft_id` no longer resolves.
 - A draft with `send_status` of `sending` can no longer be edited or canceled.
-- Sends without an `Idempotency-Key` are not deduplicated.
-- An empty `Idempotency-Key` value returns a `400` instead of sending without protection.
-- A `display_name` does not override a recipient's saved contact. Some clients show the saved contact name instead.
 - There is no header-suppression mechanism in the `headers` map, for your own custom headers or for headers AgentMail sets: a `null` value returns a `400 ValidationError`. To leave a custom header off a send, omit it from the map. `List-Unsubscribe` headers on shared-domain (`agentmail.to`) sends cannot be overridden or suppressed.
+
+## Good to know
+
+- A forward does not start a new thread. It stays attached to the conversation it was forwarded from.
+- Sends without an `Idempotency-Key` are not deduplicated. Set the header when a retry must not send twice.
+- An empty `Idempotency-Key` value returns a `400`. It does not send without protection.
+- A `display_name` does not override a recipient's saved contact. Some clients show the saved contact name instead.
 
 ## Errors
 

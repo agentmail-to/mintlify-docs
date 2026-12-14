@@ -138,10 +138,10 @@ Client configuration in depth is on [/integrations/sdks-and-cli](/integrations/s
 
 <span id="not-supported" />
 
-## Limits and precautions
+## Requirements
 
-- An `am_us_` key does not authenticate on `api.agentmail.eu`, and an `am_eu_` key does not authenticate on `api.agentmail.to`.
-- The Python client takes the region through `environment`, not from the key prefix. Pass `environment=AgentMailEnvironment.EU_PROD` for the EU.
+- Use an `am_eu_` key with `api.agentmail.eu` and an `am_us_` key with `api.agentmail.to`. An `am_us_` key does not authenticate on `api.agentmail.eu`, and an `am_eu_` key does not authenticate on `api.agentmail.to`.
+- In the Python client, pass `environment=AgentMailEnvironment.EU_PROD` for the EU. The client takes the region through `environment`, not from the key prefix.
 
 ## Errors
 

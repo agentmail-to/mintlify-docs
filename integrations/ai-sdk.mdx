@@ -284,9 +284,14 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - A Vercel Marketplace install already carries AgentMail credentials in the project environment: /integrations/marketplaces.
 - A shell `export` covers only local runs. A deployed route needs `AGENTMAIL_API_KEY` in the project's environment settings.
 
-## Not supported
+<span id="not-supported" />
 
-- `ai@7` does not install next to the toolkit. npm refuses with a conflicting peer dependency error naming `ai@"^6.0.0-beta.150"`, the range the toolkit accepts.
+## Requirements
+
+- Use `ai@6`. `ai@7` does not install next to the toolkit. npm refuses with a conflicting peer dependency error naming `ai@"^6.0.0-beta.150"`, the range the toolkit accepts.
+
+## Good to know
+
 - An empty string is not a valid `limit` for `list_threads`. Omit the field to use the default, or supply a number.
 - Unknown names in `getTools([...])` are silently dropped, leaving the agent with fewer tools than intended. Log `Object.keys(tools)` once to confirm the list.
 - A missing `AGENTMAIL_API_KEY` does not fail the run. The run finishes with every email tool call erroring and the agent reporting it could not do the work.

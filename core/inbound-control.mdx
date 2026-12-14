@@ -434,11 +434,14 @@ Full reference: `/integrations/sdks-and-cli`.
 ## Not supported
 
 - Rejected mail (a virus, or an enforcing DMARC failure with no trusted ARC rescue) is never stored. It appears in no listing even with every include flag set, and no bounce goes back to the sender.
-- An SPF or DKIM failure alone does not reject a message. An unverifiable sender is delivered with the `unauthenticated` label.
 - Creating an entry does not relabel or remove messages already delivered. Entries filter only mail that arrives after they exist.
 - An entry cannot sit on both the allow and the block list of the same scope and direction. The create fails with `409` `conflict`.
 - Read-only suppression entries cannot be removed through the API. Only support@agentmail.cc can remove them.
 - A pod or organization entry cannot be removed through the inbox path. The delete finds nothing there. Remove the entry at the scope that owns it.
+
+## Good to know
+
+- An SPF or DKIM failure alone does not reject a message. An unverifiable sender is delivered with the `unauthenticated` label.
 
 ## Errors
 

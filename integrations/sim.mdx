@@ -240,10 +240,15 @@ webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
 - A `Reply to Message` block with Inbox ID `<webhook.message.inbox_id>` and Message ID `<webhook.message.message_id>` answers in the original thread.
 - Full parameter tables for every operation: Sim's AgentMail block reference at `https://docs.sim.ai/integrations/agentmail`.
 
-## Not supported
+<span id="not-supported" />
 
-- A Schedule trigger does not run until the workflow is deployed.
-- The Sim webhook URL does not accept requests until the workflow is deployed.
+## Requirements
+
+- Deploy the workflow before you rely on a Schedule trigger. A Schedule trigger does not run until the workflow is deployed.
+- Deploy the workflow before you send requests to the Sim webhook URL. The URL does not accept requests until the workflow is deployed.
+
+## Good to know
+
 - An empty `List Messages` result does not fail the workflow. The ForEach loop body is skipped and the run continues.
 - If Require Authentication is off on the Sim trigger, drop the `headers` map from the registration call.
 

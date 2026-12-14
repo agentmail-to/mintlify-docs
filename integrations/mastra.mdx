@@ -357,13 +357,18 @@ Full SDK surface and installs: `/integrations/sdks-and-cli`.
 - The scripts use top-level `await`, which requires `"type": "module"` in `package.json`.
 - Inbound email takes roughly two seconds of transit in each direction.
 
-## Not supported
+<span id="not-supported" />
 
-- Do not skip `mcp.disconnect()` in per-request code. Mastra treats a duplicate live `MCPClient` with the same configuration as a memory leak, so the next construction throws.
+## Requirements
+
+- Set both keys. `AGENTMAIL_API_KEY` does not authenticate model calls, and `OPENAI_API_KEY` does not authenticate email tools.
+- Run the scripts as ES modules with `"type": "module"` in `package.json`. The scripts do not run as CommonJS.
+
+## Good to know
+
+- Call `mcp.disconnect()` in per-request code. Mastra treats a duplicate live `MCPClient` with the same configuration as a memory leak, so the next construction throws.
 - A successful `listTools()` does not prove the API key is valid, because discovery can succeed without a key.
-- `AGENTMAIL_API_KEY` does not authenticate model calls, and `OPENAI_API_KEY` does not authenticate email tools. Both keys are required.
-- The scripts do not run as CommonJS.
-- A job longer than 5 steps does not finish without raising `maxSteps`.
+- Raise `maxSteps` for a job longer than 5 steps. Without it, the job does not finish.
 
 ## Errors
 

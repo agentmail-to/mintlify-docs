@@ -436,17 +436,21 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - When logging a failure, record the route, HTTP status, `code`, `fix` when present, the resource ids from the path, your own `client_id`, the retry attempt, and the honored `Retry-After`. Never log API keys, `Authorization` headers, or email content such as bodies, attachments, previews, and recipients.
 - Keep a record of the send in your application. A deleted draft's `client_id` isn't a permanent record of delivery.
 
-<span id="not-supported" />
+## Requirements
 
-## Limits and precautions
+- An agent must be verified before it can email anyone other than its attached human. An unverified agent can only email its attached human. If no human is attached, it can’t send. See [agent sign-up limits](/advanced/plans-and-usage#start-on-the-free-plan).
 
-- Do not branch on `name` or `message`. They keep long-standing wording for backward compatibility, so a permission denial still reads `Forbidden`.
-- A repeat inbox create with a known `client_id` ignores the repeat's other fields. It is not applied as an update.
+## Not supported
+
 - A key cannot grant a permission it lacks. When the gate is the key's scope or the organization's state, like pending agent verification, a new key at the same scope cannot help.
 - Block list entries added automatically from bounces, complaints, and unsubscribes are read-only. Email support@agentmail.cc to have one reviewed. Deleting an entry stored at a broader scope than your key, like an organization-level block hit by an inbox-scoped key, needs a key at that scope.
+
+## Good to know
+
+- Branch on `code`, not on `name` or `message`. `name` and `message` keep long-standing wording for backward compatibility, so a permission denial still reads `Forbidden`.
+- A repeat inbox create with a known `client_id` ignores the repeat's other fields. It is not applied as an update.
 - An explicitly empty `Idempotency-Key` value is rejected with `400`. It does not silently send without protection.
-- Retrying `account_suspended`, or retrying a quota-driven `429` before its window resets, cannot succeed.
-- An unverified agent can only email its attached human. If no human is attached, it can’t send. See [agent sign-up limits](/advanced/plans-and-usage#start-on-the-free-plan).
+- Don't retry `account_suspended`, and don't retry a quota-driven `429` before its window resets. Neither retry can succeed.
 
 ## Errors
 

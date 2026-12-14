@@ -593,19 +593,20 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 - Scoped paths: `GET /v0/pods/{pod_id}/metrics/events`, `GET /v0/pods/{pod_id}/metrics/usage`, `GET /v0/inboxes/{inbox_id}/metrics/events`, `GET /v0/inboxes/{inbox_id}/metrics/usage`. Params, permission, and response shapes are identical at every scope. A pod- or inbox-scoped key on the unscoped paths automatically reads its own pod or inbox.
 - For a metrics `401`, check the code, Bearer header, key expiry and revocation. For a scoped `404`, check the path, ID and key scope. List resources with the same key.
 
-<span id="not-supported" />
-
-## Limits and precautions
+## Not supported
 
 - The Free plan cannot buy add-ons.
 - The enterprise usage-based model is not a self-serve selection.
+- The usage query does not truncate oversized windows the way the event query does. A window over 1000 buckets is rejected with `validation_error`. With the default `period` of 600 the cap is just under seven days.
+- Add-ons are not a substitute for a negotiated delivery policy when the required sending pattern exceeds the Startup plan's limits.
+
+## Good to know
+
 - Retrying before a daily or monthly quota resets does not create additional capacity. Treat those windows as terminal and alert. A five-minute rejection clears in minutes.
 - Meeting a monthly forecast does not guarantee a burst is accepted. The five-minute rate limit applies at the same time as the period quotas.
 - Event responses do not emit zero-count buckets. Quiet periods appear as gaps, not zeros.
 - Requesting a usage type the queried scope does not carry returns no error. The key is simply absent from the response.
-- The usage query does not truncate oversized windows the way the event query does. A window over 1000 buckets is rejected with `validation_error`. With the default `period` of 600 the cap is just under seven days.
 - `GET /v0/metrics` without the `/events` suffix is a deprecated alias at every scope. Existing calls keep working, but point new code at `/v0/metrics/events` (`queryEvents`, `query_events`).
-- Add-ons are not a substitute for a negotiated delivery policy when the required sending pattern exceeds the Startup plan's limits.
 
 ## Errors
 

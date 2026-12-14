@@ -123,10 +123,15 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 - Creating an inbox without a username lets AgentMail generate an available one. A taken username makes `create_inbox` return `403` with up to 3 available variants in `suggestions`.
 - `send_message` reports the new message's ID and the thread ID it starts. Naming that thread in a follow-up keeps the exchange in one conversation.
 
-## Not supported
+<span id="not-supported" />
 
-- With OAuth, credentials do not go in the config file. Leave them out and let Cursor open the browser sign-in on first connect.
-- An API key is only needed for the direct API-key config, not the plugin or OAuth routes.
+## Requirements
+
+- You need an API key only for the direct API-key config. The plugin and OAuth routes do not need one.
+
+## Good to know
+
+- With OAuth, leave credentials out of the config file. Cursor opens the browser sign-in on first connect.
 
 ## Errors
 

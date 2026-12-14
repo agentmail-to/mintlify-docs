@@ -141,13 +141,17 @@ Full reference: `/integrations/sdks-and-cli`.
 - A direct lookup without the required label-read permission reports the resource as not found. That response intentionally does not distinguish a hidden resource from an incorrect identifier.
 - Label audit trail: `GET /v0/inboxes/{inbox_id}/events` lists inbox events, reverse chronological by default. Each event identifies the `event_type` (`label.added` or `label.removed`), `message_id`, the changed `label`, `event_at`, and `event_id`. Paginate when reconstructing a longer history.
 
-<span id="not-supported" />
+## Requirements
 
-## Limits and precautions
+- To see spam-labeled resources, pass `include_spam=true` and use a credential that holds `label_spam_read`. `include_spam=true` alone does not reveal them when the credential lacks the permission. The same pairing applies to `blocked`, `unauthenticated`, and `trash`.
+
+## Not supported
 
 - Callers cannot add or remove system labels through label creation or update input.
 - `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, and `scheduled` are rejected in `labels`, `add_labels`, and `remove_labels`.
-- `include_spam=true` alone does not reveal spam-labeled resources when the credential lacks `label_spam_read`. The include option and the permission are both required, and the same pairing applies to `blocked`, `unauthenticated`, and `trash`.
+
+## Good to know
+
 - A not-found response on a direct lookup does not prove the resource was deleted. Check the credential's scope and label permissions. Include options apply only to lists.
 
 ## Verify

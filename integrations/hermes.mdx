@@ -254,10 +254,13 @@ Start `hermes` and prompt in plain language, for example: `Create an AgentMail i
 
 ## Not supported
 
-- `hermes mcp test agentmail` does not validate the key's value. The connection check passes whenever an `x-api-key` header is present, and the value is checked on each tool call.
-- Do not call `mcp__agentmail__*` tool names directly. Prompt in plain language and Hermes picks the tool.
 - A subagent batch larger than the concurrency limit returns a tool error instead of queueing.
-- A second `mcp_servers:` key in `config.yaml` does not merge. It silently replaces the first and drops every server under it. Keep one `mcp_servers:` key.
+
+## Good to know
+
+- `hermes mcp test agentmail` does not validate the key's value. The connection check passes whenever an `x-api-key` header is present, and the value is checked on each tool call.
+- Prompt in plain language and let Hermes pick the tool. You do not call `mcp__agentmail__*` tool names directly.
+- Keep one `mcp_servers:` key in `config.yaml`. A second `mcp_servers:` key does not merge. It silently replaces the first and drops every server under it.
 
 ## Errors
 

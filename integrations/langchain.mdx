@@ -371,11 +371,17 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - Creating an inbox with a taken username returns a `403` listing up to 3 available alternatives in `suggestions`. The full error text goes to the model, so the agent can pick one and retry in the same run.
 - A reply-only agent needs three tools: `agentmail_list_threads`, `agentmail_get_thread`, `agentmail_reply_to_message`. Filter `toolkit.get_tools()` by `tool.name` before passing the list to `create_agent`.
 
-## Not supported
+<span id="not-supported" />
 
-- The documented install source is the GitHub URL above, not a plain `pip install langchain-agentmail`.
+## Requirements
+
+- Install from the GitHub URL above. The documented install source is not a plain `pip install langchain-agentmail`.
+
+## Good to know
+
 - An AgentMail API error can return to the model as text. Invalid tool arguments can raise a validation error before the request. Inspect the `ToolMessage` entries in `result["messages"]` when an outcome looks wrong.
-- `verify_signature` rejects any change to the signed bytes, including whitespace. Verify the exact raw bytes first, parse after. This example runs the agent during the request. In production, save the inbox and message IDs and queue the work together before returning a `2xx`. A slow model call can trigger a retry, so skip work you’ve already queued for the same message.
+- Verify the exact raw bytes first, and parse after. `verify_signature` rejects any change to the signed bytes, including whitespace.
+- This example runs the agent during the request. In production, save the inbox and message IDs and queue the work together before returning a `2xx`. A slow model call can trigger a retry, so skip work you’ve already queued for the same message.
 
 ## Errors
 

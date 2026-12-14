@@ -309,12 +309,18 @@ openclaw agentmail -- --format json inboxes:messages send \
 - Keep the casing of `inboxId` stable across config changes. It identifies the channel's durable receive queue, and changing only the case can deliver already-handled messages one more time.
 - On hosts that discover `SKILL.md` instructions (Claude Code, Cursor, Codex), install the standalone skill with `npx skills@1.10.1 add agentmail-to/agentmail-skills` instead of the plugin. On an OpenClaw host, `openclaw skills list --eligible` should list `agentmail`.
 
+## Requirements
+
+- Point the plugin config at the API key variable in the Gateway environment. The CLI ignores API keys inherited from the process that invokes it.
+
 ## Not supported
 
 - Passthrough arguments cannot override `--api-key`, `--base-url`, or `--environment`, and inherited proxy variables such as `HTTP_PROXY` and `HTTPS_PROXY` are stripped. An argument whose value must literally start with `--base-url` or `--environment` needs `--option=value` form, for example `--subject=--base-url-is-restricted`.
-- The CLI ignores API keys inherited from the process that invokes it. Point the plugin config at the variable in the Gateway environment.
-- An `apiKey` set only under `channels.agentmail` configures the channel alone and leaves the CLI-backed skill without a credential.
 - The channel is reply-only, with `replyAll: false`. A channel turn answers the message that triggered it. New email to other recipients goes through the CLI-backed skill.
+
+## Good to know
+
+- An `apiKey` set only under `channels.agentmail` configures the channel alone and leaves the CLI-backed skill without a credential.
 
 ## Errors
 

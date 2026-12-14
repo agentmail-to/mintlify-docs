@@ -703,12 +703,15 @@ Full reference: `/integrations/sdks-and-cli`.
 ## Not supported
 
 - System labels cannot be added or removed. A system label in `add_labels` or `remove_labels` returns `400` `validation_error` ("Cannot use system label: sent").
-- A label update with both `add_labels` and `remove_labels` empty returns `400` `validation_error`.
-- The default thread list omits threads with only outbound mail. Filter `labels` by `sent` or fetch the thread directly by `thread_id`.
 - Search has no include flags. Threads carrying `spam`, `trash`, `blocked`, or `unauthenticated` never appear in search results.
 - Search and filtered lists reject `limit` above 100.
-- Batch update rejects more than 50 `message_ids` or the same id twice, and does not report skipped ids as errors.
-- Search results and label filters do not reflect changes instantly. Read the message or thread directly for current state.
+- Batch update rejects more than 50 `message_ids` or the same id twice. It does not report skipped ids as errors.
+
+## Good to know
+
+- Put at least one label in `add_labels` or `remove_labels`. A label update with both lists empty returns `400` `validation_error`.
+- The default thread list omits threads with only outbound mail. To see them, filter `labels` by `sent` or fetch the thread directly by `thread_id`.
+- Search results and label filters do not reflect changes instantly. For current state, read the message or thread directly.
 
 ## Errors
 

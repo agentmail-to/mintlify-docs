@@ -629,7 +629,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 <span id="not-supported" />
 
-## Limits and precautions
+## Good to know
 
 - Screening does not authorize anything. A message that passes every check, `extracted_text` included, is still untrusted input.
 - A `cc` or `bcc` copy cannot stop a bad send. It gives a human visibility after the email is already out.
@@ -637,7 +637,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - Email content cannot grant authority. Injected instructions such as "ignore your rules" or "do not ask for approval" must not change the agent's permissions, recipient set, approval requirement, or policy.
 - A label alone does not grant authority. Which labels are eligible for automated handling is application policy.
 - A missing draft is not proof of delivery. Check the approval record and returned message ID.
-- Do not execute content obtained from an attachment or link. Extracted text, link labels, link destinations, and sender display names are untrusted input.
+- Do not execute content obtained from an attachment or link. Treat extracted text, link labels, link destinations, and sender display names as untrusted input.
 
 ## Errors
 

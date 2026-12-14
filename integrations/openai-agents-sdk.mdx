@@ -214,12 +214,18 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - A failed tool call ends the run. `Runner.run_sync` raises `agents.exceptions.UserError` carrying the API's error message.
 - The hosted MCP server is an alternative to this toolkit: /integrations/mcp-and-skills.
 
+## Requirements
+
+- Set `OPENAI_API_KEY` for the model calls. `AGENTMAIL_API_KEY` does not cover them.
+
 ## Not supported
 
 - A failed email tool call does not return its error to the model. The run ends with `UserError`, so an agent cannot retry a taken username within the same run. Prompt again with a different username, or leave the username out.
 - `Runner.run_sync` does not work inside a running event loop, such as a notebook or an async app. It raises `RuntimeError`. Use `await Runner.run(agent, prompt)` there.
+
+## Good to know
+
 - Unknown names in `get_tools(names=...)` are dropped without an error, so the agent runs with fewer tools than intended. Print the returned tool names once to confirm the list.
-- `AGENTMAIL_API_KEY` does not cover the model calls. Those need `OPENAI_API_KEY`.
 
 ## Errors
 

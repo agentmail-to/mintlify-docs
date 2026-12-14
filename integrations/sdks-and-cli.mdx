@@ -1345,12 +1345,18 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 - `organizations get` returns the organization's effective limits, add-ons and grants included, next to its current counts. These are the values enforcement uses.
 - CLI output is a table in a terminal and JSON when piped. `--format` takes `json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`, `--query` filters with JMESPath, and `--debug` logs each HTTP request and response.
 
+## Requirements
+
+- Agent sign-up is for first-time users only. The owner's verification address must be outside `@agentmail.to`.
+
 ## Not supported
 
 - A lost API key value cannot be read again. Delete the key and create a replacement.
-- Agent sign-up is for first-time users only. The owner's verification address must be outside `@agentmail.to`.
-- Webhook update does not merge `event_types`. The list sent replaces the subscription in full, so include every type wanted after the change.
 - The metrics queries appear in TypeScript and Python only on this page. No CLI command is documented for them.
+
+## Good to know
+
+- Webhook update does not merge `event_types`. The list sent replaces the subscription in full, so include every type wanted after the change.
 
 ## Errors
 

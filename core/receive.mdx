@@ -537,8 +537,11 @@ Check the inbox returned by the update. An active inbox can omit `status`. If th
 - The attachment endpoint returns links, not file bytes. Fetch `download_url` separately.
 - A `from`, `to`, or `subject` value made only of digits is read as a number and fails validation. Include a non-digit character.
 - No include flag reveals virus mail or mail dropped for an enforcing DMARC failure. Those messages are never stored.
+
+## Good to know
+
 - `text` and `preview` can be absent. Some clients, Gmail and Outlook forwards in particular, send HTML with no plain-text part. Read `html` in that case.
-- Do not store `download_url` or `text_url`. Both stop working one hour after the call that returned them.
+- Use `download_url` and `text_url` soon after you get them, and don't store them. Both stop working one hour after the call that returned them.
 
 ## Errors
 

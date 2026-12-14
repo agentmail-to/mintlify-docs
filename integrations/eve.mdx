@@ -201,12 +201,18 @@ AgentMail SDK installs: `/integrations/sdks-and-cli`.
 - On a taken username, `agentmail__create_inbox` fails with a 403 that includes up to three available alternatives in `suggestions`, and the error returns to the model as the tool result, so the agent can pick one and retry on its own.
 - `agentmail__reply_to_message` replies to one specific received message, so the answer stays in its thread.
 
+## Requirements
+
+- eve needs Node.js 24 or newer. It does not run on Node.js 23 or older.
+
 ## Not supported
 
-- eve does not run on Node.js 23 or older.
 - The connection does not push inbound email to the agent. The agent checks mail only when prompted. To act the moment an email arrives, deliver inbound events to an endpoint you control with webhooks.
 - An `approval` policy cannot target a subset of tools. It covers every tool the connection serves. Narrow the surface with `tools: { allow: [...] }` or custom typed tools instead.
-- Do not put the API key in the connection URL. Keep it in the environment and pass it as a header.
+
+## Good to know
+
+- Keep the API key in the environment and pass it as a header, not in the connection URL. eve sends the `x-api-key` header on every request.
 - At the plan's inbox limit, `agentmail__create_inbox` fails before any name check.
 
 ## Errors

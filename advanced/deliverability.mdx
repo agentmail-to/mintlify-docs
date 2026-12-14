@@ -171,11 +171,12 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - `GET /v0/metrics/events` returns counts by time bucket. Query `message.sent`, `message.bounced` and `message.complained`. Skip rate calculations when there are no sends.
 - The same counters are charted on the Metrics page in the AgentMail Console at console.agentmail.to. Google Postmaster Tools at postmaster.google.com shows Gmail's own reputation and spam-rate measurements for a domain.
 
-<span id="not-supported" />
-
-## Limits and precautions
+## Not supported
 
 - There is no API call to remove an automatic suppression entry. The entry is read-only and only support can remove it.
+
+## Good to know
+
 - Do not reintroduce a suppressed address through another list.
 - Never send to purchased or scraped lists or addresses guessed by the agent.
 

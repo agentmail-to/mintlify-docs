@@ -235,12 +235,15 @@ Call `tools/list` in the connected session to see the tools and input schemas yo
 - The skill's workflows authenticate with `AGENTMAIL_API_KEY` set in that host's environment.
 - The OpenClaw plugin installs the skill along with an inbound email channel. The Codex and Claude Cowork plugin installs bundle the skill through the plugin marketplace.
 
+## Requirements
+
+- The stdio bridge needs a connection to the hosted server.
+
 ## Not supported
 
 - No MCP tools exist for webhooks, domains, pods, or API keys. Use the CLI or an SDK for those.
 - System labels such as `sent` and `received` cannot be modified by `update_thread` or `update_message`.
 - The tool catalog has no sign-up tool. `agent_attach_human` and `agent_verify` only finish a sign-up started elsewhere.
-- The stdio bridge needs a connection to the hosted server.
 
 ## Errors
 

@@ -879,18 +879,22 @@ The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization 
 - `GET https://api.agentmail.to/v0/webhooks` lists newest first with optional `limit`, `page_token`, and `ascending`. Keep the response private. `DELETE /v0/webhooks/<webhook_id>` returns `204` and stops deliveries immediately.
 - Monitor [bounces and complaints](/advanced/deliverability#monitoring-bounce-and-complaint-rates) across your organization. AgentMail suppresses addresses after hard bounces, spam complaints and unsubscribes.
 
-<span id="not-supported" />
+## Requirements
 
-## Limits and precautions
+- Use an `https` URL. Plain `http` URLs are rejected at creation.
 
-- Plain `http` URLs are rejected at creation.
+## Not supported
+
 - A webhook's `url` cannot be changed after creation. Create a webhook with the new URL and delete the old one.
-- A retried create with an existing `client_id` does not apply a new `url` or `event_types` from the request.
-- Update does not merge `event_types`, it replaces the list. An empty `event_types` list is rejected with `400`.
-- Custom header values are never returned by any read, only the names come back. A lost value can only be rotated, not recovered.
+- Custom header values are never returned by any read. Only the names come back. A lost value can only be rotated, not recovered.
 - An acknowledgement stops retries. AgentMail does not hold events for a deleted webhook.
 - Re-enabling an HTTP webhook with `enabled: true` does not replay events missed while it was disabled.
-- A scoped API key cannot pass `inbox_ids` or `pod_ids` outside its own scope, that returns `403`.
+- A scoped API key cannot pass `inbox_ids` or `pod_ids` outside its own scope. That returns `403`.
+
+## Good to know
+
+- A retried create with an existing `client_id` does not apply a new `url` or `event_types` from the request.
+- Update does not merge `event_types`. It replaces the list. An empty `event_types` list is rejected with `400`.
 - `message.delivered` does not mean placement in the recipient's primary inbox, and `message.opened` does not identify which recipient of a multi-recipient message opened it.
 - Accepting `message.opened` in a filter doesn’t confirm that a tracking pixel loaded. Check the sent message’s `opened` label for a recorded open.
 

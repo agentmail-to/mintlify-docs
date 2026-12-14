@@ -482,16 +482,17 @@ The SDK includes `audit_log.created` in its shared filter type but leaves it out
 - More subscribe frames can be sent later to add scopes to the same connection.
 - In TypeScript the `unsubscribed` confirmation reaches the message handler as a raw frame with snake_case keys, and the SDK logs a validation warning that is safe to ignore.
 
-<span id="not-supported" />
+## Not supported
 
-## Limits and precautions
-
-- No replay and no backfill. Events that fire while disconnected never reach the socket, so reconcile through the mail API after every interruption.
-- Permissions cannot change on a live connection. A `forbidden` error frame for a restricted event type is fixed by reconnecting with a key that holds the permission, not by sending another frame.
+- There is no replay and no backfill. Events that fire while disconnected never reach the socket, so reconcile through the mail API after every interruption.
+- Permissions cannot change on a live connection. To fix a `forbidden` error frame for a restricted event type, reconnect with a key that holds the permission. Sending another frame does not fix it.
 - An inbox-scoped connection cannot name `pod_ids` in subscribe or unsubscribe frames.
+- The sync Python client's `connect()` is a plain context manager. `async with` works only on the `AsyncAgentMail` client.
+
+## Good to know
+
 - A frame whose `type` is neither `subscribe` nor `unsubscribe` gets `{"message": "Forbidden"}` back instead of an `error` frame.
 - The server drops subscriptions when the connection closes. The TypeScript SDK can resubscribe on a new connection. Each connection lasts at most 24 hours.
-- The sync Python client's `connect()` is a plain context manager. `async with` works only on the `AsyncAgentMail` client.
 
 ## Errors
 

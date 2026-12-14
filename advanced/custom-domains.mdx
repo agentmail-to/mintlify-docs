@@ -700,17 +700,21 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT agentmail._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
 - If verification still fails, email `support@agentmail.cc` with the domain name and a screenshot of the DNS records.
 
-<span id="not-supported" />
+## Requirements
 
-## Limits and precautions
+- Turn on `subdomains_enabled` before you create an inbox on an unregistered subdomain of a registered domain. Without it, the create fails with a `422`. Registering a domain does not cover its subdomains by default.
 
-- With receiving enabled, a Workspace conflict defaults to `422`. The override alone does not route mail.
+## Not supported
+
 - `agentmail.to` and every name under it is reserved and cannot be registered.
-- Creating an inbox on an unregistered subdomain of a registered domain fails with a `422` unless `subdomains_enabled` is on. Registering a domain does not cover its subdomains by default.
+
+## Good to know
+
+- With receiving enabled, a Google Workspace conflict returns `422` by default. The `allow_conflicting_provider` override alone does not route mail. Configure routing in Google too.
 - The verify call returns no verification result. Read progress with `GET /v0/domains/{domain_id}` or the `domain.verified` webhook event.
 - SPF, DKIM and DMARC TXT records do not route incoming messages.
-- Do not copy DNS record values from documentation samples. The DKIM value is generated per domain, only the returned `records` array is the source of truth.
-- Avoid importing a zone file if it would overwrite existing records.
+- Copy DNS record values from the returned `records` array, not from documentation samples. The DKIM value is generated per domain, and only the returned `records` array is the source of truth.
+- Don't import a zone file if it would overwrite existing records.
 
 ## Errors
 

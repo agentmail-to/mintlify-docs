@@ -352,12 +352,18 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - On the Free and Agent plans, mail from a shared `@agentmail.to` address carries a `Sent via AgentMail` footer.
 - Clients that support IMAP IDLE get new mail pushed as it arrives. The server and client negotiate this automatically.
 
+## Requirements
+
+- Login requires encryption. On port `587`, start in plain text and issue `STARTTLS` before login. An unencrypted connection to port `465` stalls until it times out.
+
 ## Not supported
 
 - Drafts cannot be created or managed over IMAP. The `Drafts` folder exists for client compatibility and stays empty. Create and manage drafts through the API.
 - SMTP cannot send from a From address other than the authenticated inbox.
 - The Google and Microsoft sign-in buttons in mail clients do not work for AgentMail addresses. They run OAuth flows for accounts at those providers. Pick the custom, other, or generic IMAP/SMTP account type.
-- Login requires encryption. On port `587`, start in plain text and issue `STARTTLS` before login. An unencrypted connection to port `465` stalls until it times out.
+
+## Good to know
+
 - A tool connected over SMTP alone can send but does not see replies. Enter the IMAP settings too when it needs reply detection or warm-up activity.
 
 ## Errors

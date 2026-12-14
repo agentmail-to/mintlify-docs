@@ -134,12 +134,15 @@ Run `bun --env-file=.env.local check.ts` locally. A result of `0` means the page
 
 ## Not supported
 
-- Do not send an AgentMail API key to the Marketplace provisioning endpoints.
-- Do not use a Vercel JWT as a credential for the core AgentMail API.
 - Stripe Projects credentials are provisioning-plane credentials. They are not supported for sending mail, reading inboxes, or other core API operations.
 - Marketplace provisioning adds no new SDK surface for application code. Use the normal AgentMail SDKs or core API after provisioning.
 - Marketplace lifecycle endpoints are not a public replacement for ordinary resource management.
-- Do not build a console login flow around a provisioned resource. The Stripe Projects SSO or deep-link route owns the account identity and access handoff.
+
+## Good to know
+
+- Authenticate Marketplace provisioning requests with the provider's credential, not an AgentMail API key. The credentials are not interchangeable.
+- Authenticate core AgentMail API requests with an AgentMail API key, not a Vercel JWT.
+- For console access, use the Stripe Projects SSO or deep-link route instead of building a console login flow around a provisioned resource. That route owns the account identity and access handoff.
 
 ## Verify
 

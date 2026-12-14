@@ -96,11 +96,16 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 - Creating an inbox without a requested name lets AgentMail generate an available username. A taken username fails with `403` listing up to 3 available alternatives in `suggestions`.
 - The AgentMail plugin (from the plugin marketplace) is an alternative that adds email skills on top of the same hosted tools. See [MCP and Skills](/integrations/mcp-and-skills).
 
-## Not supported
+<span id="not-supported" />
 
-- A session started before the connector was added has no AgentMail tools. Start a new session.
+## Requirements
+
+- Start a new session after you add the connector. A session started before the connector was added has no AgentMail tools.
+- You do not need an API key or an environment variable. You authorize AgentMail in the browser when you connect.
+
+## Good to know
+
 - Do not rely on an approval prompt to catch instructions embedded in email. A tool may already have permission to run.
-- There is no API key or environment variable to set. Authorization happens in the browser when you connect.
 
 ## Errors
 

@@ -330,13 +330,19 @@ More SDK surface: `/integrations/sdks-and-cli`.
 - On Solana the payment transaction is simulated on chain even at zero amount, so the wallet's USDC account must exist before the first call. An EVM wallet can make free calls before it is funded.
 - `username` on `POST /v0/inboxes` is optional and first come, first served. AgentMail generates one if you omit it.
 
+## Requirements
+
+- The pinned Solana package `@solana/kit@8.6.0` requires Node.js 20.18.0 or later. The EVM example uses Node.js 18 or later.
+
 ## Not supported
 
-- No API keys and no accounts on the x402 hosts. The regular `api.agentmail.to` host authenticates with API keys and answers wallet-paid requests with `401` instead of a payment challenge.
-- Do not set `baseUrl` or `environment` when passing `{ x402 }` to `AgentMailClient`. The client picks the x402 hosts itself.
+- The x402 hosts have no API keys and no accounts. The regular `api.agentmail.to` host authenticates with API keys and answers wallet-paid requests with `401` instead of a payment challenge.
 - Tempo wallets cannot pay over x402. Pay over MPP instead: `/integrations/pay-per-use/mpp`.
 - The direction is agent pays AgentMail. This page defines no flow where AgentMail or an inbox pays the agent's wallet.
-- The pinned Solana package `@solana/kit@8.6.0` requires Node.js 20.18.0 or later. The EVM example uses Node.js 18 or later.
+
+## Good to know
+
+- Leave `baseUrl` and `environment` unset when you pass `{ x402 }` to `AgentMailClient`. The client picks the x402 hosts itself.
 
 ## Errors
 

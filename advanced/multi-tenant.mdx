@@ -628,14 +628,15 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 - Deleting an inbox permanently removes its messages, threads, and drafts. On `202`, [wait for deletion to finish](/extras/account-lifecycle#deleting-data-through-the-api) before deleting the domain or pod.
 - Deleting a pod releases its `client_id`. The same `client_id` then creates a fresh pod with a new `pod_id` and none of the old data.
 
-<span id="not-supported" />
+## Requirements
 
-## Limits and precautions
+- Revoke inbox keys before you delete inboxes. Remove pod keys, webhooks and domains before you delete the pod. Check all pages of each list.
+
+## Not supported
 
 - An inbox cannot move between pods. Create a new inbox in the target pod instead.
 - A domain cannot be shared by a subset of pods. It belongs to one pod or to every pod.
-- The Default Pod can never be deleted. Its `409 cannot_delete` is permanent, do not retry.
-- Revoke inbox keys before deleting inboxes. Remove pod keys, webhooks and domains before deleting the pod. Check all pages of each list.
+- The Default Pod can never be deleted. Its `409 cannot_delete` is permanent, so do not retry.
 - A lost `api_key` cannot be read again after creation. Delete the key and create a replacement.
 - Pod `name` and `client_id` cannot be changed after creation.
 - A key can never create a child key more powerful than itself.

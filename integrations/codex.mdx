@@ -195,12 +195,17 @@ env_vars = ["AGENTMAIL_API_KEY"]
   2. Install the CLI in the environment's setup script (setup scripts run with internet access): `npm install -g agentmail-cli@1.10.3`
   3. Turn on agent internet access for the environment and add `api.agentmail.to` to the allowed domains.
 
-## Not supported
+<span id="not-supported" />
+
+## Requirements
+
+- Add `api.agentmail.to` to the cloud environment's allowed domains. Cloud task agents have no internet access by default, so without that domain the task cannot reach AgentMail.
+- Store `AGENTMAIL_API_KEY` as an environment variable, not a secret, when the agent needs it while it works. Cloud task secrets are decrypted only for setup scripts and removed before the agent starts.
+
+## Good to know
 
 - `codex exec --approve-for-me` routes requests through automatic review. A send can still be denied.
-- Cloud task agents have no internet access by default. Without `api.agentmail.to` on the environment's allowed domains, the task cannot reach AgentMail.
-- Cloud task secrets are decrypted only for setup scripts and removed before the agent starts. Store `AGENTMAIL_API_KEY` as an environment variable, not a secret, when the agent needs it while it works.
-- Asking Codex to compose an email creates a draft, it does not send.
+- When you ask Codex to compose an email, it creates a draft. It does not send.
 
 ## Errors
 

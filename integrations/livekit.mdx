@@ -348,11 +348,14 @@ Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 
 ## Not supported
 
+- This code does not replay events missed while the connection was down. Reconnects and other event types: `/advanced/websockets`.
+
+## Good to know
+
 - A self-send can reach the same inbox. Use a separate account to test delivery from an external sender.
 - `get_tools` does not error on a misspelled tool name. Unknown names are skipped, and the agent runs without that tool.
-- Creating the inbox without a `client_id` works once, then every restart fails with `already_exists`, because the organization now owns the username.
-- This code does not replay events missed while the connection was down. Reconnects and other event types: `/advanced/websockets`.
-- Do not trust a spoken recipient address. Have the agent repeat it back before sending, or put the address in the instructions.
+- Pass a `client_id` when you create the inbox. Without one, the create works once, then every restart fails with `already_exists`, because the organization now owns the username.
+- Confirm a spoken recipient address before sending. Have the agent repeat it back, or put the address in the instructions.
 
 ## Errors
 

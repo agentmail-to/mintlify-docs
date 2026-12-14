@@ -152,12 +152,13 @@ A pod-scoped key to a Default Pod (whose `pod_id` always equals the `organizatio
 - With an inbox key, read that inbox's details at `GET /v0/inboxes/{inbox_id}`.
 - With an organization key, list a specific pod's inboxes at `GET /v0/pods/{pod_id}/inboxes`.
 
-<span id="not-supported" />
+## Not supported
 
-## Limits and precautions
+- The Default Pod cannot be deleted.
 
-- Don't use a pod-wide listing to discover an inbox key's scope. Use `GET /v0/auth/me`.
-- Default Pod cannot be deleted.
+## Good to know
+
+- To find an inbox key's scope, call `GET /v0/auth/me`. Don't use a pod-wide listing for this.
 
 ## Verify
 

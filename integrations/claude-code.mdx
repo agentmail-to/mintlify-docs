@@ -78,7 +78,9 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 - The endpoint is exactly `https://mcp.agentmail.to/mcp`. Full tool catalog and OAuth details: [MCP and Skills](/integrations/mcp-and-skills).
 - Creating an inbox without a username lets AgentMail generate an available one. A taken username makes `create_inbox` return `403` with up to 3 available variants in `suggestions`.
 
-## Not supported
+<span id="not-supported" />
+
+## Requirements
 
 - The API-key path needs a valid key. To connect without one, drop `--header` and use the OAuth sign-in.
 
