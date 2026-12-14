@@ -87,7 +87,7 @@ You can set these fields when creating an inbox:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes create --display-name "Support agent"
+agentmail inboxes create --json '{"display_name":"Support agent"}'
 ```
 
 ```bash API
@@ -533,7 +533,7 @@ Install: `npm install -g agentmail-cli` (CLI), `npm install agentmail` (TypeScri
 | --- | --- | --- | --- |
 | Client | reads `AGENTMAIL_API_KEY` | `new AgentMailClient()` | `AgentMail()` |
 | Auth check | `agentmail inboxes list` | `client.auth.me()` | `client.auth.me()` |
-| Create inbox | `agentmail inboxes create --display-name` | `client.inboxes.create({ displayName })` | `client.inboxes.create(request=CreateInboxRequest(display_name=...))` |
+| Create inbox | `agentmail inboxes create --json '{"display_name":...}'` | `client.inboxes.create({ displayName })` | `client.inboxes.create(request=CreateInboxRequest(display_name=...))` |
 | Send | `agentmail inboxes messages send --inbox-id --to --subject --text` | `client.inboxes.messages.send(inboxId, { to, subject, text })` | `client.inboxes.messages.send(inbox_id=..., to=..., subject=..., text=...)` |
 | List messages | `agentmail inboxes messages list --inbox-id` | `client.inboxes.messages.list(inboxId)` | `client.inboxes.messages.list(inbox_id=...)` |
 | Get message | `agentmail inboxes messages get --inbox-id --message-id` | `client.inboxes.messages.get(inboxId, messageId)` | `client.inboxes.messages.get(inbox_id=..., message_id=...)` |
