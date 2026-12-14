@@ -61,7 +61,7 @@ To test the connection, ask the client to list your AgentMail inboxes. A connect
 If the test fails, here are the usual causes:
 
 - **OAuth sign-in never finished.** The sign-in opens in the browser on first use. Finish it, and pick an organization if you belong to more than one.
-- **The API key is rejected.** The configured process needs the complete key, including its `am_` prefix.
+- **Tool calls fail with `Forbidden (HTTP 403)`.** A wrong key still connects and lists every tool, so a listed catalog doesn't prove the key works. Check that the configured process holds the complete key, including its `am_` prefix.
 - **`404` on every call.** The server URL is incorrect (the endpoint is exactly `https://mcp.agentmail.to/mcp`).
 </Accordion>
 
@@ -94,7 +94,7 @@ A few behaviors to know before your agent relies on these tools:
 - `search_inboxes` finds an inbox by address or display name, best match first, without paging the whole organization.
 - `list_threads` and `list_messages` page through one inbox. Filter by labels, sender, recipient, subject or date. To find threads with only outgoing mail, include `sent` in `labels`.
 - `search_threads` and `search_messages` take a full-text query in `q` and rank matches by relevance. They exclude spam, trash, blocked and unauthenticated mail.
-- `send_message` takes arrays of addresses in `to`, `cc` and `bcc`. Include at least one recipient.
+- `send_message` takes arrays of addresses in `to`, `cc` and `bcc`, and needs at least one recipient. `to` is always required: pass `[]` to send with only `cc` or `bcc`.
 - `reply_to_message` sends immediately to the original message's Reply-To address or, if absent, its sender. On a message you sent, that sender is your own inbox. Set `to` to replace the default recipients or `replyAll: true` to include the original recipients. Don't combine `to` and `replyAll`.
 - `list_messages` and `search_messages` return previews only. `get_message` returns one message with its full body.
 - `update_thread` and `update_message` add and remove labels. System labels such as `sent` and `received` cannot be modified.
@@ -112,7 +112,7 @@ For webhooks, domains, pods, and API keys, use the [CLI or an SDK](/integrations
 
 ### Run a local MCP server
 
-The stdio bridge is for clients that launch a local process but cannot reach a remote server or send custom headers. Run it with `npx -y agentmail-mcp@1.1.0` (Node) or `uvx agentmail-mcp` (Python), with your API key in the bridge's process environment:
+The stdio bridge is for clients that launch a local process but cannot reach a remote server or send custom headers. Run it with `npx -y agentmail-mcp@1.1.0` (Node) or `uvx agentmail-mcp@1.0.0` (Python), with your API key in the bridge's process environment:
 
 ```json
 {
@@ -212,7 +212,7 @@ Call `tools/list` in the connected session to see the tools and input schemas yo
 - `search_inboxes` finds an inbox by address or display name, best match first, without paging the whole organization.
 - `list_threads` and `list_messages` page through one inbox. Filter by labels, sender, recipient, subject or date. To find threads with only outgoing mail, include `sent` in `labels`.
 - `search_threads` and `search_messages` take a full-text query in `q` and rank matches by relevance. They exclude spam, trash, blocked and unauthenticated mail.
-- `send_message` takes arrays of addresses in `to`, `cc` and `bcc`. Include at least one recipient.
+- `send_message` takes arrays of addresses in `to`, `cc` and `bcc`, and needs at least one recipient. `to` is always required: pass `[]` to send with only `cc` or `bcc`.
 - `reply_to_message` sends immediately to the original message's Reply-To address or, if absent, its sender. On a message you sent, that sender is your own inbox. Set `to` to replace the default recipients or `replyAll: true` to include the original recipients. Don't combine `to` and `replyAll`.
 - `list_messages` and `search_messages` return previews only. `get_message` returns one message with its full body.
 - `update_thread` and `update_message` add and remove labels.
@@ -225,7 +225,7 @@ Call `tools/list` in the connected session to see the tools and input schemas yo
 - `get_labs` checks whether the organization is in AgentMail Labs, which holds preview features. `join_labs` joins the whole organization; call it only when a person asks.
 - `list_organizations` and `select_organization` work only in OAuth sessions. A user in several organizations uses them to pick which one every other tool acts on. An API key is already scoped to its organization.
 - If the gateway adds `send_feedback` to your session, use it to report tool failures or missing capabilities. Leave out email content and personal data.
-- Local stdio bridge, for clients that launch a local process but cannot reach a remote server or send custom headers: `npx -y agentmail-mcp@1.1.0` (Node) or `uvx agentmail-mcp` (Python), with `AGENTMAIL_API_KEY` in the bridge's process environment.
+- Local stdio bridge, for clients that launch a local process but cannot reach a remote server or send custom headers: `npx -y agentmail-mcp@1.1.0` (Node) or `uvx agentmail-mcp@1.0.0` (Python), with `AGENTMAIL_API_KEY` in the bridge's process environment.
 - The bridge discovers tools from the hosted server and forwards allowed calls there.
 - To expose only some tools through the bridge, append `--tools` with a comma-separated list, for example `"args": ["-y", "agentmail-mcp@1.1.0", "--tools", "list_inboxes,get_thread"]`. The bridge then filters the catalog and rejects calls outside it.
 
@@ -251,7 +251,7 @@ Call `tools/list` in the connected session to see the tools and input schemas yo
 | --- | --- | --- | --- |
 | Not found | 404 | The server URL is incorrect. | The endpoint is exactly `https://mcp.agentmail.to/mcp`. |
 | Connection test fails with OAuth | - | The browser sign-in was not finished. | Finish the sign-in, and pick an organization if you belong to more than one. |
-| Connection test fails with an API key | - | The configured process holds an incomplete key. | Configure the complete key, including its `am_` prefix. |
+| Tool calls fail with `Forbidden (HTTP 403)` | 403 | The configured process holds a wrong or incomplete key. A wrong key still connects and lists tools. | Configure the complete key, including its `am_` prefix. |
 
 ## Verify
 

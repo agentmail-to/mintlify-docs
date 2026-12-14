@@ -38,7 +38,7 @@ Both protocols use the same login:
 | Username | Full inbox address | Full inbox address |
 | Password | API key | API key |
 
-For a restricted key, use `inbox_read` for login and `message_read` for IMAP. Sync also needs `label_spam_read`, `label_trash_read`, `label_blocked_read` and `label_unauthenticated_read` because the event log can include any of those labels. Use `message_update` for flag changes, moves and copies, and `message_send` for SMTP.
+For a restricted key, IMAP login needs `inbox_read`, and reading needs `message_read`. Sync also needs `label_spam_read`, `label_trash_read`, `label_blocked_read` and `label_unauthenticated_read` because the event log can include any of those labels. Use `message_update` for flag changes, moves and copies. SMTP login accepts any key scoped to the inbox. Sending needs `message_send`. Without it, the server answers `550 5.7.1 Access denied` after the message data.
 
 Encryption is required on every connection. Match the mode to the port:
 
@@ -74,7 +74,7 @@ Two ok lines confirm login on ports `993` and `465`. If the inbox stays stale, c
 <Accordion title="Troubleshooting">
 When a connection fails, the error points at the value that is off:
 
-- `[AUTHENTICATIONFAILED] Invalid credentials` from IMAP, or `535 5.7.8 Authentication credentials invalid` from SMTP, means the login is wrong (usually a username missing its domain, or a password that is not an API key).
+- `[AUTHENTICATIONFAILED] Invalid credentials` from IMAP, or `535 5.7.8 Authentication credentials invalid` from SMTP, means the login is wrong (usually a username missing its domain, a password that is not an API key, or, for IMAP, a key without `inbox_read`).
 - A TLS handshake error such as `wrong version number` means the encryption mode does not match the port (usually SSL/TLS selected for port `587`, which expects STARTTLS).
 - A connection that times out or is refused means the network cannot reach the server (usually a firewall blocking outbound `993`, `465`, or `587`). An unencrypted connection to port `465` stalls the same way, because that port expects TLS immediately.
 </Accordion>
@@ -336,7 +336,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - Encryption is required on every connection.
 - Username for both protocols: the full inbox address including its domain, for example `example@agentmail.to`.
 - Password for both protocols: an AgentMail API key.
-- For a restricted key, use `inbox_read` for login and `message_read` for IMAP. Sync also needs `label_spam_read`, `label_trash_read`, `label_blocked_read` and `label_unauthenticated_read` because the event log can include any of those labels. Use `message_update` for flag changes, moves and copies, and `message_send` for SMTP.
+- For a restricted key, IMAP login needs `inbox_read`, and reading needs `message_read`. Sync also needs `label_spam_read`, `label_trash_read`, `label_blocked_read` and `label_unauthenticated_read` because the event log can include any of those labels. Use `message_update` for flag changes, moves and copies. SMTP login accepts any key scoped to the inbox. Sending needs `message_send`. Without it, the server answers `550 5.7.1 Access denied` after the message data.
 - IMAP exposes five folders: `INBOX`, `Sent`, `Trash`, `Spam`, `Drafts`.
 - `INBOX` matches in any casing. `Sent`, `Trash`, `Spam`, and `Drafts` are exact names.
 - `Sent` holds every message the inbox sent, through the API or through SMTP.
@@ -370,7 +370,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 
 | Error | Protocol | Cause | Fix |
 | --- | --- | --- | --- |
-| `[AUTHENTICATIONFAILED] Invalid credentials` | IMAP | Wrong login, usually a username missing its domain or a password that is not an API key. | Log in with the full inbox address and an AgentMail API key. |
+| `[AUTHENTICATIONFAILED] Invalid credentials` | IMAP | Wrong login, usually a username missing its domain, a password that is not an API key, or a key without `inbox_read`. | Log in with the full inbox address and an AgentMail API key that has `inbox_read`. |
 | `535 5.7.8 Authentication credentials invalid` | SMTP | Wrong login, same causes as the IMAP variant. | Log in with the full inbox address and an AgentMail API key. |
 | TLS handshake error such as `wrong version number` | TLS | The encryption mode does not match the port, usually SSL/TLS selected for port `587`, which expects STARTTLS. | Use STARTTLS on `587`. Use SSL/TLS on `993` and `465`. |
 | Connection times out or is refused | TCP | The network cannot reach the server, usually a firewall blocking outbound `993`, `465`, or `587`. An unencrypted connection to `465` stalls the same way. | Allow outbound traffic on the port, and encrypt from the first byte on `465`. |

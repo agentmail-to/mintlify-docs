@@ -77,7 +77,7 @@ The response's `scope_type` (`organization`, `pod`, or `inbox`) and `scope_id` i
 
 <span id="agent-armor" />
 
-Set `permissions` when you create a worker key. Only actions you set to `true` are included, and a child key can't exceed its parent's grants. A registered public key inherits the registering key's permissions by default. A new bearer key without a permissions object can have broad access, with exceptions. For example, you must explicitly grant [`agent_armor_release`](/advanced/permissions#agent-armor), and `app_connect` defaults to false on new bearer keys.
+Set `permissions` when you create a worker key. Only actions you set to `true` are included, and a child key can't exceed its parent's grants. A registered public key inherits the registering key's permissions by default. A new bearer key without a permissions object has broad access, including `app_connect`, with exceptions. For example, you must explicitly grant [`agent_armor_release`](/advanced/permissions#agent-armor). To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
 
 ## Next Steps
 
@@ -147,7 +147,7 @@ A pod-scoped key to a Default Pod (whose `pod_id` always equals the `organizatio
 ### Keys and scopes
 
 - Keep the provisioning key on your server. Set `permissions` on worker keys. Only `true` entries are granted within scope and within the parent's permissions. For inbox details and mail (including threads), use `inbox_read` and `message_read`.
-- The key identifies the organization for these requests. `GET /v0/auth/me` doesn't list grants. A registered public key inherits the registering key's permissions by default. A bearer key without `permissions` can have broad access. `agent_armor_release` requires an explicit grant. New bearer keys default to `app_connect: false`.
+- The key identifies the organization for these requests. `GET /v0/auth/me` doesn't list grants. A registered public key inherits the registering key's permissions by default. A bearer key without `permissions` has broad access, including `app_connect`. `agent_armor_release` requires an explicit grant. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
 - A pod-scoped key selects one pod, and requests with a pod-scoped key omit the `/pods/{pod_id}` path segment: `GET /v0/inboxes` lists the pod's inboxes.
 - With an inbox key, read that inbox's details at `GET /v0/inboxes/{inbox_id}`.
 - With an organization key, list a specific pod's inboxes at `GET /v0/pods/{pod_id}/inboxes`.

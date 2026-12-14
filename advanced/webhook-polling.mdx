@@ -172,9 +172,9 @@ AgentMail already created the subscription, so skip `consumer.subscribe()`. Call
 
 ## Resume after a crash
 
-Restart with the same consumer ID. After a crash, the queue may still reserve an uncommitted delivery for the previous read. During that reservation, called a **lease**, a new read can return `423 Locked`.
+Restart with the same consumer ID. After a crash, the queue may still reserve an uncommitted delivery for the previous read. During that reservation, called a **lease**, a new read can return `423 Locked`. The default lease is about five minutes. Pass `leaseDurationMs` to `receive` to shorten it.
 
-Svix can retry a locked read before returning the error to your worker. If the error reaches your worker, wait for the lease to expire. Bound your retries, back off between attempts and honor any `Retry-After` delay. Switching consumer IDs would give you an independent position in the queue.
+Svix can retry a locked read before returning the error to your worker. If the error reaches your worker, wait for the lease to expire. Bound your retries, back off between attempts and honor any `Retry-After` delay. A new consumer ID starts after the newest event, so it skips the existing backlog.
 
 When the same offset returns, compare the event and message IDs with your saved job. Commit only after confirming the job is safely stored. Two deliveries should leave one job. An empty poll alone can’t prove a previous commit succeeded.
 
@@ -184,4 +184,4 @@ If the job also sends a reply, a queue commit can't tell you whether the reply w
 
 Pausing delivery revokes the token but keeps incoming events. To pause, send `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}/webhooks/polling/{webhook_id}` with `{"enabled":false}`. To resume, send `{"enabled":true}` by `PATCH`, confirm with `GET` and repeat the original create for a fresh token. Recreating a disabled subscription can return `409`.
 
-For permanent retirement, stop the worker and send `DELETE` to that subscription URL. Remove stored copies of the token and revoke its dedicated API key separately. Verify that the old token can't poll and the retired key can't make requests it previously could. An empty queue alone proves neither.
+For permanent retirement, stop the worker and send `DELETE` to that subscription URL. Remove stored copies of the token and revoke its dedicated API key separately. Deleting the parent API key doesn't revoke a polling token. The token keeps reading the queue until you delete or disable its subscription. To retire both, delete the subscription as well as the key. Verify that the old token can't poll and the retired key can't make requests it previously could. An empty queue alone proves neither.

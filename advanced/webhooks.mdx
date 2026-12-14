@@ -155,7 +155,7 @@ Call `receive` with the same consumer ID after a restart. Process events in orde
 
 Creating again through the same route with the same `client_id` rotates the token and invalidates the old one. Disabling a polling webhook revokes its token but keeps incoming events. Re-enable it before creating again to read the backlog with a fresh token.
 
-To retire a worker, [delete its polling webhook](/api-reference/inboxes/webhooks/polling/delete) through the route that created it and revoke its dedicated API key separately. Generate a fresh test event in that scope. Check that the old token can’t read the queue and that the revoked key can’t read a message it could access before. An empty queue alone doesn’t prove revocation.
+To retire a worker, [delete its polling webhook](/api-reference/inboxes/webhooks/polling/delete) through the route that created it and revoke its dedicated API key separately. Deleting the parent API key doesn't revoke a polling token. The token keeps reading the queue until you delete or disable its subscription. To retire both, delete the subscription as well as the key. Generate a fresh test event in that scope. Check that the old token can’t read the queue and that the revoked key can’t read a message it could access before. An empty queue alone doesn’t prove revocation.
 
 ## Verify the signature on every delivery
 
@@ -817,7 +817,7 @@ Call `receive` with the same consumer ID after a restart. Process events in orde
 
 Creating again through the same route with the same `client_id` rotates the token and invalidates the old one. Disabling a polling webhook revokes its token but keeps incoming events. Re-enable it before creating again to read the backlog with a fresh token.
 
-To retire a worker, [delete its polling webhook](/api-reference/inboxes/webhooks/polling/delete) through the route that created it and revoke its dedicated API key separately. Generate a fresh test event in that scope. Check that the old token can’t read the queue and that the revoked key can’t read a message it could access before. An empty queue alone doesn’t prove revocation.
+To retire a worker, [delete its polling webhook](/api-reference/inboxes/webhooks/polling/delete) through the route that created it and revoke its dedicated API key separately. Deleting the parent API key doesn't revoke a polling token. The token keeps reading the queue until you delete or disable its subscription. To retire both, delete the subscription as well as the key. Generate a fresh test event in that scope. Check that the old token can’t read the queue and that the revoked key can’t read a message it could access before. An empty queue alone doesn’t prove revocation.
 
 Scoped variants live at `client.pods.webhooks` and `client.inboxes.webhooks` in both SDKs. Install details: `/integrations/sdks-and-cli`.
 

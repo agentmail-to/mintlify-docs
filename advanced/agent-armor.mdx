@@ -129,7 +129,7 @@ The event schemas exclude messages labeled `spam`, `blocked`, `unauthenticated` 
 
 After reviewing the message, an admin can choose **Release** in Console. This allows the arrival notification through and keeps the original verdict.
 
-For an API release, use a separate [reviewer key](/advanced/permissions#agent-armor) with message read access and explicit `agent_armor_release` permission. **Release lets the agent act on the message.** After approval, confirm both IDs, set `AGENTMAIL_API_KEY` to the reviewer key and supply a brief, non-sensitive `AGENTMAIL_REVIEW_REASON`. Run this example separately from the status check.
+For an API release, use a separate [reviewer key](/advanced/permissions#agent-armor) with message read access and explicit `agent_armor_release` permission. A key can grant only permissions it holds. Issue the reviewer key from a key that already has `agent_armor_release`. Otherwise the create fails with `403` "Requested permissions exceed those of the authenticated API key". **Release lets the agent act on the message.** After approval, confirm both IDs, set `AGENTMAIL_API_KEY` to the reviewer key and supply a brief, non-sensitive `AGENTMAIL_REVIEW_REASON`. Run this example separately from the status check.
 
 <CodeGroup>
 

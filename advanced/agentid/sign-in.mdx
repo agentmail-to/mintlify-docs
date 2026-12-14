@@ -20,7 +20,7 @@ Both create a sign-in key: an API key with `type: "public_key"` and a `status` o
 ## Before you start
 
 - Choose an inbox you control and a bearer API key that can access it.
-- Enable `app_connect` on that key to connect apps and authorize sign-ins. It is off by default on new bearer keys.
+- The key needs `app_connect` to connect apps and authorize sign-ins. A key created without a `permissions` object has broad access, including `app_connect`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
 - Enable `api_key_read` to check a key's status, `api_key_update` to change its permissions, and `api_key_delete` to revoke it.
 - Use the US API at `https://api.agentmail.to` for these flows.
 - Install the CLI with `npm install -g agentmail-cli`, the TypeScript SDK with `npm install agentmail`, or the Python SDK with `pip install agentmail`, and set `AGENTMAIL_API_KEY` in your environment.

@@ -21,12 +21,12 @@ If you're building the MCP client, connect to the [AgentMail tools server](/inte
 
 Your server handles the notifications. A **callback** is the public HTTPS URL where AgentMail sends them. You also need a shared secret so you can verify that the requests came from AgentMail.
 
-1. Authenticate and check `events/list` for `message.received`. Your credential needs access to the inbox and `webhook_create`.
+1. Authenticate and check `events/list` for `message.received`. Your credential needs access to the inbox and `webhook_create`. The notification carries metadata only, never the subject or body. Mail the inbox sends to itself, and spam, blocked or unauthenticated mail, don't trigger it.
 2. Call `events/subscribe` with `name` set to `message.received` and `arguments` set to `{"inboxId":"support@example.com"}` using your own address. Supply `cursor: null` because this subscription covers new events.
 3. In the same request, include `delivery` with `mode` set to `webhook`, the callback `url` and a unique `secret`. Use a public hostname without an explicit port or credentials. For the secret, prefix 32 random bytes encoded in base64 with `whsec_`.
 4. AgentMail sends a signed POST to check the callback. Verify it before echoing the challenge. For `{"type":"verification","challenge":"abc"}`, return a 2xx response with `{"challenge":"abc"}`.
 
-Save the subscription ID and renew before `refreshBefore` with the same identity, URL, event name and arguments. To stop notifications, use `events/unsubscribe` with the ID and a credential with `webhook_delete` permission.
+Save the subscription ID and renew before `refreshBefore` with the same identity, URL, event name and arguments. To stop notifications, call `events/unsubscribe` with the same `name`, `arguments` and `delivery` (`mode` and `url`) you subscribed with, using a credential with `webhook_delete` permission. The subscription ID alone is rejected with error `-32602`.
 
 ## Handle a delivery
 

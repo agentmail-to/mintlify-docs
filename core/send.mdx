@@ -105,7 +105,7 @@ Mail sent from a shared `@agentmail.to` address carries a "Sent via AgentMail" f
 
 ### Attach a file
 
-If the receipt is already online and you don't need to inspect it, add this field to the send request with your file's URL. AgentMail follows redirects and needs a final `2xx` response without custom headers or cookies. A signed URL must still work at send time.
+If the receipt is already online and you don't need to inspect it, add this field to the send request with your file's URL. AgentMail follows redirects and needs a final `2xx` response without custom headers or cookies. A signed URL must still work at send time. If the fetch fails, the send fails with `403 message_rejected` naming the source's status, and no email goes out.
 
 ```json
 {
@@ -624,7 +624,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - One message reaches up to 50 recipients across `to`, `cc`, and `bcc` combined.
 - Body fields are `text` and `html`. Sending both helps deliverability, and clients that cannot render HTML fall back to `text`.
 - `reply_to` sets the address or list of addresses replies go to instead of the sending inbox.
-- For a file you don't need to inspect, pass `attachments: [{ "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }]` with a working URL accessible without custom headers or cookies. For local or inspected bytes use Base64 `content` instead. Use one source per file.
+- For a file you don't need to inspect, pass `attachments: [{ "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }]` with a working URL accessible without custom headers or cookies. If the fetch fails, the send fails with `403 message_rejected` naming the source's status, and no email goes out. For local or inspected bytes use Base64 `content` instead. Use one source per file.
 - BCC addresses appear on the sent copy. Check that other recipients cannot see them.
 - `labels` stores custom labels on the sent message, and AgentMail adds `sent` on top. The sent copy appears in the inbox.
 - Mail from a shared `@agentmail.to` address on the Free or Agent plan carries a "Sent via AgentMail" footer. A verified custom domain (any plan) or a paid plan (Developer and above) sends without it.

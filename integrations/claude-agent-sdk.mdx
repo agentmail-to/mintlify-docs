@@ -38,6 +38,6 @@ The entry named `agentmail` tells Claude where to find the tools. The SDK uses t
 
 ## Check the tool call
 
-Call `inspectInbox` on your server. Read the updates with a `for await` loop. Check that Claude called `list_messages` for the intended address. If the first page contains two messages, the expected answer is two.
+Call `inspectInbox` on your server. Read the updates with a `for await` loop. Check that Claude called `list_messages` for the intended address. The expected answer is the count on the first page `list_messages` returns (up to 10).
 
 For an exact total across all pages, follow the API’s page tokens yourself. Check the available tools before granting automatic approval.

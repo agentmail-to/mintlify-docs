@@ -144,7 +144,7 @@ Change the timestamp to move the pause or set it to `null` to cancel. A manual s
 
 ### Resume and check delivery
 
-Send `PATCH` to the inbox URL with `{"status":"active"}` and check for a pending `deactivate_at`. Wait for a fresh `GET` to return `active` before restarting the worker. Use new, uniquely marked test mail between approved test inboxes to verify both directions. Match the new messages to their delivery notifications. Old mail or a repeated notification can't confirm that delivery resumed.
+Send `PATCH` to the inbox URL with `{"status":"active"}` and check for a pending `deactivate_at`. Wait for a fresh `GET` that no longer shows `deactivated` before restarting the worker. An active inbox omits `status`. Use new, uniquely marked test mail between approved test inboxes to verify both directions. Match the new messages to their delivery notifications. Old mail or a repeated notification can't confirm that delivery resumed.
 
 ## Inbox-scoped API keys
 

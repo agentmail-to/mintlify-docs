@@ -39,7 +39,7 @@ The CLI prebuilt binaries for macOS, Linux, and Windows are on the [releases pag
 There is also a Go SDK ([agentmail-go](https://github.com/agentmail-to/agentmail-go)), installed with `go get github.com/agentmail-to/agentmail-go`. The examples on this page show the CLI, TypeScript, and Python.
 </Note>
 
-All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also pass it explicitly: `--api-key` on any CLI command, `apiKey` in the TypeScript constructor, `api_key` in the Python one. Make a first call to check that the key works. The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
+All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also set it another way: run `agentmail auth login` to store a key for the CLI, or pass `apiKey` in the TypeScript constructor and `api_key` in the Python one. Make a first call to check that the key works. The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
 
 <CodeGroup>
 
@@ -70,7 +70,8 @@ The rest of this page is a reference, one section per resource area. Each operat
 <Accordion title="Troubleshooting">
 If the first call fails:
 
-- **`401`.** The key is missing or invalid.
+- **`401`.** No key was sent. Set `AGENTMAIL_API_KEY`.
+- **`403` `Forbidden`.** The key is invalid, revoked, or lacks permission.
 - **`404`.** The request URL is incorrect (usually, a base URL that already contains `/v0`, see [Client configuration](#client-configuration)).
 </Accordion>
 
@@ -1319,7 +1320,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 
 ## Facts
 
-- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Explicit alternatives: `--api-key` on any CLI command, `apiKey` in the TypeScript constructor, `api_key` in the Python constructor.
+- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Alternatives: `agentmail auth login` stores a key for the CLI (there is no `--api-key` flag); `apiKey` in the TypeScript constructor, `api_key` in the Python constructor.
 - The CLI and SDKs add the `v0/` API prefix to every request themselves. A base URL must be the bare host: `https://api.agentmail.to` (default US) or `https://api.agentmail.eu` (EU region).
 - Base URL overrides: the `--base-url` flag (CLI), the `baseUrl` option or `environment` with `AgentMailEnvironment.EuProd` (TypeScript), `environment` with `AgentMailEnvironment.EU_PROD` or a custom `AgentMailEnvironment(http=..., websockets=...)` (Python).
 - Both SDKs retry failed requests with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx`, waiting out a `Retry-After` header first. The request timeout defaults to 60 seconds.
@@ -1362,7 +1363,8 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 
 | Error | HTTP status | Cause | Fix |
 | --- | --- | --- | --- |
-| Key missing or invalid | 401 | No usable key: `AGENTMAIL_API_KEY` unset and no explicit key on the call, or the value is wrong. | Export a valid `AGENTMAIL_API_KEY`, or pass `--api-key` (CLI), `apiKey` (TypeScript), `api_key` (Python). |
+| Key missing | 401 | No key was sent: `AGENTMAIL_API_KEY` unset and no explicit key on the call. | Export `AGENTMAIL_API_KEY`, run `agentmail auth login` (CLI), or pass `apiKey` (TypeScript), `api_key` (Python). |
+| `Forbidden` | 403 | The key is invalid, revoked, or lacks permission. | Use a valid, complete key that holds the permission the call needs. |
 | `username` taken on inbox create | 403 | The requested `username` is already in use. | The response carries up to three available alternatives in `suggestions`. Use one, or omit `username` for a generated address. |
 | Every call returns `404` | 404 | The base URL already contains `/v0`, which doubles into requests to `/v0/v0/...`. | Set the base URL to the bare host, `https://api.agentmail.to`. |
 
@@ -1372,7 +1374,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 agentmail inboxes list
 ```
 
-Success prints JSON with an `inboxes` array, one entry per inbox with its `inbox_id` and address in `email`. A `401` means the key is missing or invalid, a `404` means the base URL is wrong.
+Success prints JSON with an `inboxes` array, one entry per inbox with its `inbox_id` and address in `email`. A `401` means no key was sent. A `403` `Forbidden` means the key is invalid, revoked, or lacks permission. A `404` means the base URL is wrong.
 
 ## Related
 

@@ -53,7 +53,7 @@ Check the key’s label permissions even if you omitted `permissions` when creat
 
 <Accordion title="Troubleshooting">
 
-- **Naming one of these event types without the permission returns a `forbidden` error frame.** Permissions are fixed on the connection when it opens, so the fix is to reconnect with a key that holds the permission, not to send another frame.
+- **Naming one of these event types without the permission returns an error frame with `code` `missing_permission` (status `403`).** Permissions are fixed on the connection when it opens, so the fix is to reconnect with a key that holds the permission, not to send another frame.
 
 </Accordion>
 
@@ -220,6 +220,7 @@ If a subscribe frame fails, an `error` frame comes back instead of the `subscrib
 - `not_found` when an id in `inbox_ids` or `pod_ids` is not visible to your key (usually, it is a typo or a resource outside the key's scope)
 - `validation_error` when a field is malformed, for example an event type that does not exist. The `errors` array names the field.
 - `forbidden` when an inbox-scoped connection names `pod_ids`. Reconnect with a pod- or organization-scoped key.
+- `missing_permission` (status `403`) when the frame names a restricted event type and the key lacks its label permission. Reconnect with a key that holds the permission.
 - `limit_exceeded` when the frame would take the connection past 100 subscriptions
 
 A frame whose `type` is neither `subscribe` nor `unsubscribe` gets `{"message": "Forbidden"}` back instead of an `error` frame. If you see it, check the frame's `type` spelling first.
@@ -485,7 +486,7 @@ The SDK includes `audit_log.created` in its shared filter type but leaves it out
 ## Not supported
 
 - There is no replay and no backfill. Events that fire while disconnected never reach the socket, so reconcile through the mail API after every interruption.
-- Permissions cannot change on a live connection. To fix a `forbidden` error frame for a restricted event type, reconnect with a key that holds the permission. Sending another frame does not fix it.
+- Permissions cannot change on a live connection. To fix a `missing_permission` error frame for a restricted event type, reconnect with a key that holds the permission. Sending another frame does not fix it.
 - An inbox-scoped connection cannot name `pod_ids` in subscribe or unsubscribe frames.
 - The sync Python client's `connect()` is a plain context manager. `async with` works only on the `AsyncAgentMail` client.
 
@@ -501,7 +502,8 @@ The SDK includes `audit_log.created` in its shared filter type but leaves it out
 | `403` | HTTP handshake response | Missing, mistyped, or revoked API key | Connect again with a valid key |
 | `not_found` | `error` frame | An id in `inbox_ids` or `pod_ids` is not visible to the key | Fix the typo or use a key whose scope covers the resource |
 | `validation_error` | `error` frame | A malformed field, for example an event type that does not exist | Correct the field named in the `errors` array and resend |
-| `forbidden` | `error` frame | An inbox-scoped connection named `pod_ids`, or a restricted event type without its label permission | Reconnect with a pod- or organization-scoped key, or a key holding the permission |
+| `forbidden` | `error` frame | An inbox-scoped connection named `pod_ids` | Reconnect with a pod- or organization-scoped key |
+| `missing_permission` | `error` frame, status `403` | A restricted event type without its label permission | Reconnect with a key that holds the permission |
 | `limit_exceeded` | `error` frame | The frame would take the connection past 100 subscriptions | Split scopes across connections or subscribe by pod |
 | `{"message": "Forbidden"}` | raw frame | Frame `type` is not `subscribe` or `unsubscribe` | Check the `type` spelling |
 

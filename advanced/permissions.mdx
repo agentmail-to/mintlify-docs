@@ -134,13 +134,13 @@ func main() {
 
 Confirm that the new key is in your secret store. The example prints its ID. Only entries set to `true` are granted within the issuing key’s permissions. This key lets the agent read ordinary messages, create a draft and read it back. It omits `draft_send`, `message_send` and `message_reply`.
 
-Keep the key on your server. The tool you give the agent should accept only draft content. Reject `send_at` on creation and update because it schedules a send. Keep scheduled drafts out of reach. Don’t assume that withholding `draft_send` alone prevents scheduling.
+Keep the key on your server. The tool you give the agent should accept only draft content. Setting `send_at` on create or update schedules a send and requires `draft_send`. Without it, the request fails with `403 missing_permission`. Still have your tool reject `send_at`, so only a reviewer’s key schedules. Keep scheduled drafts out of reach.
 
 Test the key in an isolated environment. Confirm that it can read a test message and save an unscheduled draft. Check that it can’t read another test customer’s mail or attachments, search their threads or subscribe to their events. Test sending and scheduling separately. Have a person approve the recipients, attachments and final text before sending with a different key.
 
 ## How permissions carry over
 
-A bearer key is the secret you send in the `Authorization` header. Request `app_connect` explicitly to connect apps with a new bearer key. Reserve `agent_armor_release` for a separate reviewer. Neither action should be assumed available by default.
+A bearer key is the secret you send in the `Authorization` header. A key created without a `permissions` object has broad access, including `app_connect`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`. Reserve `agent_armor_release` for a separate reviewer and grant it explicitly.
 
 If your application [registers a public key](/advanced/agentid/public-key-authentication) to sign requests instead, omitting `permissions` gives it the registering key's permissions.
 
@@ -184,7 +184,7 @@ A key without access to a message’s category can get a missing result even for
 
 ## Agent Armor
 
-Releasing [held mail](/advanced/agent-armor#hold-mode) requires read access to the message and an explicit `agent_armor_release` grant. An organization admin can review in Console. Where content policy disallows API release, use Console.
+Releasing [held mail](/advanced/agent-armor#hold-mode) requires read access to the message and an explicit `agent_armor_release` grant. A key can grant only permissions it holds. Issue the reviewer key from a key that already has `agent_armor_release`. Otherwise the create fails with `403` "Requested permissions exceed those of the authenticated API key". An organization admin can review in Console. Where content policy disallows API release, use Console.
 
 ## Drafts
 

@@ -39,7 +39,8 @@ An empty list is fine. You have not created an inbox yet.
 
 <Accordion title="Troubleshooting">
 
-- **`401` from `agentmail inboxes list`.** The key is missing or invalid.
+- **`401` from `agentmail inboxes list`.** No key was sent. Check `AGENTMAIL_API_KEY`.
+- **`403` `Forbidden` from `agentmail inboxes list`.** The key is invalid, revoked, or lacks permission.
 
 </Accordion>
 
@@ -208,8 +209,9 @@ curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash
 export AGENTMAIL_API_KEY="<API_KEY>"
 echo "AGENTMAIL_API_KEY=$AGENTMAIL_API_KEY" >> ~/.hermes/.env
 
-# Check the key before wiring it in. A 401 means the key is missing
-# or invalid. An empty list is fine.
+# Check the key before wiring it in. A 401 means no key was sent.
+# A 403 Forbidden means the key is invalid, revoked, or lacks
+# permission. An empty list is fine.
 npm install -g agentmail-cli@1.10.3
 agentmail inboxes list
 ```
@@ -266,7 +268,8 @@ Start `hermes` and prompt in plain language, for example: `Create an AgentMail i
 
 | Error | HTTP status | Cause | Fix |
 | --- | --- | --- | --- |
-| `401` | 401 | `AGENTMAIL_API_KEY` missing or invalid | Fix the value in `~/.hermes/.env`, complete with its `am_` prefix, then run `/reload-mcp` |
+| `401` | 401 | No key was sent: `AGENTMAIL_API_KEY` is missing | Set the value in `~/.hermes/.env`, complete with its `am_` prefix, then run `/reload-mcp` |
+| `403` `Forbidden` | 403 | The key is invalid, revoked, or lacks permission | Fix the value in `~/.hermes/.env`, complete with its `am_` prefix, then run `/reload-mcp` |
 | `403` with `suggestions` | 403 | Requested inbox username is taken | Retry with one of up to three available variants in `suggestions`, or omit the username |
 | `limit_exceeded` | not stated on this page | Inbox count is at the plan's cap, returned before any name check | A different username does not avoid it. Stay under the plan's inbox cap |
 | Tool error from `delegate_task` | n/a | Batch larger than the concurrency limit (default 3) | Raise `delegation.max_concurrent_children` in `config.yaml` |
