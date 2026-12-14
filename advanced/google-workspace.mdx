@@ -1,0 +1,139 @@
+---
+title: "Share a domain with Google Workspace"
+description: "Give your agent an address on your company’s domain while your team keeps using Gmail."
+---
+
+With **split delivery**, Google receives mail for the domain first. It delivers mail for addresses it recognizes and routes unrecognized addresses to AgentMail.
+
+If you can use an address on a subdomain such as `agents.example.com`, you can leave the primary domain’s routing unchanged.
+
+## Choose an address
+
+Google should recognize existing addresses, like the group `team@example.com`. Choose an unused address for AgentMail. If `support@example.com` already belongs to a Google user, alias or group, Google will keep delivering that mail locally.
+
+You’ll need a Google Workspace administrator and access to DNS, where your domain’s mail settings are published. Review catch-all rules and inactive accounts before changing delivery.
+
+## Register the domain
+
+A mail exchange (MX) record names the server that receives email. When Google MX records already exist, include `allow_conflicting_provider` to register the domain with AgentMail. Use an API key with `domain_create` and replace `example.com` with your own domain.
+
+The following request registers a domain in a US organization. Set `AGENTMAIL_API_KEY` to the key and `AGENTMAIL_DOMAIN` to the domain you administer. For an [EU organization](/advanced/eu-region), use its regional API host and client settings.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+body=$(jq -n --arg domain "${AGENTMAIL_DOMAIN:?Set a domain you administer}" '{"domain":$domain,"inbound_enabled":true,
+  "allow_conflicting_provider":true}')
+agentmail domains create --format raw \
+  --json "$body" |
+  jq -r '{domain_id, status}'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+body=$(jq -n --arg domain "${AGENTMAIL_DOMAIN:?Set a domain you administer}" '{"domain":$domain,"inbound_enabled":true,
+  "allow_conflicting_provider":true}')
+curl -fsS -X POST "https://api.agentmail.to/v0/domains" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body" |
+  jq -r '{domain_id, status}'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const domain = process.env.AGENTMAIL_DOMAIN;
+if (!domain) throw new Error("Missing input");
+const client = new AgentMailClient();
+const registered = await client.domains.create({
+  domain, inboundEnabled: true, allowConflictingProvider: true,
+});
+console.log(registered.domainId, registered.status);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+domain = os.environ["AGENTMAIL_DOMAIN"]
+if not domain:
+    raise ValueError("Missing input")
+client = AgentMail()
+registered = client.domains.create(
+    domain=domain, inbound_enabled=True, allow_conflicting_provider=True,
+)
+print(registered.domain_id, registered.status)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	domain := os.Getenv("AGENTMAIL_DOMAIN")
+	if domain == "" {
+		panic("Missing input")
+	}
+	input, err := json.Marshal(map[string]interface{}{"domain": domain, "inbound_enabled": true, "allow_conflicting_provider": true})
+	if err != nil {
+		panic(err)
+	}
+	endpoint := "https://api.agentmail.to/v0/domains"
+	req, err := http.NewRequest("POST", endpoint, strings.NewReader(string(input)))
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		ID     string `json:"domain_id"`
+		Status string
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	fmt.Println(result.ID, result.Status)
+}
+```
+
+</CodeGroup>
+
+Check the returned domain ID and status. Registration alone doesn’t route incoming mail. Google still needs a rule that selects recipients by address.
+
+Preserve Google's preferred MX records and priorities. A lower priority number takes precedence. Follow the [domain setup instructions](/advanced/custom-domains#register-a-custom-domain) using the records AgentMail returns for your region. These include DKIM, which lets recipients verify a domain's signature, and a separate mail subdomain for delivery feedback.
+
+## Route unrecognized addresses
+
+Once AgentMail verifies the domain, create the `support@example.com` inbox there. Google's rule forwards mail to an existing inbox. It won't create the inbox for you.
+
+In the Google Admin console, open **Apps** > **Google Workspace** > **Gmail**. Follow Google's [split delivery instructions](https://knowledge.workspace.google.com/admin/gmail/advanced/send-email-to-2-email-systems-with-split-delivery).
+
+1. Under **Hosts**, add a single host named **AgentMail**. Use the receiving server from your domain's regional MX records on port 25. Leave [Perform MX lookup on host](https://knowledge.workspace.google.com/admin/gmail/advanced/add-mail-servers-for-gmail-email-routing) unchecked because you're entering the server hostname. The feedback server handles delivery reports and is the wrong destination for support requests.
+2. Under **Routing**, add a rule for **Inbound messages** and **Internal inbound messages** so it covers both external customers and staff. Choose **Modify message** and **Change route** to the AgentMail host.
+3. Choose **All inactive and unrecognized accounts** and **Archive accounts with assigned delegate**. Leave **Active user account** and **Group account** unchecked. Review which inactive and archived addresses the rule affects before saving.
+
+## Check delivery
+
+Use approved test mail from inside and outside the organization. Check that mail for `support@example.com` reaches AgentMail once and mail for `team@example.com` still reaches the Google group. If an existing user is affected, disable the new rule and review its scope.

@@ -1,0 +1,34 @@
+---
+title: "Frequently asked questions and support"
+description: "Get an agent receiving mail and find help when a message goes missing."
+---
+
+AgentMail gives your application an inbox with its own email address. You can read mail through the API and decide whether the agent should prepare a reply or ask a person for help.
+
+## What can an agent do with its inbox?
+
+The inbox keeps related messages together in a conversation called a thread. When someone replies with a short answer, your agent can look up the original question.
+
+Use the [Quickstart](/quickstart) to create an inbox from an application. If an agent is signing itself up, follow [agent onboarding](/agent-onboarding). Check the [plan catalog](https://api.agentmail.to/billing/catalog) before creating more inboxes. You can use your own domain for the address. The recipient’s mail app controls the sender picture.
+
+## How should I process incoming mail?
+
+If your server accepts HTTPS requests, a [webhook](/advanced/webhooks) can notify it when mail arrives. If your program runs on a schedule, a polling webhook queues the notifications between runs.
+
+Use the inbox and message IDs from the notification to read the full email. For replies, AgentMail also provides the latest text separately from quoted history.
+
+If the notification never arrives, check the inbox directly. Finding the message there tells you to investigate the subscription or your receiver. If the inbox is empty, check the address, the inbox’s status and any filters hiding messages.
+
+## Can I send cold outreach?
+
+No. Use AgentMail for people who expect the message, such as someone who requested support. Don’t contact scraped or purchased lists. Honor opt-outs immediately and stop on complaints. See the [terms](https://www.agentmail.to/legal/terms).
+
+## Contact support
+
+Check [service status](https://status.agentmail.to). For a claim or billing problem, confirm which organization owns the inbox. For an API failure, note the HTTP method, route without private IDs, time in UTC, status code and any request ID.
+
+Contact [AgentMail support](mailto:support@agentmail.cc) with the organization ID and those details. Leave out credentials, message content, payment details and signed URLs. Report public SDK issues without private data on GitHub.
+
+## Try an inbound agent
+
+Use a test inbox and a synthetic request. Check that the draft answers the question in the same conversation and stays unsent until someone approves it. For introductions, check who should be connected. For scheduling, compare the requested time with the inbox’s calendar. Leave hiring decisions to a person.

@@ -1,0 +1,134 @@
+---
+title: "Smart labels (Labs)"
+description: "Sort incoming mail by its content, even when the subject line gives little away."
+---
+
+Give AgentMail a yes-or-no question and a label to apply when the answer is yes. Your application can then filter incoming mail by that label.
+
+## Define a label
+
+For invoices, ask whether the message contains an invoice. Choose a threshold, the minimum score that adds the label. Use the result to route mail for review. It can’t authorize a payment.
+
+Smart labels are a US Labs feature. Ask an administrator of your verified organization to enable **Labs** in [Console](https://console.agentmail.to). Your inbox key needs `inbox_read` to inspect rules and `inbox_update` to change them.
+
+Use `GET https://api.agentmail.to/v0/inboxes/{inbox_id}/smart-labels` and check the local rules and any `inherited` definitions. **Updating replaces all rules defined on that inbox.** Use a test inbox with no local rules or include every rule you want to keep. Set `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX_ID` on your server.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+body='{"smart_labels":[{"name":"invoice",
+  "description":"Does this email contain an invoice?",
+  "threshold":0.9}]}'
+agentmail inboxes smart-labels update --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --json "$body" |
+  jq -r '.smart_labels[].name'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+body='{"smart_labels":[{"name":"invoice",
+  "description":"Does this email contain an invoice?",
+  "threshold":0.9}]}'
+curl -fsS -X PUT "https://api.agentmail.to/v0/inboxes/$inbox/smart-labels" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body" |
+  jq -r '.smart_labels[].name'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const client = new AgentMailClient();
+const rules = await client.inboxes.smartLabels.update(inbox, {
+  smartLabels: [{
+    name: "invoice", description: "Does this email contain an invoice?", threshold: 0.9,
+  }],
+});
+console.log(rules.smartLabels.map(rule => rule.name));
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+from agentmail.smart_labels import SmartLabelInput
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+client = AgentMail()
+rules = client.inboxes.smart_labels.update(inbox, smart_labels=[
+    SmartLabelInput(name="invoice", threshold=0.9,
+                    description="Does this email contain an invoice?"),
+])
+print([rule.name for rule in rules.smart_labels])
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	if inbox == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/smart-labels"
+	req, err := http.NewRequest("PUT", endpoint, strings.NewReader(`{"smart_labels":[{"name":"invoice",
+      "description":"Does this email contain an invoice?",
+      "threshold":0.9}]}`))
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Labels []struct{ Name string } `json:"smart_labels"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	for _, label := range result.Labels {
+		fmt.Println(label.Name)
+	}
+}
+```
+
+</CodeGroup>
+
+The updated rule list should include `invoice`.
+
+## Check the result
+
+[Read a new incoming message](/core/receive#read-one-message-in-full) and look for the invoice question's score in `smart_label_scores`. A score of `0.92` meets the `0.9` threshold, so `invoice` should appear in `labels`. A score of `0.75` falls below it.
+
+If the score is missing, check the message again in case scoring was slow. Changing the definition won't reclassify older mail. Use [label filters](/extras/labels-and-system-labels) to find new matches.
+
+## Share a rule across inboxes
+
+A pod groups inboxes for one customer. To share rules, use `https://api.agentmail.to/v0/pods/{pod_id}/smart-labels` for a pod or `https://api.agentmail.to/v0/smart-labels` for the organization. Both require `pod_read` for reads and `pod_update` for changes within scope.
+
+Rules with different names apply together. If two rules are named `invoice`, the inbox definition takes precedence over its pod's, and the pod's takes precedence over the organization's. A `DELETE` removes the definitions at the level you choose. Read the inbox rules again afterward because an inherited invoice rule may now apply.

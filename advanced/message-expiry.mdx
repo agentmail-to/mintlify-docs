@@ -1,0 +1,24 @@
+---
+title: "Message expiry"
+description: "Limit access to the last 24 hours of email across your organization."
+---
+
+AgentMail can stop giving your applications access to a message 24 hours after AgentMail records it. This optional policy applies to every inbox in your organization. Copies your application saved elsewhere can remain accessible.
+
+## Before activation
+
+Ask [AgentMail](https://www.agentmail.to/enterprise) to confirm early access and the activation time. **Existing messages older than 24 hours can become inaccessible as soon as the policy takes effect.**
+
+Review pending replies, forwards and [scheduled drafts](/core/send#schedule-an-email-with-a-draft) that rely on earlier mail. Measure the 24 hours from `created_at`, when AgentMail recorded the source message. A label change or the sender’s date won’t reset the clock.
+
+For example, a message created at 9 AM UTC on Monday expires at 9 AM UTC on Tuesday. A reply scheduled an hour later can fail if it needs the original. Resolve that conflict before the reply runs. If it already ran, check `send_status` and the conversation before rescheduling. Disabling expiry won’t replay failed sends.
+
+## Handle missing messages
+
+If a message disappears from a conversation, compare its age with the access window. A direct read may return `404` or a content link may return `403`. Also check the key’s [scope and label permissions](/advanced/permissions#label-visibility). The status code alone doesn’t identify the cause.
+
+An empty page of search or list results can still have a `next_page_token`. Pass that value as `page_token` with the same filters until there’s no token left. For batch requests, compare the returned IDs with the ones you requested. A thread can disappear when all its messages expire.
+
+## Check for copies outside the inbox
+
+Review retention separately for downloaded files, drafts, logs and external indexes. Previously issued links and queued webhook notifications may still contain or allow access to message content.

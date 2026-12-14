@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with Claude Code"
 sidebarTitle: "Claude Code"
-description: Use the AgentMail MCP server directly in Claude Code to send and receive emails
+description: "Send email and check for replies from your terminal with Claude Code."
 icon: "/images/logos/claude.svg"
 ---
 
@@ -9,16 +9,16 @@ icon: "/images/logos/claude.svg"
 
 
 <img src="/images/banners/integration-claude-code.svg" alt="" noZoom />
-[Claude Code](https://claude.com/claude-code) is Anthropic's terminal coding agent. Add the hosted AgentMail MCP server with one command and it gets an email inbox of its own to send, receive, and reply from.
+Ask [Claude Code](https://claude.com/claude-code) to create an email address and send you a test message. AgentMail hosts the inbox and gives Claude Code tools to read and answer mail there. You add those tools with one command using the Model Context Protocol (MCP).
 
 ## What you will need
 
-- Claude Code.
+- Claude Code (the commands below use version 2.1.346).
 - An AgentMail API key, if you connect with a key. [Generate one here](https://console.agentmail.to/dashboard/api-keys).
 
 ## Add the MCP server
 
-Register the server with an API key sent as a header:
+Set `AGENTMAIL_API_KEY` in the shell where you run this command. Claude Code registers the server with the key in a header:
 
 ```bash
 claude mcp add --transport http agentmail https://mcp.agentmail.to/mcp \
@@ -54,11 +54,11 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 
 # Connect Claude Code to AgentMail
 
-Add AgentMail's hosted MCP server to Claude Code with `claude mcp add`. It gets `@agentmail.to` inboxes to send, receive, and reply from, authenticated by an API key header or an OAuth sign-in.
+Create an `@agentmail.to` inbox from Claude Code and use it to send, read and reply to email. Register AgentMail's hosted MCP server with `claude mcp add` (Claude Code 2.1.346). Authenticate with an API key header or an OAuth sign-in.
 
 ## Do this
 
-1. Register the server with an API key from `https://console.agentmail.to/dashboard/api-keys`:
+1. Set `AGENTMAIL_API_KEY` in your shell to the key from `https://console.agentmail.to/dashboard/api-keys`, then register the server:
 
 ```bash
 claude mcp add --transport http agentmail https://mcp.agentmail.to/mcp \
@@ -78,7 +78,9 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 - The endpoint is exactly `https://mcp.agentmail.to/mcp`. Full tool catalog and OAuth details: [MCP and Skills](/integrations/mcp-and-skills).
 - Creating an inbox without a username lets AgentMail generate an available one. A taken username makes `create_inbox` return `403` with up to 3 available variants in `suggestions`.
 
-## Not supported
+<span id="not-supported" />
+
+## Requirements
 
 - The API-key path needs a valid key. To connect without one, drop `--header` and use the OAuth sign-in.
 

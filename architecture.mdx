@@ -1,6 +1,6 @@
 ---
 title: Architecture
-description: What the resources are, how the organization, pod, and inbox hierarchy fits together, and how a key's scope shapes requests.
+description: Decide which inboxes each agent can access and what it can do with the mail in them.
 ---
 
 <Visibility for="humans">
@@ -8,16 +8,17 @@ description: What the resources are, how the organization, pod, and inbox hierar
 
 <img src="/images/banners/start-architecture.svg" alt="" noZoom />
 
-Everything you create or work with through AgentMail is a resource:
+AgentMail lets you group email inboxes by customer in a single account. You can give an agent an API key that works for one inbox, a group of inboxes, or the whole account. The key’s permissions determine whether the agent can read mail, send it, or both.
 
 - **Organization**: your account. Everything you create belongs to it.
-- **Pod**: a compartment inside the organization and the boundary between tenants.
+- **Pod**: a compartment inside the organization. Use a separate pod and scoped key for each tenant.
 - **Inbox**: an email address your agent sends and receives from. Day to day you work almost entirely with inboxes.
+- **Draft**: an unsent email with its own `draft_id`. You can [edit or schedule it](/core/send#schedule-an-email-with-a-draft) before it goes out.
 - **Message**: one email, sent or received.
 - **Thread**: a conversation: its messages in order, assembled by AgentMail from reply headers.
 - **Label**: a tag on mail: yours to define, or a system label such as `sent`, `received`, or `bounced`.
 - **Domain**: a custom domain you verify so your inboxes can use its addresses.
-- **Webhook**: an HTTPS endpoint AgentMail calls when events happen.
+- **Webhook**: a subscription to events. With an [HTTP webhook](/advanced/webhooks), AgentMail sends signed requests to your HTTPS endpoint. With a [polling webhook](/api-reference/webhooks/polling/create), your agent uses a token to read queued events.
 - **List**: an allow or block list of senders and recipients.
 - **API key**: the credential your requests authenticate with, scoped to one place in the hierarchy.
 
@@ -34,23 +35,24 @@ flowchart TD
     pod --> i1["Inbox: support agent"]
     pod --> i2["Inbox: outreach agent"]
     i1 --> th2["Thread"]
+    i1 --> d1["Draft"]
     i1 --> th1["Thread"]
     th1 --> m1["Message"]
     th1 --> m2["Message"]
     m1 <-.- lbl["Label"]
 ```
 
-Webhooks, lists, and API keys cover exactly the scope you attach them to: the organization covers every inbox, a pod or inbox covers only itself. When list entries at several scopes match the same address, the most specific entry wins.
+You can attach webhooks, lists, and API keys to the organization, a pod, or an inbox. For example, you can narrow an organization webhook to [specific pods or inboxes](/advanced/webhooks#scope-a-webhook-to-a-pod-or-inbox). When list entries at several scopes match the same address, the most specific entry wins.
 
 ## Keys and scopes
 
-Every API key is scoped to the organization, one pod, or one inbox. Most integrations use a pod-scoped key.
+Scope tells you where a key works (the organization, one pod, or one inbox). Permissions tell you what it can do there. For example, a pod key with only `inbox_read` and `message_read` lets a worker read inbox details, messages and threads in that pod. Keep the key that provisions pods and creates keys on your server.
 
-The scope decides the shape of your requests. Pod- and inbox-scoped keys already know their pod, so they never name one. An organization-scoped key can reach several pods, so its requests for pod-level resources must say which. Here is the same operation, listing a pod's inboxes, under each kind of key:
+To list one pod's inboxes, use the path that matches your key:
 
 <CodeGroup>
 
-```bash Pod- or inbox-scoped key
+```bash Pod-scoped key
 curl "https://api.agentmail.to/v0/inboxes" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
@@ -62,16 +64,20 @@ curl "https://api.agentmail.to/v0/pods/<pod_id>/inboxes" \
 
 </CodeGroup>
 
-Requests never name the organization, because the key identifies it. Swapping between pod- and organization-scoped keys means changing the paths to match.
+With an inbox key, use `GET /v0/inboxes/{inbox_id}` for that inbox's details. Use the ID from your tenant records and check it against the key's scope.
 
-A key can ask what it is allowed to act on, which lets each agent holding a scoped key discover its own boundary at runtime:
+To check the credential your worker is using, call `/auth/me`:
 
 ```bash
 curl "https://api.agentmail.to/v0/auth/me" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-The response's `scope_type` (`organization`, `pod`, or `inbox`) tells you which request shape to use, and `scope_id` names the level it covers.
+The response's `scope_type` (`organization`, `pod`, or `inbox`) and `scope_id` identify the scope. The response doesn't list permissions.
+
+<span id="agent-armor" />
+
+Set `permissions` when you create a worker key. Only actions you set to `true` are included, and a child key can't exceed its parent's grants. A registered public key inherits the registering key's permissions by default. A new bearer key without a permissions object has broad access, including `app_connect`, with exceptions. For example, you must explicitly grant [`agent_armor_release`](/advanced/permissions#agent-armor). To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
 
 ## Next Steps
 
@@ -94,7 +100,7 @@ Every AgentMail resource sits in an organization, pod, inbox hierarchy, and a ke
 
 ## Do this
 
-Ask what the key you hold can act on:
+Check the credential's identity and scope. Compare them with the expected tenant before processing mail:
 
 ```bash
 curl "https://api.agentmail.to/v0/auth/me" \
@@ -113,7 +119,7 @@ A pod-scoped key to a Default Pod (whose `pod_id` always equals the `organizatio
 }
 ```
 
-- `scope_type`: `organization`, `pod`, or `inbox`. An organization-scoped key needs a `/pods/{pod_id}` path segment for pod-level resources, a pod- or inbox-scoped key does not.
+- `scope_type`: `organization`, `pod`, or `inbox`.
 - `scope_id`: the ID for the level named by `scope_type`.
 - `organization_id`: the key's organization. Always present.
 - `pod_id`: present for pod- and inbox-scoped keys.
@@ -122,30 +128,37 @@ A pod-scoped key to a Default Pod (whose `pod_id` always equals the `organizatio
 
 ## Facts
 
-- The resource kinds: organization, pod, inbox, message, thread, label, domain, webhook, list, API key. Every resource has exactly one place in the hierarchy.
-- A draft is not a separate resource kind. It is an unsent message.
+- The resource kinds: organization, pod, inbox, draft, message, thread, label, domain, webhook, list, API key. Every resource has exactly one place in the hierarchy.
+- A draft belongs to an inbox and has its own `draft_id`. [Sending the draft](/api-reference/inboxes/drafts/send) returns a `message_id` and a `thread_id`.
 - An organization is the account. Every resource belongs to an organization, and every API key is tied to exactly one organization.
-- A pod is a compartment inside the organization and the boundary between tenants.
-- Every organization starts with a pod named Default Pod, whose `pod_id` equals the `organization_id`. New inboxes land in Default Pod unless created in another pod.
+- A pod is a compartment inside the organization. Use a separate pod and scoped key for each tenant.
+- Every organization starts with a pod named Default Pod, whose `pod_id` equals the `organization_id`. When provisioning for a tenant, specify its pod with your organization key.
 - An inbox is an email address the agent sends and receives from. An inbox belongs to exactly one pod.
 - Messages and threads always belong to one inbox.
-- Threads and unsent drafts can be listed across a pod or the whole organization in one call.
+- You can list threads and unsent drafts across a pod or the whole organization, one page at a time.
 - A thread is the conversation AgentMail assembles from reply headers, and it carries the combined labels of its messages, so label filters work on threads too.
 - Labels attach to individual messages. System labels include `sent`, `received`, and `bounced`.
 - A domain attaches to the organization or to one pod.
-- Webhooks, lists, and API keys attach to the organization, one pod, or one inbox, and cover exactly that scope.
+- Webhooks, lists, and API keys attach to the organization, one pod, or one inbox. An organization webhook can filter by `pod_ids` or `inbox_ids`.
+- Verify HTTP deliveries with the webhook's signing `secret`. Use a polling webhook's `token` to read queued events.
 - Lists are allow or block lists of senders and recipients, kept separately for sending, receiving, and replying.
 - When list entries at several scopes match the same address, the most specific entry wins.
-- Every API key is scoped to the organization, one pod, or one inbox. Most integrations use a pod-scoped key.
+
+### Keys and scopes
+
+- Keep the provisioning key on your server. Set `permissions` on worker keys. Only `true` entries are granted within scope and within the parent's permissions. For inbox details and mail (including threads), use `inbox_read` and `message_read`.
+- The key identifies the organization for these requests. `GET /v0/auth/me` doesn't list grants. A registered public key inherits the registering key's permissions by default. A bearer key without `permissions` has broad access, including `app_connect`. `agent_armor_release` requires an explicit grant. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
 - A pod-scoped key selects one pod, and requests with a pod-scoped key omit the `/pods/{pod_id}` path segment: `GET /v0/inboxes` lists the pod's inboxes.
-- An inbox-scoped key also resolves its pod without a `/pods/{pod_id}` path segment.
-- An organization-scoped key can access multiple pods, and requests for pod-level resources include the segment: `GET /v0/pods/{pod_id}/inboxes`.
+- With an inbox key, read that inbox's details at `GET /v0/inboxes/{inbox_id}`.
+- With an organization key, list a specific pod's inboxes at `GET /v0/pods/{pod_id}/inboxes`.
 
 ## Not supported
 
-- Request paths never include an organization segment. The API key identifies the organization.
-- Requests made with a pod-scoped or inbox-scoped key must not include `/pods/{pod_id}`. Path shape must match the key's scope, so swapping between pod- and organization-scoped keys means changing the paths.
-- Default Pod cannot be deleted.
+- The Default Pod cannot be deleted.
+
+## Good to know
+
+- To find an inbox key's scope, call `GET /v0/auth/me`. Don't use a pod-wide listing for this.
 
 ## Verify
 

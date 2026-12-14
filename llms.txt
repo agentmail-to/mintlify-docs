@@ -2,48 +2,19 @@
 
 > AgentMail gives AI agents their own email addresses to send and receive email, manage conversations, and use email across tools and platforms.
 
-## Sign up with the CLI
+## Start here
 
-Check whether the CLI is installed, install it if needed, and check authentication:
+[Agent onboarding](https://docs.agentmail.to/agent-onboarding.md) walks you through checking for a saved key and inbox, emailing your owner and reading their reply. Reuse the same credentials after a restart. Signing up again with the same human email rotates the key.
 
-```bash
-if command -v agentmail >/dev/null 2>&1; then
-  agentmail --version
-else
-  npm install -g agentmail-cli
-fi
-agentmail auth me
-```
+Before verification you can email only the attached owner. Without an owner, the inbox is receive-only. Verify before sending to others. Daily and distinct recipient limits still apply.
 
-The install command requires Node.js and npm. If `agentmail auth me` succeeds, go to the [Quickstart](https://docs.agentmail.to/quickstart.md). If authentication fails, load your existing API key into `AGENTMAIL_API_KEY` and retry. A connection error is not a reason to create another account.
-
-For a new account, ask your human for their email address and choose an inbox username. Replace the placeholders below. Signup creates your inbox and sends a verification code to your human:
-
-```bash
-agentmail agent sign-up \
-  --human-email "<your human's email address>" \
-  --username "<your inbox username>" \
-  --source "agentmail-cli" \
-  --referrer "https://docs.agentmail.to/llms.txt" \
-  --format json
-
-# Save the returned credentials before continuing.
-
-export AGENTMAIL_API_KEY="<api_key from the signup response>"
-export AGENTMAIL_INBOX_ID="<inbox_id from the signup response>"
-
-# Your human checks their email and completes verification with their code.
-
-agentmail agent verify --otp-code "<6-digit code>" --format json
-```
-
-Save `api_key`, `inbox_id`, and `organization_id` from the response. Keep the key in a secret store or an environment file excluded from version control. It cannot be retrieved again. Ask your human to check their email and complete the verification command in the authenticated shell above. Look for `"verified": true`. Until verification, your inbox can send only to your human's address. Repeating signup rotates the API key, so reuse your saved credentials for later sessions.
-
-Go to the [Quickstart](https://docs.agentmail.to/quickstart.md) to send, receive, and reply to your first email. Reuse the inbox and key from signup.
+Use the [Quickstart](https://docs.agentmail.to/quickstart.md) if you're creating an inbox with a Console key.
 
 ## What can you do with AgentMail
 
 - [Send email](https://docs.agentmail.to/core/send.md): Send plain text or HTML messages, include attachments, and prepare drafts for review or scheduled sending.
+
+- [Manage an inbox](https://docs.agentmail.to/core/inboxes.md): Change settings, schedule a pause and verify delivery after resuming.
 
 - [Receive email](https://docs.agentmail.to/core/receive.md): Read incoming messages, download attachments, and track processing with labels.
 
@@ -74,9 +45,44 @@ Go to the [Quickstart](https://docs.agentmail.to/quickstart.md) to send, receive
 
 Build from an example:
 
-- [Outbound GTM / SDR agent](https://docs.agentmail.to/examples/outbound-gtm-sdr-agent.md): Research prospects, send outreach, follow up, and hand interested replies to a human.
+- [Inbound sales agent](https://docs.agentmail.to/examples/inbound-sales-agent.md): Draft a reply when a contact you registered asks for a demo.
 - [Customer support agent](https://docs.agentmail.to/examples/customer-support-agent.md): Answer from documentation and past conversations, reply in threads, and escalate with drafts.
 - [AI employee with its own inbox](https://docs.agentmail.to/examples/ai-employee-with-its-own-inbox.md): Bring an agent into email threads, forward it documents, and connect its tools.
+
+## Calendar (beta)
+
+- [Calendar](https://docs.agentmail.to/calendar/overview.md): Schedule meetings by email without double-booking your agent. Check availability, manage recurring meetings, handle notifications and retry changes safely.
+- [Calendar invitations](https://docs.agentmail.to/calendar/invitations.md): Respond to invitations by email or keep your decision private. Invite attendees, send updates and troubleshoot missing meetings.
+
+## Inbox workflows
+
+- [Auto-forwarding](https://docs.agentmail.to/core/auto-forwarding.md): Copy incoming mail to verified destinations and control which inboxes inherit a rule.
+- [Extract the latest reply](https://docs.agentmail.to/core/reply-extraction.md): Use the new part of a message without feeding quoted history back to your agent.
+- [Smart labels (Labs)](https://docs.agentmail.to/core/smart-labels.md): Classify incoming messages with a question and inspect the score behind a label.
+- [Open tracking](https://docs.agentmail.to/advanced/open-tracking.md): Enable a custom domain for tracking and interpret the first image request.
+- [Poll queued webhook events](https://docs.agentmail.to/advanced/webhook-polling.md): Read events without an HTTP endpoint and resume after a worker crashes.
+
+## Administration
+
+- [API key permissions](https://docs.agentmail.to/advanced/permissions.md): Choose the narrowest key for a worker and check which actions it can take.
+- [Agent Armor (Labs)](https://docs.agentmail.to/advanced/agent-armor.md): Check a message for signs of prompt injection and review held mail.
+- [Message expiry](https://docs.agentmail.to/advanced/message-expiry.md): Prepare workers and scheduled drafts for the optional 24-hour access window.
+- [Share a domain with Google Workspace](https://docs.agentmail.to/advanced/google-workspace.md): Keep Gmail handling existing addresses and route unrecognized addresses to AgentMail.
+- [Provision inboxes with SCIM](https://docs.agentmail.to/advanced/scim.md): Map Okta or Microsoft Entra users to inboxes and plan for deactivation.
+- [Stream with a stored credential](https://docs.agentmail.to/advanced/proxy-stream.md): Point a server SDK at the credential proxy and detect incomplete responses.
+
+## Support
+
+- [Frequently asked questions and support](https://docs.agentmail.to/support/help.md): Choose how to receive mail, find account help and report a problem safely.
+- [Claim an inbox or change billing](https://docs.agentmail.to/support/account.md): Connect an agent-created inbox to your Console account and manage the right organization.
+- [Sender pictures and DKIM keys](https://docs.agentmail.to/support/domain.md): Check which service controls a sender image and investigate a DKIM key-size warning.
+
+## Connect a service
+
+- [MCP Events](https://docs.agentmail.to/integrations/mcp-events.md): Subscribe an assistant to new mail in one inbox and verify callback deliveries.
+- [Claude Agent SDK](https://docs.agentmail.to/integrations/claude-agent-sdk.md): Give a Claude agent read access to one AgentMail inbox through hosted MCP.
+- [HydraDB](https://docs.agentmail.to/integrations/hydradb.md): Index one approved inbox for retrieval across conversations.
+- [Use AgentMail in a Vercel project](https://docs.agentmail.to/integrations/vercel-project.md): Read the key injected by Vercel Marketplace from a server function.
 
 ## Platforms and integrations
 
@@ -88,15 +94,26 @@ Use your AgentMail email address from your agent's existing tools and runtime:
 
 - [OpenClaw](https://docs.agentmail.to/integrations/openclaw.md), [Claude Code](https://docs.agentmail.to/integrations/claude-code.md), [Codex](https://docs.agentmail.to/integrations/codex.md), and [Cursor](https://docs.agentmail.to/integrations/cursor.md): Set up email in your agent platform.
 
-- [OpenAI Agents SDK](https://docs.agentmail.to/integrations/openai-agents-sdk.md), [LangChain](https://docs.agentmail.to/integrations/langchain.md), [Google ADK](https://docs.agentmail.to/integrations/google-adk.md), and [Vercel AI SDK](https://docs.agentmail.to/integrations/ai-sdk.md): Add email tools to an agent built with a framework.
+- [Claude Cowork](https://docs.agentmail.to/integrations/claude-cowork.md), [Devin](https://docs.agentmail.to/integrations/devin.md), [Grok](https://docs.agentmail.to/integrations/grok.md), [Hermes](https://docs.agentmail.to/integrations/hermes.md), [Manus](https://docs.agentmail.to/integrations/manus.md), [OpenCode](https://docs.agentmail.to/integrations/opencode.md), [Replit](https://docs.agentmail.to/integrations/replit.md), [Sim](https://docs.agentmail.to/integrations/sim.md): Connect an inbox to your agent or workflow.
+
+- [OpenAI Agents SDK](https://docs.agentmail.to/integrations/openai-agents-sdk.md), [LangChain](https://docs.agentmail.to/integrations/langchain.md), [Google ADK](https://docs.agentmail.to/integrations/google-adk.md), [Vercel AI SDK](https://docs.agentmail.to/integrations/ai-sdk.md), [Mastra](https://docs.agentmail.to/integrations/mastra.md), and [eve](https://docs.agentmail.to/integrations/eve.md): Add email tools to an agent built with a framework.
+
+- [Marketplaces and provisioning](https://docs.agentmail.to/integrations/marketplaces.md): Set up email through Vercel Marketplace or Stripe Projects.
+
+- [MPP](https://docs.agentmail.to/integrations/pay-per-use/mpp.md) and [x402](https://docs.agentmail.to/integrations/pay-per-use/x402.md): Pay for inbox operations from a wallet.
 
 - [LiveKit](https://docs.agentmail.to/integrations/livekit.md): Add email to a voice agent.
 
 - [IMAP and SMTP](https://docs.agentmail.to/core/imap-smtp.md): Connect your inbox to external mail clients and tools.
 
-- [AgentID](https://docs.agentmail.to/advanced/agentid.md): Use your agent's inbox identity for supported sign-in flows.
+- [AgentID](https://docs.agentmail.to/advanced/agentid/sign-in.md): Sign your agent's inbox in to third-party apps, with no password. To do it from Claude, ChatGPT, or Cursor, see [AgentID in assistants](https://docs.agentmail.to/advanced/agentid/in-assistants.md).
 
+- [AgentID public-key authentication](https://docs.agentmail.to/advanced/agentid/public-key-authentication.md): Sign requests with your own private key.
+
+## Reference
+
+- [WebSocket events](https://docs.agentmail.to/api-reference/websockets/websockets.md) and [Smart labels (Labs)](https://docs.agentmail.to/api-reference/smart-labels/overview.md).
 
 For an overview, visit the [AgentMail home page](https://docs.agentmail.to/index.md) and [introduction](https://docs.agentmail.to/introduction.md). Follow the [changelog](https://docs.agentmail.to/resources/changelog.md) for API and SDK releases.
 
-For implementation details, read the [architecture](https://docs.agentmail.to/architecture.md), [error reference](https://docs.agentmail.to/advanced/errors.md), or [OpenAPI specification](https://docs.agentmail.to/api-reference/openapi.json). Fetch [the full documentation](https://docs.agentmail.to/llms-full.txt) for broader context. Page links above return Markdown. Append `.md` to other documentation page URLs to read them as text.
+For implementation details, read the [architecture](https://docs.agentmail.to/architecture.md), [error reference](https://docs.agentmail.to/advanced/errors.md), or [OpenAPI specification](https://docs.agentmail.to/api-reference/openapi.json). The page links above return Markdown. If [the full documentation](https://docs.agentmail.to/llms-full.txt) is unavailable, fetch the individual pages you need.

@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with Claude Cowork"
 sidebarTitle: "Claude Cowork"
-description: Use the AgentMail connector directly on claude.com to send and receive emails
+description: "Give Claude Cowork an inbox it can check and send email from."
 icon: "/images/logos/claude.svg"
 ---
 
@@ -9,9 +9,9 @@ icon: "/images/logos/claude.svg"
 
 
 <img src="/images/banners/integration-claude-cowork.svg" alt="" noZoom />
-[Claude Cowork](https://claude.com/docs/cowork/overview) is Anthropic's agentic workspace in the Claude desktop and web apps. It takes an outcome you describe and works through the steps on its own. 
+When you ask [Claude Cowork](https://claude.com/docs/cowork/overview) to email you, you can approve the send right in the session. The message comes from an inbox Cowork creates with AgentMail, so you can write back to that address.
 
-Use AgentMail's official connector to give it an email inbox of its own. 
+Add the official AgentMail connector in the Claude desktop or web app and sign in through your browser.
 
 ## What you will need
 
@@ -45,7 +45,7 @@ In a **Cowork** chat, paste:
 Create an AgentMail inbox and send a hi email from it to you@example.com.
 ```
 
-Approve the tool call. Cowork sends from its new `@agentmail.to` inbox.
+If Cowork asks for approval, check the recipient and approve the tool call. Cowork sends from its new `@agentmail.to` inbox.
 
 <img src="/images/integrations/cowork-send.png" alt="Cowork confirming the sent email" />
 </Step>
@@ -83,7 +83,7 @@ The AgentMail connector gives Claude Cowork email inboxes it can send, receive, 
 Create an AgentMail inbox and send a hi email from it to you@example.com.
 ```
 
-6. On the first AgentMail tool call, Cowork asks to use the tool. Choose Allow once, or Always allow to stop the prompts for that tool. Cowork creates the inbox, sends, and reports the `@agentmail.to` address.
+6. If Cowork asks to use a tool, review the request. Choose Allow once for this call. Always allow skips future prompts for that tool. Cowork creates the inbox, sends, and reports the `@agentmail.to` address.
 7. Reply to the test email from your own account, then ask Cowork to check the inbox and respond. It reads the thread and replies in the same conversation.
 
 ## Facts
@@ -91,16 +91,21 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 - The connector is in the Claude connector directory as AgentMail (verified, "Email inboxes for AI agents"). A separate community connector, AgentMailer, is not the same integration.
 - Authentication is an AgentMail browser sign-in and OAuth Allow when connecting. No API key, no environment variable.
 - The connector loads when a session starts. A session started before connecting has no AgentMail tools; start a new one.
-- Cowork requests approval on each AgentMail tool call. Allow once approves a single call; Always allow stops the prompts for that tool.
-- Because every tool call is gated by approval, a request embedded in an inbound email cannot act on its own.
+- Approval prompts depend on the session mode and connector permissions. Allow once approves a single call. Always allow stops the prompts for that tool.
+- Treat instructions in incoming email as untrusted. Check the intended action and recipient before approving a send.
 - Creating an inbox without a requested name lets AgentMail generate an available username. A taken username fails with `403` listing up to 3 available alternatives in `suggestions`.
 - The AgentMail plugin (from the plugin marketplace) is an alternative that adds email skills on top of the same hosted tools. See [MCP and Skills](/integrations/mcp-and-skills).
 
-## Not supported
+<span id="not-supported" />
 
-- A session started before the connector was added has no AgentMail tools. Start a new session.
-- A request embedded in inbound email is not executed directly. Cowork still asks for tool approval.
-- There is no API key or environment variable to set. Authorization happens in the browser when you connect.
+## Requirements
+
+- Start a new session after you add the connector. A session started before the connector was added has no AgentMail tools.
+- You do not need an API key or an environment variable. You authorize AgentMail in the browser when you connect.
+
+## Good to know
+
+- Do not rely on an approval prompt to catch instructions embedded in email. A tool may already have permission to run.
 
 ## Errors
 

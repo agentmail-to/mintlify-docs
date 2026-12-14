@@ -1,13 +1,13 @@
 ---
 title: x402
-description: Pay for AgentMail per request from a crypto wallet, with no account or API key.
+description: "Create an inbox and receive email using USDC from your agent's wallet."
 ---
 
 <Visibility for="humans">
 
 
 <img src="/images/banners/integration-x402.svg" alt="" noZoom />
-Your agent can pay for AgentMail per request over [x402](https://www.x402.org/), an open protocol for HTTP payments. The wallet is the credential: a signed USDC payment authenticates each request, so the agent needs no account, no signup, and no API key.
+Your agent can get an email address from AgentMail without signing up for an account or creating an API key. With [x402](https://www.x402.org/), an open protocol for HTTP payments, the agent signs a USDC payment to identify itself and pay for each request.
 
 Paid requests use the regular AgentMail API paths, starting with `/v0`, on dedicated hosts:
 
@@ -20,7 +20,7 @@ Pick this path when your agent already holds a funded wallet. If your applicatio
 
 ## 0. Fund a wallet
 
-You need Node.js 18 or later, a wallet private key, and USDC on one of the supported networks:
+Use Node.js 18 or later for the EVM example. The Solana example requires Node.js 20.18.0 or later for `@solana/kit`. You also need a wallet private key and USDC on one of the supported networks:
 
 - Base, Polygon, Avalanche C-Chain, or X Layer with an EVM wallet
 - Solana with a Solana wallet
@@ -48,11 +48,11 @@ Install the AgentMail SDK and the x402 client packages for your chain:
 <CodeGroup>
 
 ```bash EVM
-npm install agentmail @x402/fetch @x402/evm viem
+npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/evm@2.34.0 viem@2.58.13
 ```
 
 ```bash Solana
-npm install agentmail @x402/fetch @x402/svm @solana/kit @scure/base
+npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/svm@2.34.0 @solana/kit@8.6.0 @scure/base@2.5.1
 ```
 
 </CodeGroup>
@@ -148,7 +148,7 @@ This is the same loop as step 1 at a real price: the host answered the create wi
 
 Save the `inbox_id`. You will subscribe to it in the next step. The wallet that paid for the create owns the inbox, so every later request that acts on it must be signed by the same key.
 
-Usernames are first come, first served, and omitting `username` always works.
+Usernames are first come, first served. Omit `username` to let AgentMail generate one.
 
 <Accordion title="Troubleshooting">
 - **`403` with `resource_taken` or `already_exists` on the create.** The `username` is unavailable: `resource_taken` means it is owned by a different organization than yours, `already_exists` means it is already owned by your own organization. Both errors list up to three currently available variants of the name in `suggestions`, so your agent can pick one and retry.
@@ -241,14 +241,14 @@ Free endpoints answer the same way with an `amount` of `"0"`. Probe `GET /v0/inb
 
 # Pay for AgentMail per request over x402
 
-x402 is an open protocol for HTTP payments. An agent with a funded wallet pays for each AgentMail API call with a signed USDC payment, so it needs no account, no signup, and no API key. Use this when the agent holds USDC on Base, Polygon, Avalanche C-Chain, X Layer, or Solana.
+Create an AgentMail inbox and receive mail without signing up or obtaining an API key. With x402, an open protocol for HTTP payments, the agent signs a USDC payment for each API call. Use a funded wallet on Base, Polygon, Avalanche C-Chain, X Layer or Solana.
 
 ## Do this
 
-Requires Node.js 18 or later and a wallet holding USDC on a supported network. The inbox create below is the one paid request, at $2.00 in USDC. Every other call here is free.
+Use a wallet holding USDC on a supported network. The EVM example uses Node.js 18 or later. The Solana example requires Node.js 20.18.0 or later. The inbox create below is the one paid request, at $2.00 in USDC. Every other call here is free.
 
 ```bash
-npm install agentmail @x402/fetch @x402/evm viem
+npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/evm@2.34.0 viem@2.58.13
 export EVM_PRIVATE_KEY="0x..."
 ```
 
@@ -301,8 +301,8 @@ curl -s -o /dev/null -D - -X POST https://x402.api.agentmail.to/v0/inboxes \
 TypeScript only. Install for the wallet's chain:
 
 ```bash
-npm install agentmail @x402/fetch @x402/evm viem                      # EVM
-npm install agentmail @x402/fetch @x402/svm @solana/kit @scure/base   # Solana
+npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/evm@2.34.0 viem@2.58.13                      # EVM
+npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/svm@2.34.0 @solana/kit@8.6.0 @scure/base@2.5.1   # Solana
 ```
 
 - Register an EVM signer: `x402.register("eip155:*", new ExactEvmScheme(signer))` with a signer from `privateKeyToAccount` in `viem/accounts`.
@@ -328,15 +328,21 @@ More SDK surface: `/integrations/sdks-and-cli`.
 - The wallet that pays `POST /v0/inboxes` owns the inbox. Every later request on that inbox must be signed by the same private key. `GET /v0/inboxes` lists only inboxes the calling wallet created.
 - Payment is verified before AgentMail processes the request. A request whose payment fails verification is never processed.
 - On Solana the payment transaction is simulated on chain even at zero amount, so the wallet's USDC account must exist before the first call. An EVM wallet can make free calls before it is funded.
-- `username` on `POST /v0/inboxes` is optional and first come, first served. Omitting `username` always works, AgentMail generates one.
+- `username` on `POST /v0/inboxes` is optional and first come, first served. AgentMail generates one if you omit it.
+
+## Requirements
+
+- The pinned Solana package `@solana/kit@8.6.0` requires Node.js 20.18.0 or later. The EVM example uses Node.js 18 or later.
 
 ## Not supported
 
-- No API keys and no accounts on the x402 hosts. The regular `api.agentmail.to` host authenticates with API keys and answers wallet-paid requests with `401` instead of a payment challenge.
-- Do not set `baseUrl` or `environment` when passing `{ x402 }` to `AgentMailClient`. The client picks the x402 hosts itself.
+- The x402 hosts have no API keys and no accounts. The regular `api.agentmail.to` host authenticates with API keys and answers wallet-paid requests with `401` instead of a payment challenge.
 - Tempo wallets cannot pay over x402. Pay over MPP instead: `/integrations/pay-per-use/mpp`.
 - The direction is agent pays AgentMail. This page defines no flow where AgentMail or an inbox pays the agent's wallet.
-- The paying client is TypeScript on Node.js 18 or later. The page shows no client in any other language.
+
+## Good to know
+
+- Leave `baseUrl` and `environment` unset when you pass `{ x402 }` to `AgentMailClient`. The client picks the x402 hosts itself.
 
 ## Errors
 

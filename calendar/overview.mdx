@@ -1,0 +1,516 @@
+---
+title: "Calendar"
+description: "Schedule meetings by email without double-booking your agent."
+---
+
+Every AgentMail inbox comes with a calendar. When someone sends a supported invitation to that address, AgentMail adds the meeting to the calendar. Your agent can check for conflicts before it accepts or declines.
+
+<span id="choose-a-calendar-operation" />
+
+## Check availability
+
+The agenda lists the events scheduled during a proposed meeting, including any that started earlier. If the invitation already appears there, exclude its own `event_id` when checking for conflicts.
+
+### Permissions
+
+Calendar is in beta for US inboxes and unavailable in the EU region. Use a [US inbox and API key](/quickstart) with `calendar_event_read`. Grant create, update or delete access only for actions your agent needs.
+
+Set `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX_ID` for a test inbox. Choose one tab and append the steps you want to run to the same file, in order.
+
+<CodeGroup>
+
+```bash CLI
+# Bash with jq and agentmail-cli@1.10.3 (Calendar is pre-release)
+set -euo pipefail
+inbox=$AGENTMAIL_INBOX_ID
+```
+
+```bash API
+# Bash with curl and jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+calendar="https://api.agentmail.to/v0/inboxes/$inbox/calendar"
+auth="Authorization: Bearer $AGENTMAIL_API_KEY"
+```
+
+```typescript TypeScript
+// TypeScript with Bun: bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const calendar = new AgentMailClient().inboxes.calendar;
+```
+
+```python Python
+# Python 3.12: pip install agentmail==2.0.30
+import os
+from datetime import datetime
+from agentmail import AgentMail
+from agentmail.calendar import RecurrenceInput
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+calendar = AgentMail().inboxes.calendar
+```
+
+```go Go (HTTP)
+// Go standard library. Paste the remaining steps inside main.
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "net/http"
+    "net/url"
+    "os"
+    "strings"
+    "time"
+)
+
+type Meeting struct {
+    ID string `json:"event_id"`
+    Title, Start, Etag string
+    StartAt string `json:"start_at"`
+    EndAt string `json:"end_at"`
+}
+
+type Result struct {
+    Meeting
+    Event Meeting
+    Events []Meeting
+    NextPageToken string `json:"next_page_token"`
+    DeletionID string `json:"deletion_id"`
+}
+
+func call(method, path, body, tag string) Result {
+    inbox := url.PathEscape(os.Getenv("AGENTMAIL_INBOX_ID"))
+    base := "https://api.agentmail.to/v0/inboxes/" + inbox + "/calendar"
+    req, err := http.NewRequest(method, base+path, strings.NewReader(body))
+    if err != nil { panic(err) }
+    req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+    if body != "" { req.Header.Set("Content-Type", "application/json") }
+    if tag != "" { req.Header.Set("If-Match", tag) }
+
+    client := http.Client{Timeout: 20 * time.Second}
+    res, err := client.Do(req)
+    if err != nil { panic(err) }
+    defer res.Body.Close()
+    if res.StatusCode/100 != 2 { panic(fmt.Errorf("Calendar: %s", res.Status)) }
+    var result Result
+    if err := json.NewDecoder(res.Body).Decode(&result); err != nil { panic(err) }
+    return result
+}
+
+func main() {
+    // Add steps here.
+}
+```
+
+</CodeGroup>
+
+### Time and time zones
+
+To check 9 to 10 AM in New York on January 7, 2030, request the corresponding hour in UTC. The `Z` means UTC.
+
+<CodeGroup>
+
+```bash CLI
+agentmail inboxes calendar get-agenda --inbox-id "$inbox" \
+  --after 2030-01-07T14:00:00Z --before 2030-01-07T15:00:00Z \
+  --format json | jq '{count, next_page_token, ids: [.events[].event_id]}'
+```
+
+```bash API
+curl -fsSG "$calendar/agenda" -H "$auth" \
+  --data-urlencode 'after=2030-01-07T14:00:00Z' \
+  --data-urlencode 'before=2030-01-07T15:00:00Z' |
+  jq '{count, next_page_token, ids: [.events[].event_id]}'
+```
+
+```typescript TypeScript
+const agenda = await calendar.getAgenda(inbox, {
+  after: new Date("2030-01-07T14:00:00Z"),
+  before: new Date("2030-01-07T15:00:00Z"),
+});
+console.log(agenda.events.map(e => e.eventId), agenda.nextPageToken);
+```
+
+```python Python
+agenda = calendar.get_agenda(
+    inbox, after=datetime.fromisoformat("2030-01-07T14:00:00+00:00"),
+    before=datetime.fromisoformat("2030-01-07T15:00:00+00:00"),
+)
+print([e.event_id for e in agenda.events], agenda.next_page_token)
+```
+
+```go Go (HTTP)
+window := "?after=2030-01-07T14:00:00Z&before=2030-01-07T15:00:00Z"
+agenda := call("GET", "/agenda"+window, "", "")
+for _, e := range agenda.Events { fmt.Println(e.ID) }
+fmt.Println("Next page:", agenda.NextPageToken)
+```
+
+</CodeGroup>
+
+A meeting from 8:45 to 9:15 also conflicts. The agenda includes it by default and omits cancelled dates. Check every page of `events`, passing `next_page_token` back as `page_token` with the same filters until no token remains.
+
+For far-future dates, check recurring meetings directly. The agenda can omit them.
+
+## Create a meeting
+
+Give the meeting local times and a named zone. Without a zone, AgentMail uses the calendar's default, initially UTC. For an all-day event, use `all_day: true` and dates with an inclusive end date.
+
+### Reserve half an hour
+
+If the time is free, reserve 9 to 9:30 without emailing anyone. Save the returned event ID.
+
+<CodeGroup>
+
+```bash CLI
+# Use --json to omit the recurrence rule for a one-time meeting.
+created=$(agentmail inboxes calendar create-event --inbox-id "$inbox" \
+  --format json --json '{
+    "title":"Planning call", "client_id":"planning-2030-01-07",
+    "start":"2030-01-07T09:00:00", "end":"2030-01-07T09:30:00",
+    "timezone":"America/New_York", "send_invites":false
+  }')
+event_id=$(jq -er '.event.event_id' <<< "$created")
+```
+
+```bash API
+created=$(curl -fsS "$calendar/events" -H "$auth" \
+  -H 'Content-Type: application/json' -d '{
+    "title":"Planning call", "client_id":"planning-2030-01-07",
+    "start":"2030-01-07T09:00:00", "end":"2030-01-07T09:30:00",
+    "timezone":"America/New_York", "send_invites":false
+  }')
+event_id=$(jq -er '.event.event_id' <<< "$created")
+```
+
+```typescript TypeScript
+const created = await calendar.createEvent(inbox, {
+  title: "Planning call", clientId: "planning-2030-01-07",
+  start: "2030-01-07T09:00:00", end: "2030-01-07T09:30:00",
+  timezone: "America/New_York", sendInvites: false,
+});
+const eventId = created.event.eventId;
+```
+
+```python Python
+created = calendar.create_event(
+    inbox, title="Planning call", client_id="planning-2030-01-07",
+    start="2030-01-07T09:00:00", end="2030-01-07T09:30:00",
+    timezone="America/New_York", send_invites=False,
+)
+event_id = created.event.event_id
+```
+
+```go Go (HTTP)
+created := call("POST", "/events", `{
+    "title":"Planning call", "client_id":"planning-2030-01-07",
+    "start":"2030-01-07T09:00:00", "end":"2030-01-07T09:30:00",
+    "timezone":"America/New_York", "send_invites":false
+}`, "")
+eventPath := "/events/" + url.PathEscape(created.Event.ID)
+```
+
+</CodeGroup>
+
+`send_invites` defaults to `false`. To email attendees, see [Calendar invitations](/calendar/invitations#meetings-your-inbox-organizes). Choose a distinct `client_id` per meeting. If the response gets lost, repeat the identical request with that ID to retrieve the original event while it exists.
+
+### Read an event
+
+Fetch the meeting by `event_id` to get its attendees and version identifier (`etag`). Use `consistency=primary` to see your change immediately.
+
+<CodeGroup>
+
+```bash CLI
+event=$(agentmail inboxes calendar get-event --inbox-id "$inbox" \
+  --event-id "$event_id" --consistency primary --format json)
+jq '{title, start_at, end_at}' <<< "$event"
+```
+
+```bash API
+event=$(curl -fsS "$calendar/events/$event_id?consistency=primary" -H "$auth")
+jq '{title, start_at, end_at}' <<< "$event"
+```
+
+```typescript TypeScript
+const meeting = await calendar.getEvent(inbox, eventId, { consistency: "primary" });
+console.log(meeting.title, meeting.startAt, meeting.endAt);
+```
+
+```python Python
+meeting = calendar.get_event(inbox, event_id, consistency="primary")
+print(meeting.title, meeting.start_at, meeting.end_at)
+```
+
+```go Go (HTTP)
+meeting := call("GET", eventPath+"?consistency=primary", "", "")
+fmt.Println(meeting.Title, meeting.StartAt, meeting.EndAt)
+```
+
+</CodeGroup>
+
+Expect 14:00 to 14:30 UTC.
+
+### Move or delete an event
+
+To move the call half an hour later, send both times. The `If-Match` header requires the version you read, protecting other edits.
+
+<CodeGroup>
+
+```bash CLI
+etag=$(jq -er '.etag | select(length > 0)' <<< "$event")
+moved=$(agentmail inboxes calendar update-event --inbox-id "$inbox" \
+  --event-id "$event_id" --if-match "$etag" --format json \
+  --json '{"start":"2030-01-07T09:30:00","end":"2030-01-07T10:00:00","send_invites":false}')
+jq -r '.event.start' <<< "$moved"
+```
+
+```bash API
+etag=$(jq -er '.etag | select(length > 0)' <<< "$event")
+moved=$(curl -fsS -X PATCH "$calendar/events/$event_id" -H "$auth" \
+  -H "If-Match: $etag" -H 'Content-Type: application/json' \
+  -d '{"start":"2030-01-07T09:30:00","end":"2030-01-07T10:00:00","send_invites":false}')
+jq -r '.event.start' <<< "$moved"
+```
+
+```typescript TypeScript
+if (!meeting.etag) throw new Error("Missing event version");
+const moved = await calendar.updateEvent(inbox, eventId, {
+  start: "2030-01-07T09:30:00", end: "2030-01-07T10:00:00",
+  ifMatch: meeting.etag, sendInvites: false,
+});
+console.log(moved.event.start);
+```
+
+```python Python
+if not meeting.etag:
+    raise ValueError("Missing event version")
+moved = calendar.update_event(
+    inbox, event_id, if_match=meeting.etag,
+    start="2030-01-07T09:30:00", end="2030-01-07T10:00:00",
+    send_invites=False,
+)
+print(moved.event.start)
+```
+
+```go Go (HTTP)
+if meeting.Etag == "" { panic("Missing event version") }
+moved := call("PATCH", eventPath, `{
+    "start":"2030-01-07T09:30:00", "end":"2030-01-07T10:00:00",
+    "send_invites":false
+}`, meeting.Etag)
+fmt.Println(moved.Event.Start)
+```
+
+</CodeGroup>
+
+Expect a 9:30 local start. To cancel this test call without sending mail, use the new version returned by the move.
+
+<CodeGroup>
+
+```bash CLI
+latest=$(jq -er '.event.etag | select(length > 0)' <<< "$moved")
+agentmail inboxes calendar delete-event --inbox-id "$inbox" \
+  --event-id "$event_id" --if-match "$latest" --send-invites false \
+  --format json | jq -r '.deletion_id'
+```
+
+```bash API
+latest=$(jq -er '.event.etag | select(length > 0)' <<< "$moved")
+curl -fsS -X DELETE "$calendar/events/$event_id?send_invites=false" \
+  -H "$auth" -H "If-Match: $latest" | jq -r '.deletion_id'
+```
+
+```typescript TypeScript
+if (!moved.event.etag) throw new Error("Missing event version");
+const removed = await calendar.deleteEvent(inbox, eventId, {
+  ifMatch: moved.event.etag, sendInvites: false,
+});
+console.log(removed.deletionId);
+```
+
+```python Python
+if not moved.event.etag:
+    raise ValueError("Missing event version")
+removed = calendar.delete_event(
+    inbox, event_id, if_match=moved.event.etag, send_invites=False,
+)
+print(removed.deletion_id)
+```
+
+```go Go (HTTP)
+if moved.Event.Etag == "" { panic("Missing event version") }
+removed := call("DELETE", eventPath+"?send_invites=false", "", moved.Event.Etag)
+fmt.Println(removed.DeletionID)
+```
+
+</CodeGroup>
+
+#### Events that have started or ended
+
+Once a meeting starts, its start time is fixed. You can still extend it. After it ends, only descriptive fields and attendees can change.
+
+## Recurring meetings
+
+A repeating meeting is a **series**. Each date in it is an **occurrence**.
+
+### Schedule four Mondays
+
+Create a separate meeting that repeats every Monday for four dates.
+
+<CodeGroup>
+
+```bash CLI
+series=$(agentmail inboxes calendar create-event --inbox-id "$inbox" \
+  --format json --json '{
+    "title":"Weekly planning", "client_id":"weekly-2030-01-07",
+    "start":"2030-01-07T09:00:00", "end":"2030-01-07T09:15:00",
+    "timezone":"America/New_York", "send_invites":false,
+    "recurrence":{"rule":"FREQ=WEEKLY;BYDAY=MO;COUNT=4"}
+  }')
+series_id=$(jq -er '.event.event_id' <<< "$series")
+```
+
+```bash API
+series=$(curl -fsS "$calendar/events" -H "$auth" \
+  -H 'Content-Type: application/json' -d '{
+    "title":"Weekly planning", "client_id":"weekly-2030-01-07",
+    "start":"2030-01-07T09:00:00", "end":"2030-01-07T09:15:00",
+    "timezone":"America/New_York", "send_invites":false,
+    "recurrence":{"rule":"FREQ=WEEKLY;BYDAY=MO;COUNT=4"}
+  }')
+series_id=$(jq -er '.event.event_id' <<< "$series")
+```
+
+```typescript TypeScript
+const series = await calendar.createEvent(inbox, {
+  title: "Weekly planning", clientId: "weekly-2030-01-07",
+  start: "2030-01-07T09:00:00", end: "2030-01-07T09:15:00",
+  timezone: "America/New_York", sendInvites: false,
+  recurrence: { rule: "FREQ=WEEKLY;BYDAY=MO;COUNT=4" },
+});
+const seriesId = series.event.eventId;
+```
+
+```python Python
+series = calendar.create_event(
+    inbox, title="Weekly planning", client_id="weekly-2030-01-07",
+    start="2030-01-07T09:00:00", end="2030-01-07T09:15:00",
+    timezone="America/New_York", send_invites=False,
+    recurrence=RecurrenceInput(rule="FREQ=WEEKLY;BYDAY=MO;COUNT=4"),
+)
+series_id = series.event.event_id
+```
+
+```go Go (HTTP)
+series := call("POST", "/events", `{
+    "title":"Weekly planning", "client_id":"weekly-2030-01-07",
+    "start":"2030-01-07T09:00:00", "end":"2030-01-07T09:15:00",
+    "timezone":"America/New_York", "send_invites":false,
+    "recurrence":{"rule":"FREQ=WEEKLY;BYDAY=MO;COUNT=4"}
+}`, "")
+seriesPath := "/events/" + url.PathEscape(series.Event.ID)
+```
+
+</CodeGroup>
+
+### List the dates
+
+Pass the returned series ID to [List Event Instances](/api-reference/inboxes/calendar/list-event-instances).
+
+<CodeGroup>
+
+```bash CLI
+agentmail inboxes calendar list-event-instances --inbox-id "$inbox" \
+  --event-id "$series_id" --consistency primary --format json \
+  --after 2030-01-01T00:00:00Z --before 2030-02-01T00:00:00Z |
+  jq '.events[] | {event_id, start}'
+```
+
+```bash API
+curl -fsSG "$calendar/events/$series_id/instances" -H "$auth" \
+  --data-urlencode 'consistency=primary' \
+  --data-urlencode 'after=2030-01-01T00:00:00Z' \
+  --data-urlencode 'before=2030-02-01T00:00:00Z' |
+  jq '.events[] | {event_id, start}'
+```
+
+```typescript TypeScript
+const dates = await calendar.listEventInstances(inbox, seriesId, {
+  consistency: "primary",
+  after: new Date("2030-01-01T00:00:00Z"),
+  before: new Date("2030-02-01T00:00:00Z"),
+});
+for (const date of dates.events) console.log(date.eventId, date.start);
+```
+
+```python Python
+dates = calendar.list_event_instances(
+    inbox, series_id, consistency="primary",
+    after=datetime.fromisoformat("2030-01-01T00:00:00+00:00"),
+    before=datetime.fromisoformat("2030-02-01T00:00:00+00:00"),
+)
+for occurrence in dates.events:
+    print(occurrence.event_id, occurrence.start)
+```
+
+```go Go (HTTP)
+query := "?consistency=primary&after=2030-01-01T00:00:00Z&before=2030-02-01T00:00:00Z"
+dates := call("GET", seriesPath+"/instances"+query, "", "")
+for _, date := range dates.Events { fmt.Println(date.ID, date.Start) }
+```
+
+</CodeGroup>
+
+Look for January 7, 14, 21 and 28. Each date has its own `event_id`.
+
+### Choose the date to change
+
+Change the rule with the series ID. To rename all meetings from one date onward, use that date’s ID with `?mode=future` and omit `start`.
+
+#### Change one date
+
+To move only January 14, use its dated ID in the update request with `?mode=single`. Read that date first for its own `etag`. Keep January 14 in both times.
+
+#### Cancel dates
+
+Deleting a dated ID skips one meeting. Add `?mode=future` to cancel that date and all later ones. Using `mode=future` on the first date or deleting the series ID removes the whole series.
+
+### Limits
+
+One occurrence can last up to 31 days. Reduce the frequency if the rule exceeds the limit for a 90-day window.
+
+## Calendar notifications
+
+A webhook notifies your server when a meeting starts or changes.
+
+### Subscribe to meeting starts
+
+When you [create a webhook](/advanced/webhooks#create-a-webhook), include `calendar.event.starting` in `event_types` and select the calendars with `inbox_ids`. Your key needs `webhook_create` and `calendar_event_read`.
+
+### Process a notification once
+
+[Verify the signature](/advanced/webhooks#verify-the-signature-on-every-delivery) and save one job per top-level `event_id` before acknowledging delivery. The meeting's ID is `calendar_event.event_id`. Notifications can arrive out of order, so compare `scheduled_at` with the current start time and skip cancelled meetings.
+
+### Choose other notifications
+
+Subscribe to `calendar.event.created`, `calendar.event.updated`, `calendar.event.deleted`, `calendar.event.responded` or `calendar.event.ending` as needed. For earlier reminders, schedule from `start_at` and adjust when the meeting moves.
+
+## Limits and retries
+
+### Protect a change
+
+A `412` means the version changed. Fetch the exact event or occurrence and reconsider the edit before using its new `etag`. Even editing another date can invalidate it.
+
+### Recover a lost response
+
+Read back an edit or RSVP before repeating it. Deleting an entire event returns `202` with a `deletion_id`. Retry with the same `Idempotency-Key`, or if you used none, keep `send_invites` unchanged. Once deletion finishes, a retry returns `404`.
+
+### Check request limits
+
+Agenda and instance queries cover up to 366 days, with 100 events per page at most. A one-time event can last 366 days.
+
+An event can have up to 100 attendees and a title of up to 1,000 characters. To list stored events by last update, use `GET /v0/inboxes/{inbox_id}/calendar/events`.

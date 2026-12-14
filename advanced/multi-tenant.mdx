@@ -1,20 +1,18 @@
 ---
 title: "Build a multi-tenant platform"
-description: "Isolate each customer in their own pod, provision inboxes, domains, and scoped API keys per tenant, and route events to the right place."
+description: "Give each customer their own email addresses and keep their mail separate."
 ---
 
 <Visibility for="humans">
 
 
 <img src="/images/banners/advanced-multi-tenant.svg" alt="" noZoom />
-This page is a guide to building a platform that gives your end customers email addresses of their own.
+Within your AgentMail organization, you can group each customer's inboxes and domains in a separate **pod**. A pod lets you control who can access that customer's mail.
 
-AgentMail's unit for this is the **pod**, an isolated grouping that sits between your organization and your inboxes.
-
-Create one pod per customer and it becomes the boundary between them:
+Create one pod per customer and give each worker a key scoped to its customer's pod or inbox:
 
 - API keys can be scoped to a single pod
-- Each customer's mail and data stay private
+- Your server can check the key's scope against the signed-in customer's pod
 - Allow and block lists live per pod
 
 ```mermaid
@@ -25,13 +23,13 @@ flowchart LR
     podB --> resB["Inboxes, domains,<br/>API keys, webhooks"]
 ```
 
-Every organization starts with one pod, the Default Pod, created at sign-up. Its `pod_id` is the same value as your `organization_id`, and everything you create without naming a pod lands in it.
+Every organization starts with one pod, the Default Pod, created at sign-up. Its `pod_id` is the same value as your `organization_id`.
 
 There is no hard limit on how many pods you add beyond it. If you only manage email for yourself, the Default Pod already holds everything and you never need to reference a pod at all.
 
 ## Use pods to isolate
 
-Everything a tenant owns hangs off their pod, so one `pod_id` reaches all of it, and each row stays private to that tenant:
+Store the customer's `pod_id` on your server. Use it to select the right resources for the signed-in customer:
 
 | Resource | What you isolate with it |
 | --- | --- |
@@ -49,14 +47,14 @@ Two boundaries to keep in mind:
 - Pods isolate data access, not email delivery. Inboxes in different pods can email each other like any two addresses.
 - An inbox stays in the pod it was created in. To move an address's work into another pod, create a new inbox there.
 
-These views across all of a tenant's inboxes are what you build tenant dashboards from. "All unread conversations for Acme" is one call:
+These views across all of a tenant's inboxes are what you build tenant dashboards from. To find all unread conversations for Acme, follow each `next_page_token` until none remains. This request returns the first page:
 
 <CodeGroup>
 
 ```bash CLI
-agentmail pods:threads list \
+agentmail pods threads list \
   --pod-id "<pod_id>" \
-  --label unread
+  --labels unread
 ```
 
 ```bash API
@@ -69,14 +67,14 @@ const threads = await client.pods.threads.list("<pod_id>", {
   labels: ["unread"],
 });
 for (const thread of threads.threads) {
-  console.log(thread.inboxId, thread.subject);
+  console.log(thread.threadId);
 }
 ```
 
 ```python Python
 threads = client.pods.threads.list(pod_id="<pod_id>", labels=["unread"])
 for thread in threads.threads:
-    print(thread.inbox_id, thread.subject)
+    print(thread.thread_id)
 ```
 
 </CodeGroup>
@@ -151,38 +149,44 @@ Each usage type comes back as cumulative `{ timestamp, value }` points, and the 
 
 Windows, resolution, the full list of usage types, and the event-count variant are on [Plans and Usage Tracking](/advanced/plans-and-usage#measure-your-usage).
 
-Keys follow the same boundary. Your own organization-level key reaches every pod, so it stays on your platform's side and never goes to a tenant. A pod-scoped key can make every call inside its pod and none outside it, and code holding one can [discover its own boundary at runtime](/architecture#keys-and-scopes) instead of being told separately. Two ways to narrow a tenant's access further:
+<span id="scoped-api-keys" />
 
-- Inbox-scoped keys grant a single inbox and its messages, threads, and drafts. Mint one (`client.inboxes.apiKeys.create`) for an agent that runs one address.
-- A `permissions` object on any key create acts as a whitelist: only the operations you set to `true` are allowed. Permissions intersect with the key's scope, and a key can never create a child key more powerful than itself.
+Keep the organization key in your provisioning service. It can reach across pods. Give workers [scoped keys](/architecture#keys-and-scopes) and check `pod_id` from `GET /v0/auth/me` against your records before processing a job. A separate SDK client or subagent using the same key still has the same access.
 
-A tenant holding a pod-scoped key also never has to name the pod: the plain inbox, thread, and draft calls resolve to the key's own pod, so code written for a single-tenant setup runs unchanged when a tenant runs it ([how scope shapes requests](/architecture#keys-and-scopes)).
+<span id="inbox-scoped-keys" />
+
+- For a worker that handles one address, create an inbox key with `client.inboxes.apiKeys.create`. Check its `inbox_id` too.
+- Set `permissions` to the actions the worker needs. Only entries set to `true` are granted within scope, and a child key can't exceed its parent's permissions. Keep key creation and webhook management with the provisioning service.
+
+<span id="pod-scoped-keys" />
+
+With a pod key, use the plain inbox, thread and draft paths for that pod. For example, `GET /v0/inboxes` lists its inboxes.
 
 ## Route events per tenant
 
-One organization-wide webhook receives every tenant's events, which leaves your receiver to split them apart. Two ways to avoid that:
+An unfiltered organization webhook can receive matching events across tenants, which leaves your receiver to split them apart. Two ways to avoid that:
 
 - `pod_ids` on an organization webhook delivers only events from those pods. A webhook can watch at most 10 pods and inboxes combined.
-- Creating the webhook inside the pod (`client.pods.webhooks.create`) pins it to the tenant for good, and the tenant's own pod-scoped key can manage it.
+- Creating the webhook inside the pod (`client.pods.webhooks.create`) pins it to the tenant for good, and managing it requires the corresponding webhook permissions.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail webhooks create \
+webhook_json=$(agentmail webhooks create \
   --url "https://example.com/hooks/acme" \
-  --event-type message.received \
-  --pod-id '["<pod_id>"]'
+  --event-types message.received \
+  --pod-ids '["<pod_id>"]')
 ```
 
 ```bash API
-curl -X POST "https://api.agentmail.to/v0/webhooks" \
+webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://example.com/hooks/acme",
     "event_types": ["message.received"],
     "pod_ids": ["<pod_id>"]
-  }'
+  }')
 ```
 
 ```typescript TypeScript
@@ -191,7 +195,7 @@ const webhook = await client.webhooks.create({
   eventTypes: ["message.received"],
   podIds: ["<pod_id>"],
 });
-console.log(webhook.webhookId, webhook.secret);
+console.log(webhook.webhookId);
 ```
 
 ```python Python
@@ -200,12 +204,14 @@ webhook = client.webhooks.create(
     event_types=["message.received"],
     pod_ids=["<pod_id>"],
 )
-print(webhook.webhook_id, webhook.secret)
+print(webhook.webhook_id)
 ```
 
 </CodeGroup>
 
-Save the `secret`. Your receiver verifies delivery signatures with it. Signature verification, retries, the full event catalog, and routing to single inboxes with `inbox_ids` are all on [Webhooks](/advanced/webhooks).
+Store the signing `secret` on your receiver. The shell examples capture the response in `webhook_json`. Keep shell tracing off and the response out of logs.
+
+To retrieve the secret later, [get the webhook by ID](/advanced/webhooks#list-and-inspect-your-webhooks). Use the organization route for the filtered webhook above and the pod route for a webhook created inside a pod. Neither list returns the secret.
 
 ```json Sample response
 {
@@ -214,20 +220,20 @@ Save the `secret`. Your receiver verifies delivery signatures with it. Signature
   "url": "https://example.com/hooks/acme",
   "event_types": ["message.received"],
   "pod_ids": ["2b3c4d5e-6f7a-4b2c-8d3e-4f5a6b7c8d9e"],
-  "secret": "whsec_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d",
+  "secret": "whsec_REDACTED",
   "enabled": true,
   "updated_at": "2026-08-25T10:19:41Z",
   "created_at": "2026-08-25T10:19:41Z"
 }
 ```
 
-An organization holds at most 50 webhooks. On a platform with more tenants than that, point several pods at one endpoint and attribute events by the `inbox_id` every payload carries, since your platform knows which pod each inbox belongs to.
+An organization holds at most 50 webhooks. On a platform with more tenants than that, point several pods at one endpoint and route `message.received` events by `message.inbox_id`, since your platform knows which pod each inbox belongs to.
 
 ## Provision a pod
 
 Creating a pod takes two optional strings. `name` is a human-readable label for listings and defaults to `My Pod`. `client_id` is your own identifier for the tenant, usually the customer's id in your database.
 
-Set `client_id` on every pod you create. It makes the create idempotent: creating again with the same `client_id` returns the existing pod instead of a duplicate, even when the request carries a different `name`. Onboarding becomes safe to retry, a repeat create doubles as a lookup, and you never need a table mapping your customer ids to `pod_id`s. Both fields are set once, at creation.
+Set `client_id` on every pod you create. It makes the create idempotent: creating again with the same `client_id` returns the existing pod instead of a duplicate, even when the request carries a different `name`. Use the returned `pod_id` for that customer. This doesn't make the later key creation safe to repeat. Both fields are set once, at creation.
 
 <CodeGroup>
 
@@ -270,9 +276,9 @@ print(pod.pod_id)
 }
 ```
 
-`pod_id` is the tenant's handle for everything that follows. It goes in the path of every pod-scoped call, and it is the value API keys and webhooks use to pin themselves to this customer. Get one pod by `pod_id` anytime, or list them all, newest first and [paginated](/integrations/sdks-and-cli#pagination); the Default Pod is the entry whose `pod_id` equals your `organization_id`.
+`pod_id` is the tenant's handle for everything that follows. It goes in the paths below when you use the organization key, and it is the value API keys and webhooks use to pin themselves to this customer. Get one pod by `pod_id` anytime, or list them all, newest first and [paginated](/integrations/sdks-and-cli#pagination); the Default Pod is the entry whose `pod_id` equals your `organization_id`.
 
-Onboarding a tenant end to end is four calls: create the pod, add their domain to it, create their first inbox, and mint an API key that can touch only their pod.
+Onboarding a tenant end to end is four calls: create the pod, add their domain to it, create their first inbox, and mint a pod key for a worker that reads inbox details and mail.
 
 <CodeGroup>
 
@@ -281,16 +287,16 @@ Onboarding a tenant end to end is four calls: create the pod, add their domain t
 agentmail pods create --client-id "customer-042" --name "Acme Corp"
 
 # 2. the customer's domain, inside their pod
-agentmail pods:domains create --pod-id "<pod_id>" --domain "example.com"
+agentmail pods domains create --pod-id "<pod_id>" --domain "example.com"
 
 # 3. a first inbox (on agentmail.to until the domain verifies)
-agentmail pods:inboxes create \
+agentmail pods inboxes create \
   --pod-id "<pod_id>" \
-  --username "acme-support" \
-  --display-name "Acme Support"
+  --json '{"username":"acme-support","display_name":"Acme Support"}'
 
 # 4. an API key that can only act inside this pod
-agentmail pods:api-keys create --pod-id "<pod_id>" --name "acme-tenant-key"
+key_json=$(agentmail pods api-keys create --pod-id "<pod_id>" --name "acme-tenant-key" \
+  --permissions '{"inbox_read":true,"message_read":true}')
 ```
 
 ```bash API
@@ -309,10 +315,10 @@ curl -X POST "https://api.agentmail.to/v0/pods/<pod_id>/inboxes" \
   -H "Content-Type: application/json" \
   -d '{ "username": "acme-support", "display_name": "Acme Support" }'
 
-curl -X POST "https://api.agentmail.to/v0/pods/<pod_id>/api-keys" \
+key_json=$(curl -X POST "https://api.agentmail.to/v0/pods/<pod_id>/api-keys" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{ "name": "acme-tenant-key" }'
+  -d '{ "name": "acme-tenant-key", "permissions": { "inbox_read": true, "message_read": true } }')
 ```
 
 ```typescript TypeScript
@@ -331,18 +337,23 @@ async function onboardTenant(tenantId: string, domainName: string) {
 
   const key = await client.pods.apiKeys.create(pod.podId, {
     name: `${tenantId}-key`,
+    permissions: { inboxRead: true, messageRead: true },
   });
 
   return {
     podId: pod.podId,
     inboxId: inbox.inboxId,
     dnsRecords: domain.records, // the customer adds these to their DNS
+    apiKeyId: key.apiKeyId,
     tenantApiKey: key.apiKey, // shown only this once, deliver securely
   };
 }
 ```
 
 ```python Python
+from agentmail import ApiKeyPermissions, CreateBearerApiKeyRequest
+
+
 def onboard_tenant(tenant_id: str, domain_name: str):
     pod = client.pods.create(client_id=tenant_id)
 
@@ -355,12 +366,19 @@ def onboard_tenant(tenant_id: str, domain_name: str):
         display_name="Acme Support",
     )
 
-    key = client.pods.api_keys.create(pod_id=pod.pod_id, name=f"{tenant_id}-key")
+    key = client.pods.api_keys.create(
+        pod_id=pod.pod_id,
+        request=CreateBearerApiKeyRequest(
+            name=f"{tenant_id}-key",
+            permissions=ApiKeyPermissions(inbox_read=True, message_read=True),
+        ),
+    )
 
     return {
         "pod_id": pod.pod_id,
         "inbox_id": inbox.inbox_id,
         "dns_records": domain.records,  # the customer adds these to their DNS
+        "api_key_id": key.api_key_id,
         "tenant_api_key": key.api_key,  # shown only this once, deliver securely
     }
 ```
@@ -373,7 +391,7 @@ Three things to know about the middle two calls:
 - A domain belongs to exactly one pod, or to every pod when created at the organization level. It cannot be shared by a subset of pods.
 - The inbox create takes the same fields as anywhere else: `username`, `domain`, `display_name`, `client_id`, and `metadata`, all optional.
 
-The key response includes the full `api_key` only this once. Deliver it to the tenant's service securely. A lost key cannot be read again, so delete it and create a replacement instead:
+Keep shell tracing off and never log the SDK return value or the shell variable `key_json`. The key response includes the full `api_key` only this once. Deliver it to the tenant's service securely. A lost key cannot be read again, so delete it and create a replacement instead:
 
 ```json Sample response
 {
@@ -382,16 +400,17 @@ The key response includes the full `api_key` only this once. Deliver it to the t
   "api_key_id": "3c4d5e6f-7a8b-4c3d-9e4f-5a6b7c8d9e0f",
   "prefix": "am_us_1a2b3c",
   "name": "acme-tenant-key",
+  "permissions": { "inbox_read": true, "message_read": true },
   "created_at": "2026-08-25T10:20:11Z",
-  "api_key": "am_us_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f5a6b7c8d9e0f1a2b"
+  "api_key": "am_us_REDACTED"
 }
 ```
 
-Store the `api_key_id` on your side. It is what the list and delete calls take. The `prefix` is the key's first characters, enough to tell keys apart in a dashboard without holding the secret.
+Store the `api_key_id` on your side. Use it to identify the key in a listing and to delete it. The `prefix` is the key's first characters, enough to tell keys apart in a dashboard without holding the secret.
 
 <Accordion title="Troubleshooting">
 
-- **The pod create returns a `403 missing_permission`.** Your key carries a permissions whitelist without `pod_create`. Keys created without a whitelist have every permission.
+- **The pod create returns a `403 missing_permission`.** Check that the provisioning key has `pod_create`. If you used agent sign-up, verify the organization first.
 - **A pod get returns a `404` with "Pod not found".** The id does not match a pod visible to your key (usually a typo in the `pod_id`, or a key scoped to a different pod).
 
 </Accordion>
@@ -400,24 +419,24 @@ Store the `api_key_id` on your side. It is what the list and delete calls take. 
 
 A pod can only be deleted once it is empty, so tear the tenant down from the bottom up:
 
-- Delete the tenant's inboxes. Deleting an inbox permanently removes its messages, threads, and drafts, so there is no per-message cleanup.
+- Revoke any inbox-scoped keys before deleting the tenant's inboxes. Deleting an inbox permanently removes its messages, threads, and drafts, so there is no per-message cleanup.
 - Delete the pod's API keys, so no credential outlives the tenant.
 - Delete the pod's domains and webhooks, so nothing keeps pointing at a customer who is gone.
 
-Then delete the pod itself. Success is a `204` with no body, and the pod disappears from the list.
+The examples below assume you've already removed inbox keys and webhooks and each list fits on one page. For larger tenants, collect IDs from every page before deleting resources. If an inbox delete returns `202`, [wait for deletion to finish](/extras/account-lifecycle#deleting-data-through-the-api) before removing its domain or pod. A successful pod delete returns `204` with no body, and the pod disappears from the list.
 
 <CodeGroup>
 
 ```bash CLI
 # empty the pod first
-agentmail pods:inboxes list --pod-id "<pod_id>"
-agentmail pods:inboxes delete --pod-id "<pod_id>" --inbox-id "<inbox_id>"
+agentmail pods inboxes list --pod-id "<pod_id>"
+agentmail pods inboxes delete --pod-id "<pod_id>" --inbox-id "<inbox_id>"
 
-agentmail pods:api-keys list --pod-id "<pod_id>"
-agentmail pods:api-keys delete --pod-id "<pod_id>" --api-key-id "<api_key_id>"
+agentmail pods api-keys list --pod-id "<pod_id>"
+agentmail pods api-keys delete --pod-id "<pod_id>" --api-key-id "<api_key_id>"
 
-agentmail pods:domains list --pod-id "<pod_id>"
-agentmail pods:domains delete --pod-id "<pod_id>" --domain-id "<domain_id>"
+agentmail pods domains list --pod-id "<pod_id>"
+agentmail pods domains delete --pod-id "<pod_id>" --domain-id "<domain_id>"
 
 # then delete the pod itself
 agentmail pods delete --pod-id "<pod_id>"
@@ -444,6 +463,10 @@ async function offboardTenant(podId: string) {
     await client.pods.inboxes.delete(podId, inbox.inboxId);
   }
 
+  if ((await client.pods.inboxes.list(podId)).count) {
+    throw new Error("Wait for inbox deletion before continuing");
+  }
+
   const keys = await client.pods.apiKeys.list(podId);
   for (const key of keys.apiKeys) {
     await client.pods.apiKeys.delete(podId, key.apiKeyId);
@@ -463,6 +486,9 @@ def offboard_tenant(pod_id: str):
     inboxes = client.pods.inboxes.list(pod_id=pod_id)
     for inbox in inboxes.inboxes:
         client.pods.inboxes.delete(pod_id=pod_id, inbox_id=inbox.inbox_id)
+
+    if client.pods.inboxes.list(pod_id=pod_id).count:
+        raise RuntimeError("Wait for inbox deletion before continuing")
 
     keys = client.pods.api_keys.list(pod_id=pod_id)
     for key in keys.api_keys:
@@ -517,11 +543,11 @@ When the delete is refused, the response is a `409` with the code `cannot_delete
 
 # Provision an isolated pod per customer
 
-A pod is an isolated workspace inside your AgentMail organization, and nothing in one pod can see into another. Create one pod per tenant, provision domains, inboxes, scoped API keys, and webhooks inside it, and delete the pod when the tenant offboards.
+Use a pod per customer. Keep the organization key and webhook management in the provisioning service. A separate client or subagent using that same key still has its access.
 
 ## Do this
 
-Onboard a tenant with four calls: create the pod, add the tenant's domain, create a first inbox, mint a pod-scoped key.
+Onboard a tenant with four calls: create the pod, add the tenant's domain, create a first inbox, mint a pod-scoped key to read inbox details and mail.
 
 ```bash
 # 1. Create the tenant's pod. client_id is your own tenant id and makes the
@@ -545,12 +571,13 @@ curl -X POST "https://api.agentmail.to/v0/pods/$POD_ID/inboxes" \
   -H "Content-Type: application/json" \
   -d '{ "username": "acme-support", "display_name": "Acme Support" }'
 
-# 4. Mint a key that can act only inside this pod. The response includes the
+# 4. Keep shell tracing off and never log key_json.
+#    Mint a key that can act only inside this pod. The response includes the
 #    full api_key exactly once. Deliver it to the tenant securely.
-curl -X POST "https://api.agentmail.to/v0/pods/$POD_ID/api-keys" \
+key_json=$(curl -X POST "https://api.agentmail.to/v0/pods/$POD_ID/api-keys" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{ "name": "acme-tenant-key" }'
+  -d '{ "name": "acme-tenant-key", "permissions": { "inbox_read": true, "message_read": true } }')
 ```
 
 Create inboxes on the tenant's own domain when the `domain.verified` event fires.
@@ -563,12 +590,12 @@ Install: `npm install -g agentmail-cli` (CLI), `npm install agentmail` (TypeScri
 | --- | --- | --- | --- |
 | Create pod | `agentmail pods create --client-id "customer-042" --name "Acme Corp"` | `client.pods.create({ clientId, name })` | `client.pods.create(client_id=..., name=...)` |
 | List and get pods | `agentmail pods list` and `agentmail pods get --pod-id "..."` | `client.pods.list()` and `client.pods.get("<pod_id>")` | `client.pods.list()` and `client.pods.get(pod_id=...)` |
-| Add domain | `agentmail pods:domains create --pod-id "..." --domain "example.com"` | `client.pods.domains.create(podId, { domain })` | `client.pods.domains.create(pod_id=..., domain=...)` |
-| Create inbox | `agentmail pods:inboxes create --pod-id "..." --username "..."` | `client.pods.inboxes.create(podId, { username, displayName })` | `client.pods.inboxes.create(pod_id=..., username=..., display_name=...)` |
-| Mint pod key | `agentmail pods:api-keys create --pod-id "..." --name "..."` | `client.pods.apiKeys.create(podId, { name })` | `client.pods.api_keys.create(pod_id=..., name=...)` |
-| Tenant thread view | `agentmail pods:threads list --pod-id "..." --label unread` | `client.pods.threads.list(podId, { labels })` | `client.pods.threads.list(pod_id=..., labels=[...])` |
-| Tenant webhook | `agentmail webhooks create --url "..." --event-type message.received --pod-id '["<pod_id>"]'` | `client.webhooks.create({ url, eventTypes, podIds })` | `client.webhooks.create(url=..., event_types=[...], pod_ids=[...])` |
-| Empty the pod | `agentmail pods:inboxes delete`, `pods:api-keys delete`, `pods:domains delete` | `client.pods.inboxes.delete(podId, inboxId)`, same shape for `apiKeys` and `domains` | `client.pods.inboxes.delete(pod_id=..., inbox_id=...)`, same shape for `api_keys` and `domains` |
+| Add domain | `agentmail pods domains create --pod-id "..." --domain "example.com"` | `client.pods.domains.create(podId, { domain })` | `client.pods.domains.create(pod_id=..., domain=...)` |
+| Create inbox | `agentmail pods inboxes create --pod-id "..." --json '{"username":"acme-support"}'` | `client.pods.inboxes.create(podId, { username, displayName })` | `client.pods.inboxes.create(pod_id=..., username=..., display_name=...)` |
+| Mint pod key | `key_json=$(agentmail pods api-keys create --pod-id ... --name ... --permissions '{"inbox_read":true,"message_read":true}')` | `client.pods.apiKeys.create(podId, { name, permissions: { inboxRead: true, messageRead: true } })` | `client.pods.api_keys.create(pod_id=..., request=CreateBearerApiKeyRequest(name=..., permissions=ApiKeyPermissions(inbox_read=True, message_read=True)))` |
+| Tenant thread view | `agentmail pods threads list --pod-id "..." --labels unread` | `client.pods.threads.list(podId, { labels })` | `client.pods.threads.list(pod_id=..., labels=[...])` |
+| Tenant webhook | `webhook_json=$(agentmail webhooks create --url "..." --event-types message.received --pod-ids '["<pod_id>"]')` | `client.webhooks.create({ url, eventTypes, podIds })` | `client.webhooks.create(url=..., event_types=[...], pod_ids=[...])` |
+| Empty the pod | `agentmail pods inboxes delete`, `pods api-keys delete`, `pods domains delete` | `client.pods.inboxes.delete(podId, inboxId)`, same shape for `apiKeys` and `domains` | `client.pods.inboxes.delete(pod_id=..., inbox_id=...)`, same shape for `api_keys` and `domains` |
 | Delete pod | `agentmail pods delete --pod-id "..."` | `client.pods.delete(podId)` | `client.pods.delete(pod_id=...)` |
 
 Client setup and the full surface reference: /integrations/sdks-and-cli
@@ -577,36 +604,39 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 
 - `POST /v0/pods` takes two optional strings, `name` (a label for listings, defaults to `My Pod`) and `client_id` (your tenant's id in your own database). Both are set once, at creation.
 - Repeating `POST /v0/pods` with the same `client_id` returns the existing pod instead of creating a duplicate, even when the request carries a different `name`. A repeat create doubles as a lookup.
-- Every organization starts with a Default Pod whose `pod_id` equals the `organization_id`. Everything created without naming a pod lands in the Default Pod.
+- Every organization starts with a Default Pod whose `pod_id` equals the `organization_id`. Use the tenant's pod ID when provisioning with an organization key.
 - There is no hard limit on the number of pods beyond the Default Pod.
 - Pods isolate data access, not email delivery. Inboxes in different pods can email each other like any two addresses.
 - `GET /v0/pods` returns pods newest first with a `next_page_token` when more remain. Params: `limit` (integer), `page_token` (string), `ascending` (boolean, oldest first).
 - `POST /v0/pods/{pod_id}/domains` returns the DNS `records` the tenant must add. Inboxes can be created on the domain only after it reaches `VERIFIED`.
 - A domain belongs to exactly one pod, or to every pod when created at the organization level.
 - `POST /v0/pods/{pod_id}/inboxes` takes `username`, `domain`, `display_name`, `client_id`, and `metadata`, all optional.
-- `POST /v0/pods/{pod_id}/api-keys` returns the full `api_key` only in the create response. Store the `api_key_id`, the value list and delete calls take. `prefix` is the key's first characters, for telling keys apart in a dashboard.
-- A pod-scoped key can make every call inside its pod and none outside it. An organization-level key reaches every pod, so it stays on the platform side and never goes to a tenant.
+- `POST /v0/pods/{pod_id}/api-keys` returns the full `api_key` only in the create response. Store the `api_key_id`, the ID to match in listings and pass to delete. `prefix` is the key's first characters, for telling keys apart in a dashboard.
+- A pod key limits the worker to one pod. Match the authenticated customer's stored `pod_id` against the credential before processing a job. For an inbox key, also check `inbox_id`.
 - `GET /v0/auth/me` tells a key its own `pod_id` and scope, so a tenant's service discovers its boundary at runtime.
-- `POST /v0/inboxes/{inbox_id}/api-keys` (`client.inboxes.apiKeys.create`) mints an inbox-scoped key granting a single inbox and its messages, threads, and drafts.
-- A `permissions` object on any key create is a whitelist: only operations set to `true` are allowed, and permissions intersect with the key's scope. Keys created without a whitelist have every permission.
+- `POST /v0/inboxes/{inbox_id}/api-keys` (`client.inboxes.apiKeys.create`) mints an inbox-scoped key for one address. Set its permissions explicitly.
+- A `permissions` object on any key create is a whitelist: only operations set to `true` are allowed, and permissions intersect with the key's scope. Omitting it gives broad access subject to the parent's grants and opt-in exceptions such as `agent_armor_release`.
 - Resource routes under `/v0/pods/{pod_id}`: `/inboxes`, `/threads`, `/drafts`, `/domains`, `/lists`, `/metrics`, `/webhooks`, `/api-keys`.
 - `GET /v0/pods/{pod_id}/threads` takes the same filters as the inbox thread list: `labels`, `senders`, `recipients`, `subject`, `before`, `after`, and the `include_*` flags. Each entry carries its `inbox_id`.
 - `GET /v0/pods/{pod_id}/metrics/usage` reports the tenant's inbox, message, thread, and domain counts plus storage bytes, the numbers to meter when billing customers by usage.
 - With a pod-scoped key, unprefixed paths such as `/v0/inboxes` resolve to the key's own pod, so code written against the normal paths runs unchanged for a tenant.
 - `pod_ids` on `POST /v0/webhooks` delivers only events from the listed pods. A webhook can watch at most 10 pods and inboxes combined.
-- A webhook created at `POST /v0/pods/{pod_id}/webhooks` is pinned to that pod for good, and the tenant's own pod-scoped key can manage it.
-- An organization holds at most 50 webhooks. With more tenants than that, point several pods at one endpoint and attribute events by the `inbox_id` every payload carries.
-- Save the webhook `secret` from the create response. The receiver verifies delivery signatures with it.
+- An unfiltered organization webhook can receive matching events across tenants. A webhook created at `POST /v0/pods/{pod_id}/webhooks` is pinned to that pod for good, and managing it requires the corresponding webhook permissions.
+- An organization holds at most 50 webhooks. With more tenants than that, point several pods at one endpoint and route `message.received` events by `message.inbox_id`.
+- AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs.
 - `DELETE /v0/pods/{pod_id}` succeeds only on an empty pod. Success is `204` with no body.
-- Deleting an inbox permanently removes its messages, threads, and drafts.
+- Deleting an inbox permanently removes its messages, threads, and drafts. On `202`, [wait for deletion to finish](/extras/account-lifecycle#deleting-data-through-the-api) before deleting the domain or pod.
 - Deleting a pod releases its `client_id`. The same `client_id` then creates a fresh pod with a new `pod_id` and none of the old data.
+
+## Requirements
+
+- Revoke inbox keys before you delete inboxes. Remove pod keys, webhooks and domains before you delete the pod. Check all pages of each list.
 
 ## Not supported
 
 - An inbox cannot move between pods. Create a new inbox in the target pod instead.
 - A domain cannot be shared by a subset of pods. It belongs to one pod or to every pod.
-- The Default Pod can never be deleted. Its `409 cannot_delete` is permanent, do not retry.
-- A pod that still holds inboxes or pod-scoped API keys cannot be deleted. Empty it first.
+- The Default Pod can never be deleted. Its `409 cannot_delete` is permanent, so do not retry.
 - A lost `api_key` cannot be read again after creation. Delete the key and create a replacement.
 - Pod `name` and `client_id` cannot be changed after creation.
 - A key can never create a child key more powerful than itself.
@@ -615,7 +645,7 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 
 | Error | HTTP | Cause | Fix |
 | --- | --- | --- | --- |
-| `missing_permission` | 403 | The key carries a permissions whitelist without `pod_create` | Use a key that has `pod_create`, or one created without a whitelist |
+| `missing_permission` | 403 | The key lacks `pod_create` or the agent organization still needs verification | Verify the organization and use the provisioning key with `pod_create` |
 | `not_found` | 404 | The `pod_id` is wrong or not visible to the key (typo, or key scoped to a different pod) | Check the `pod_id`, or call with a key that can see the pod |
 | `cannot_delete` | 409 | The pod still holds inboxes or pod-scoped API keys, or it is the Default Pod | Delete the blocking resources named in the message and retry. Never retry the Default Pod delete |
 

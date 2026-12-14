@@ -1,0 +1,292 @@
+---
+title: "Calendar invitations"
+description: "Accept or decline a meeting by email, or keep your decision private."
+---
+
+When a supported invitation reaches an AgentMail inbox, AgentMail adds the meeting to that inbox's calendar. Your agent can respond to the existing event without booking a duplicate.
+
+## Finding invitations to answer
+
+Use a US inbox with [Calendar access](/calendar/overview#permissions). Reading requires `calendar_event_read`, responding requires `calendar_event_update` and organizing requires `calendar_event_create`.
+
+Set `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX_ID` for a test inbox. Choose one tab and append the steps you want to run to the same file, in order.
+
+<CodeGroup>
+
+```bash CLI
+# Bash with jq and agentmail-cli@1.10.3 (Calendar is pre-release)
+set -euo pipefail
+inbox=$AGENTMAIL_INBOX_ID
+```
+
+```bash API
+# Bash with curl and jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+calendar="https://api.agentmail.to/v0/inboxes/$inbox/calendar"
+auth="Authorization: Bearer $AGENTMAIL_API_KEY"
+```
+
+```typescript TypeScript
+// TypeScript with Bun: bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const calendar = new AgentMailClient().inboxes.calendar;
+```
+
+```python Python
+# Python 3.12: pip install agentmail==2.0.30
+import os
+from agentmail import AgentMail
+from agentmail.calendar import Attendee
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+calendar = AgentMail().inboxes.calendar
+```
+
+```go Go (HTTP)
+// Go standard library. Paste the remaining steps inside main.
+package main
+
+import (
+    "encoding/json"
+    "fmt"
+    "net/http"
+    "net/url"
+    "os"
+    "strings"
+    "time"
+)
+
+type Meeting struct {
+    Source, Start, Timezone, Etag string
+    Organizer string `json:"organizer_email"`
+    Attendees []struct{ Email string }
+    ResponseStatus string `json:"response_status"`
+    AttendeeCount int `json:"attendee_count"`
+}
+
+type Result struct {
+    Meeting
+    Event Meeting
+}
+
+func call(method, path, body, tag string) Result {
+    inbox := url.PathEscape(os.Getenv("AGENTMAIL_INBOX_ID"))
+    base := "https://api.agentmail.to/v0/inboxes/" + inbox + "/calendar"
+    req, err := http.NewRequest(method, base+path, strings.NewReader(body))
+    if err != nil { panic(err) }
+    req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+    if body != "" { req.Header.Set("Content-Type", "application/json") }
+    if tag != "" { req.Header.Set("If-Match", tag) }
+
+    client := http.Client{Timeout: 20 * time.Second}
+    res, err := client.Do(req)
+    if err != nil { panic(err) }
+    defer res.Body.Close()
+    if res.StatusCode/100 != 2 { panic(fmt.Errorf("Calendar: %s", res.Status)) }
+    var result Result
+    if err := json.NewDecoder(res.Body).Decode(&result); err != nil { panic(err) }
+    return result
+}
+
+func main() {
+    // Add steps here.
+}
+```
+
+</CodeGroup>
+
+Set `AGENTMAIL_EVENT_ID` to `calendar_event_id` from the original email. Alternatively, find a meeting with `response_status: needs_action` in the calendar’s agenda (the list of upcoming events) and use its `event_id`.
+
+<CodeGroup>
+
+```bash CLI
+event_id=${AGENTMAIL_EVENT_ID:?Set the invitation event ID}
+event=$(agentmail inboxes calendar get-event --inbox-id "$inbox" \
+  --event-id "$event_id" --consistency primary --format json)
+jq '{source, organizer_email, attendees, start, timezone, response_status}' <<< "$event"
+```
+
+```bash API
+event_id=$(jq -nr --arg id "${AGENTMAIL_EVENT_ID:?Set the invitation event ID}" '$id | @uri')
+event=$(curl -fsS "$calendar/events/$event_id?consistency=primary" -H "$auth")
+jq '{source, organizer_email, attendees, start, timezone, response_status}' <<< "$event"
+```
+
+```typescript TypeScript
+const eventId = process.env.AGENTMAIL_EVENT_ID;
+if (!eventId) throw new Error("Set the invitation event ID");
+const invite = await calendar.getEvent(inbox, eventId, { consistency: "primary" });
+console.log(invite.source, invite.organizerEmail, invite.attendees?.map(a => a.email),
+  invite.start, invite.timezone, invite.responseStatus);
+```
+
+```python Python
+event_id = os.environ["AGENTMAIL_EVENT_ID"]
+invite = calendar.get_event(inbox, event_id, consistency="primary")
+print(invite.source, invite.organizer_email, [a.email for a in invite.attendees or []],
+      invite.start, invite.timezone, invite.response_status)
+```
+
+```go Go (HTTP)
+id := os.Getenv("AGENTMAIL_EVENT_ID")
+if id == "" { panic("Set the invitation event ID") }
+eventPath := "/events/" + url.PathEscape(id)
+invite := call("GET", eventPath+"?consistency=primary", "", "")
+fmt.Println(invite.Source, invite.Organizer, invite.Attendees,
+    invite.Start, invite.Timezone, invite.ResponseStatus)
+```
+
+</CodeGroup>
+
+Confirm `source` is `email` and the inbox is an attendee. Check the organizer and time before approving a response. When checking for conflicts, ignore the invitation itself.
+
+## Record a response
+
+Choose `accepted`, `declined` or `tentative`. **The organizer receives an email by default** (`send_reply: true`). Set it to `false` to respond privately.
+
+<CodeGroup>
+
+```bash CLI
+etag=$(jq -er '.etag | select(length > 0)' <<< "$event")
+agentmail inboxes calendar respond-to-event --inbox-id "$inbox" \
+  --event-id "$event_id" --if-match "$etag" --format json \
+  --status tentative --send-reply false | jq -r '.event.response_status'
+```
+
+```bash API
+etag=$(jq -er '.etag | select(length > 0)' <<< "$event")
+curl -fsS "$calendar/events/$event_id/respond" -H "$auth" \
+  -H "If-Match: $etag" -H 'Content-Type: application/json' \
+  -d '{"status":"tentative","send_reply":false}' | jq -r '.event.response_status'
+```
+
+```typescript TypeScript
+if (!invite.etag) throw new Error("Missing invitation version");
+const answer = await calendar.respondToEvent(inbox, eventId, {
+  status: "tentative", sendReply: false, ifMatch: invite.etag,
+});
+console.log(answer.event.responseStatus);
+```
+
+```python Python
+if not invite.etag:
+    raise ValueError("Missing invitation version")
+answer = calendar.respond_to_event(
+    inbox, event_id, status="tentative", send_reply=False, if_match=invite.etag,
+)
+print(answer.event.response_status)
+```
+
+```go Go (HTTP)
+if invite.Etag == "" { panic("Missing invitation version") }
+answer := call("POST", eventPath+"/respond",
+    `{"status":"tentative","send_reply":false}`, invite.Etag)
+fmt.Println(answer.Event.ResponseStatus)
+```
+
+</CodeGroup>
+
+Expect `tentative`. If the organizer changed the meeting, `If-Match` prevents a stale response. Review the new version before retrying. For recurring meetings, use the dated ID for one date or the series ID for all dates.
+
+## Meetings your inbox organizes
+
+Run the setup and this [create request](/calendar/overview#reserve-half-an-hour) independently of the RSVP. Set `AGENTMAIL_TEST_ATTENDEE` to a mailbox you control. This saves one attendee without sending mail.
+
+<CodeGroup>
+
+```bash CLI
+body=$(jq -n --arg email "${AGENTMAIL_TEST_ATTENDEE:?Use an inbox you control}" '{
+  title:"Planning call", client_id:"attendee-2030-01-07",
+  start:"2030-01-07T09:00:00", end:"2030-01-07T09:30:00",
+  timezone:"America/New_York", attendees:[{email:$email}], send_invites:false
+}')
+agentmail inboxes calendar create-event --inbox-id "$inbox" \
+  --json "$body" --format json | jq '.event.attendee_count'
+```
+
+```bash API
+body=$(jq -n --arg email "${AGENTMAIL_TEST_ATTENDEE:?Use an inbox you control}" '{
+  title:"Planning call", client_id:"attendee-2030-01-07",
+  start:"2030-01-07T09:00:00", end:"2030-01-07T09:30:00",
+  timezone:"America/New_York", attendees:[{email:$email}], send_invites:false
+}')
+curl -fsS "$calendar/events" -H "$auth" -H 'Content-Type: application/json' \
+  -d "$body" | jq '.event.attendee_count'
+```
+
+```typescript TypeScript
+const email = process.env.AGENTMAIL_TEST_ATTENDEE;
+if (!email) throw new Error("Use an inbox you control");
+const planned = await calendar.createEvent(inbox, {
+  title: "Planning call", clientId: "attendee-2030-01-07",
+  start: "2030-01-07T09:00:00", end: "2030-01-07T09:30:00",
+  timezone: "America/New_York", attendees: [{ email }], sendInvites: false,
+});
+console.log(planned.event.attendeeCount);
+```
+
+```python Python
+email = os.environ["AGENTMAIL_TEST_ATTENDEE"]
+if not email:
+    raise ValueError("Use an inbox you control")
+planned = calendar.create_event(
+    inbox, title="Planning call", client_id="attendee-2030-01-07",
+    start="2030-01-07T09:00:00", end="2030-01-07T09:30:00",
+    timezone="America/New_York", attendees=[Attendee(email=email)], send_invites=False,
+)
+print(planned.event.attendee_count)
+```
+
+```go Go (HTTP)
+email := os.Getenv("AGENTMAIL_TEST_ATTENDEE")
+if email == "" { panic("Use an inbox you control") }
+body, err := json.Marshal(map[string]interface{}{
+    "title":"Planning call", "client_id":"attendee-2030-01-07",
+    "start":"2030-01-07T09:00:00", "end":"2030-01-07T09:30:00",
+    "timezone":"America/New_York", "send_invites":false,
+    "attendees":[]map[string]string{{"email":email}},
+})
+if err != nil { panic(err) }
+planned := call("POST", "/events", string(body), "")
+fmt.Println(planned.Event.AttendeeCount)
+```
+
+</CodeGroup>
+
+Expect a count of one. **Setting `send_invites` to `true` emails every attendee.** Use only controlled addresses and a fresh client ID for an approved invitation.
+
+To notify attendees of an update, set the flag to true again. Updating `attendees` replaces the entire list. Removed attendees receive cancellations when you send the update.
+
+To cancel, send `DELETE` to the meeting URL with `?send_invites=true`. Otherwise attendees keep their previous copies. Their replies update the event's attendee list.
+
+### Send limits
+
+Invitations and cancellations count as one send per attendee, except cancellations to attendees removed during an update. An emailed RSVP counts as one send. If a limit blocks the request, AgentMail returns `429` without saving the change. Honor `Retry-After` when present.
+
+## Check a missing invitation
+
+Fetch the message again in case processing is still underway. Check whether Agent Armor held the message for review. Forwarded invitations can fail the organizer check.
+
+<Accordion title="Which incoming invitations qualify?">
+  Messages marked `spam`, `blocked` or `unauthenticated` don’t update the calendar. AgentMail expects one event in a `text/calendar` or `application/ics` attachment of at most 1 MB. A file combining a series with separately edited dates won't import.
+
+  The authenticated sender must be the organizer or a recognized service such as iCloud or Luma. For Google shared calendars, later changes must come from the first authenticated sender. Check the original email through `origin_message_id`.
+
+  All-day invitations use UTC. Later messages with the same calendar identifier (`UID`) can update or cancel one date or the whole meeting.
+</Accordion>
+
+## Invitations you send yourself
+
+If your inbox already sent a calendar file by email, check the sent message for `calendar_event_id` before creating another meeting. AgentMail can import it without emailing attendees again.
+
+<Accordion title="Check the sent file and import limits">
+  Attach one event in a `text/calendar` or `application/ics` file of at most 1 MB. A filename ending in `.ics` also qualifies. The inbox must be the `ORGANIZER`. Use `METHOD:REQUEST` or `METHOD:CANCEL` for the whole event, without `RECURRENCE-ID`. Timed starts and ends need a `TZID` or UTC values ending in `Z`.
+
+  Imported events have `source: api` and preserve the file’s `UID`. A higher revision number (`SEQUENCE`) updates the meeting while preserving replies. A cancellation with `STATUS:CANCELLED` cancels it. Without that status, naming only some attendees removes them. Naming everyone or no one cancels the event.
+
+  New imports are limited to 100 per inbox and 200 per organization daily. They stop at 90% of calendar capacity. Updates and cancellations still apply. An imported event keeps up to 100 attendees.
+</Accordion>

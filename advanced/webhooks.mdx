@@ -1,6 +1,6 @@
 ---
 title: Webhooks
-description: "Register an HTTPS endpoint and let AgentMail push signed events to your agent the moment mail arrives, bounces, or gets opened."
+description: "Notify your server when your agent receives an email or a message bounces."
 ---
 
 <Visibility for="humans">
@@ -9,24 +9,34 @@ description: "Register an HTTPS endpoint and let AgentMail push signed events to
 <img src="/images/banners/advanced-webhooks.svg" alt="" noZoom />
 <Info>If you don't have an API key yet, follow the [Quickstart](/quickstart) first.</Info>
 
-A webhook is a subscription: you register an HTTPS URL and AgentMail sends it a signed `POST` request every time a subscribed event happens, so your agent reacts in seconds instead of asking the API over and over. 
+To set up a webhook, give AgentMail a public HTTPS URL and choose the events you want to track. Each time one happens, AgentMail sends a signed `POST` request to that URL.
 
-Use [WebSockets](/advanced/websockets) when your agent has no public URL, which is common in local development and for desktop agents. They carry the same events over a persistent connection with no tunnel or hosting required.
+Use [WebSockets](/advanced/websockets) when your agent has no public URL, which is common in local development and for desktop agents. They stream events over a persistent connection with no tunnel or hosting required.
+
+<span id="available-events" />
 
 ## Events reference
+
+The SDK accepts the same event names in different filters. Which events you can subscribe to depends on the endpoint and your key.
+
+For `message.security.completed`, `message.security.review` and `message.security.override`, you need `message_read`. Read the scan result from `message.agent_armor` for the first two. A release carries `message.manual_override` instead.
+
+The six `calendar.event.*` types carry `calendar_event` and require `calendar_event_read`.
+
+The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization and pod webhooks with `audit_log_read`. Name it explicitly and check that the endpoint accepts it before relying on delivery.
 
 | Event | Fires when | Use it for |
 | --- | --- | --- |
 | `message.received` | A received email is processed into one of your inboxes | Standard inbound mail workflows |
 | `message.received.spam` | A received email is classified as spam | Spam review or quarantine workflows |
 | `message.received.blocked` | A received email matches a block list entry from your [inbound rules](/core/inbound-control) | Block list auditing |
-| `message.received.unauthenticated` | A received email arrives without authentication headers, so the sender cannot be verified | Deciding whether to trust unverified senders |
+| `message.received.unauthenticated` | AgentMail could not verify the sender of a received email | Deciding whether to trust unverified senders |
 | `message.sent` | A message successfully leaves AgentMail's servers | Sent-mail tracking and follow-up workflows |
 | `message.delivered` | The recipient's mail server confirms it accepted the message | Delivery tracking |
 | `message.bounced` | A sent message fails to deliver and bounces back | Suppression and remediation |
 | `message.complained` | A recipient reports your message as spam | Complaint handling and sender reputation |
 | `message.rejected` | A send is rejected before it goes out (validation or policy) | Send validation handling |
-| `message.opened` | A tracked message is opened for the first time | Timing follow-ups, measuring engagement |
+| `message.opened` | A tracked message is opened for the first time | Track opens on inbox webhooks |
 | `domain.verified` | A custom domain finishes verification | Starting work that waited on the domain |
 
 What to know when picking from this list:
@@ -35,39 +45,39 @@ What to know when picking from this list:
 - Subscribing to `message.received.spam`, `message.received.blocked`, or `message.received.unauthenticated` requires the API key creating the webhook to hold the matching label permission (`label_spam_read`, `label_blocked_read`, or `label_unauthenticated_read`).
 - `message.sent` fires for your own outgoing mail. An inbound agent that subscribes to it must not treat those events as new work, or it will answer its own messages in a loop.
 - `message.sent` and `message.delivered` are different stages: `sent` means the message left AgentMail's servers, `delivered` means the receiving server answered that it accepted it. Delivered does not mean it landed in the recipient's primary inbox. The provider decides placement after accepting.
-- `message.opened` fires once per message, on the first open. It requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body. One tracking pixel is injected per message, so a message with several recipients fires a single event without identifying who opened it. Clients that block remote images suppress opens, and image proxies can register an open within seconds of delivery without anyone reading the message.
-- After a hard bounce, spam complaint, or unsubscribe, AgentMail stops future sends to that address to protect your [deliverability](/advanced/deliverability). Keep your account bounce rate under 2 percent. A rate above 10 percent across 50 or more recent sends flags the account for review.
+- You can include `message.opened` in `event_types` when you create or update an inbox HTTP webhook or create an inbox polling webhook. The event represents the first recorded open per message. Open tracking requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body. AgentMail adds one tracking pixel per message. If you send to several recipients, you can’t tell which one opened it. Clients that block remote images suppress opens, and image proxies can register an open within seconds of delivery without anyone reading the message.
+- After a hard bounce, spam complaint, or unsubscribe, AgentMail stops future sends to that address to protect your [deliverability](/advanced/deliverability). Monitor bounces and complaints across your organization.
 
 <Accordion title="Troubleshooting">
 
-- **Subscribing to `message.opened` currently returns a `400`** saying the type does not exist. Track opens through the message's `opened` label until subscriptions accept it.
+- **If create or update returns `400`**, check which field failed validation. To check an individual message for a recorded open, look for its `opened` label.
 - **Creating or updating the webhook returns a `403`.** The key lacks the matching label permission for the restricted receive variant it subscribes to.
 
 </Accordion>
 
 ## Create a webhook
 
-Creating a webhook registers your URL and the events it should receive. `url` and `event_types` are required, everything else narrows or annotates the subscription. The full parameter list is below the code.
+Register your HTTPS `url` and the `event_types` you want. The shell examples capture the response in `webhook_json` so the signing secret stays out of terminal output. Keep shell tracing off.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail webhooks create \
+webhook_json=$(agentmail webhooks create \
   --url "https://worker.example.com/webhooks" \
-  --event-type message.received \
-  --event-type message.bounced \
-  --client-id "inbound-agent-v1"
+  --event-types message.received \
+  --event-types message.bounced \
+  --client-id "inbound-agent-v1")
 ```
 
 ```bash API
-curl -X POST "https://api.agentmail.to/v0/webhooks" \
+webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://worker.example.com/webhooks",
     "event_types": ["message.received", "message.bounced"],
     "client_id": "inbound-agent-v1"
-  }'
+  }')
 ```
 
 ```typescript TypeScript
@@ -76,7 +86,7 @@ const webhook = await client.webhooks.create({
   eventTypes: ["message.received", "message.bounced"],
   clientId: "inbound-agent-v1",
 });
-console.log(webhook.webhookId, webhook.secret);
+console.log(webhook.webhookId);
 ```
 
 ```python Python
@@ -85,7 +95,7 @@ webhook = client.webhooks.create(
     event_types=["message.received", "message.bounced"],
     client_id="inbound-agent-v1",
 )
-print(webhook.webhook_id, webhook.secret)
+print(webhook.webhook_id)
 ```
 
 </CodeGroup>
@@ -101,7 +111,13 @@ print(webhook.webhook_id, webhook.secret)
 
 A webhook can watch at most 10 inboxes and pods combined. A retried create with a known `client_id` returns the existing webhook as it is and ignores any new `url` or `event_types` in the request. Use [update](#update-a-webhook) to change an existing subscription.
 
-The response is the webhook object. `webhook_id` addresses every management call that follows, and `secret` is what your receiver verifies signatures with. Save the secret in your receiver's secret store right away.
+Save `webhook_id` to manage the subscription. Store `secret` in your receiver’s secret store. For local testing with Bash and `jq`, run the following in the same shell as the create command.
+
+```bash
+webhook_id=$(jq -er '.webhook_id' <<< "$webhook_json")
+AGENTMAIL_WEBHOOK_SECRET=$(jq -er '.secret' <<< "$webhook_json") && export AGENTMAIL_WEBHOOK_SECRET
+unset webhook_json
+```
 
 ```json Sample response
 {
@@ -110,14 +126,14 @@ The response is the webhook object. `webhook_id` addresses every management call
   "client_id": "inbound-agent-v1",
   "url": "https://worker.example.com/webhooks",
   "event_types": ["message.bounced", "message.received"],
-  "secret": "whsec_1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d",
+  "secret": "whsec_REDACTED",
   "enabled": true,
   "updated_at": "2026-08-25T09:00:00Z",
   "created_at": "2026-08-25T09:00:00Z"
 }
 ```
 
-`enabled` tells you whether deliveries are active, see [what happens when deliveries keep failing](#acknowledge-delivery). If you lose the secret, [get the webhook by id](#list-and-inspect-your-webhooks) to read it again.
+`enabled` tells you whether deliveries are active, see [what happens when deliveries keep failing](#acknowledge-delivery). If you lose the signing secret, [get the webhook by ID](#list-and-inspect-your-webhooks).
 
 You can also create a webhook from the [Console](https://console.agentmail.to): open **Webhooks** in the sidebar, click **Create Webhook**, paste your URL, pick the events, and copy the signing secret.
 
@@ -131,9 +147,19 @@ If creation fails, here are the possible causes:
 
 </Accordion>
 
+## Read queued events
+
+A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
+
+Call `receive` with the same consumer ID after a restart. Process events in order and commit each offset only after its work is durable. A commit covers earlier offsets too. If the second event fails, stop there. Committing the third would skip the second on restart. Deduplicate by `event_id` if uncommitted events return. Don’t assume the next `receive` will replay them immediately.
+
+Creating again through the same route with the same `client_id` rotates the token and invalidates the old one. Disabling a polling webhook revokes its token but keeps incoming events. Re-enable it before creating again to read the backlog with a fresh token.
+
+To retire a worker, [delete its polling webhook](/api-reference/inboxes/webhooks/polling/delete) through the route that created it and revoke its dedicated API key separately. Deleting the parent API key doesn't revoke a polling token. The token keeps reading the queue until you delete or disable its subscription. To retire both, delete the subscription as well as the key. Generate a fresh test event in that scope. Check that the old token can’t read the queue and that the revoked key can’t read a message it could access before. An empty queue alone doesn’t prove revocation.
+
 ## Verify the signature on every delivery
 
-Without verification, anyone who discovers your URL can post fake events and trigger your agent. Every delivery is signed with the webhook's `secret` (it starts with `whsec_`) and carries three headers:
+Without verification, anyone who discovers your URL can post fake events and trigger your agent. Every HTTP delivery is signed with the webhook's `secret` (it starts with `whsec_`) and carries three headers:
 
 | Header | What it carries |
 | --- | --- |
@@ -154,12 +180,17 @@ const app = express();
 const verifier = new Webhook(process.env.AGENTMAIL_WEBHOOK_SECRET!);
 
 app.post("/webhooks", express.raw({ type: "application/json" }), (req, res) => {
-  let event: any;
   try {
-    event = verifier.verify(req.body, req.headers as Record<string, string>);
+    verifier.verify(req.body, {
+      "svix-id": req.get("svix-id") ?? "",
+      "svix-timestamp": req.get("svix-timestamp") ?? "",
+      "svix-signature": req.get("svix-signature") ?? "",
+    });
   } catch {
     return res.status(400).send();
   }
+  // svix 2.x: verify() only checks the signature; parse the payload yourself
+  const event = JSON.parse(req.body.toString("utf8"));
   // hand the verified event to your queue or worker here
   console.log(event.event_type, event.event_id);
   res.status(200).send();
@@ -197,14 +228,14 @@ Run it with `npx tsx server.ts` (or `python server.py` for the Flask version) an
 
 - The signature covers the exact raw bytes of the body. A parsed and re-serialized payload fails the check, which is the most common cause of verification errors.
 - Header names are matched case-insensitively. When the headers are missing entirely, a reverse proxy in front of your service is usually stripping them.
-- Deliveries with a timestamp more than 5 minutes off fail verification, which blocks replayed requests. A wrong server clock trips the same check.
+- Svix rejects timestamps more than five minutes off. Still deduplicate events within that window. A wrong server clock trips the same check.
 - Answer a failed verification with a `400` and do nothing else with the payload. Do not parse it, queue it, or call the AgentMail API with its contents.
 
 ## Handle the event
 
-Every payload carries the same envelope: `type` is always `"event"`, `event_type` names what happened, `event_id` identifies this event for deduplication, and one event-specific object holds the details.
+Look for `type: "event"` and use `event_type` to decide how to handle the delivery. Store `event_id` to recognize a retry.
 
-`message.received` and its spam, blocked, and unauthenticated variants are the only events that carry full data: a `message` object with the complete email and a `thread` object with conversation metadata such as `message_count`. If you need more metadata on other event types, email support@agentmail.cc.
+A `message.received` delivery includes a `message` and a `thread` summary. The message’s `labels` describe its state, for example `received` and `unread`.
 
 ```json Sample message.received payload
 {
@@ -212,11 +243,11 @@ Every payload carries the same envelope: `type` is always `"event"`, `event_type
   "event_type": "message.received",
   "event_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "message": {
-    "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
     "inbox_id": "example@agentmail.to",
     "thread_id": "2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d9e",
     "message_id": "<010001a02e0497eb-1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d-000000@email.amazonses.com>",
-    "labels": ["received"],
+    "labels": ["received", "unread"],
+    "size": 124000,
     "timestamp": "2026-08-25T09:00:00Z",
     "from": "You <you@example.com>",
     "from_": "You <you@example.com>",
@@ -230,8 +261,7 @@ Every payload carries the same envelope: `type` is always `"event"`, `event_type
         "attachment_id": "3c4d5e6f-7a8b-4c3d-8e4f-5a6b7c8d9e0f",
         "filename": "invoice.pdf",
         "content_type": "application/pdf",
-        "size": 123456,
-        "inline": false
+        "size": 123456
       }
     ],
     "created_at": "2026-08-25T09:00:00Z",
@@ -240,6 +270,9 @@ Every payload carries the same envelope: `type` is always `"event"`, `event_type
   "thread": {
     "inbox_id": "example@agentmail.to",
     "thread_id": "2b3c4d5e-6f7a-4b2c-9d3e-4f5a6b7c8d9e",
+    "labels": ["received", "unread"],
+    "timestamp": "2026-08-25T09:00:00Z",
+    "size": 124000,
     "senders": ["You <you@example.com>"],
     "recipients": ["example@agentmail.to"],
     "subject": "Question about my account",
@@ -251,21 +284,25 @@ Every payload carries the same envelope: `type` is always `"event"`, `event_type
 }
 ```
 
+If you use the [TypeScript SDK](/integrations/sdks-and-cli#webhooks), pass `{ unrecognizedObjectKeys: "strip" }` to the event parser so it accepts extra fields such as `from_`. Verify the original bytes before you parse the JSON.
+
 Reading the payload:
 
-- The sender appears as both `from` and `from_`. The underscore variant exists for Python, where `from` is a reserved word.
-- `text` and `preview` can be absent when the sender's client produced HTML-only mail, common with Gmail and Outlook forwards. Treat `html` as the primary content source and `text` as optional.
-- Attachment entries are metadata only. Download the file through the [attachments call](/core/receive#download-an-attachment-from-a-message) with the message's ids.
-- The other events carry one small object named for the stage instead of `message` and `thread`: `send` and `delivery` hold the message ids and `recipients`, `bounce` adds a `type`, `sub_type`, and per-recipient status, `complaint` has its own `type` and `sub_type`, `reject` has a `reason`, `open` has the message ids and the open `timestamp`, and `domain` has the `domain_id`, `status`, and DNS `records`.
+- Read `message.from` in raw JSON and TypeScript. A delivery can also include `from_` with the same address. Don’t require both. The Python SDK exposes `message.from_`.
+- An HTML-only email can include `html` and `extracted_html` without `text`, `extracted_text` or `preview`. Check which fields are present before using them.
+- Use `attachment_id` to [fetch an attachment](/core/receive#download-an-attachment-from-a-message). An attachment entry can consist of just `attachment_id`, `filename`, `size` and `content_type`. Don’t expect file contents or download and extraction URLs in the event.
+- For the other mail and domain events in the table, `send` and `delivery` hold the message ids and `recipients`, `bounce` adds a `type`, `sub_type`, and per-recipient status, `complaint` has its own `type` and `sub_type`, `reject` has a `reason`, `open` has the message ids and the open `timestamp`, and `domain` has the `domain_id`, `status`, and DNS `records`.
 
-Most events arrive with the complete `text` and `html`, so your agent can act without another call. When a message's stored body is larger than 64 KB, which heavy HTML and inline images reach quickly, the event leaves the inline body out and carries only the metadata. When `text` and `html` are missing, fetch the message.
+<span id="payload-size-limit" />
+
+The 64 KiB limit applies to the stored body, including extracted replies. Above that size the event schema specifies an expiring `body_url` and `body_expires_at` in place of the inline body. The URL expires one hour after the event is built. Keep it private. If the body is missing or the URL has expired, fetch the message by ID.
 
 The event's `message.message_id` is the same id the messages API uses everywhere, in RFC 822 form with angle brackets. Pass it together with the event's `message.inbox_id`:
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages get \
+agentmail inboxes messages get \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>"
 ```
@@ -280,7 +317,7 @@ const message = await client.inboxes.messages.get(
   event.message.inbox_id,
   event.message.message_id,
 );
-console.log(message.text ?? message.html);
+const body = message.text ?? message.html;
 ```
 
 ```python Python
@@ -288,12 +325,12 @@ message = client.inboxes.messages.get(
     inbox_id=event["message"]["inbox_id"],
     message_id=event["message"]["message_id"],
 )
-print(message.text or message.html)
+body = message.text or message.html
 ```
 
 </CodeGroup>
 
-A `message_id` contains `<`, `>`, and `@`, so URL-encode it when you build the API path by hand. The CLI and SDKs encode it for you.
+A `message_id` contains `<`, `>`, and `@`, so URL-encode it when you build the API path by hand. The CLI and SDKs encode it for you. The TypeScript example uses the raw JSON from the receiver. After parsing with the SDK, use `result.value.message.inboxId` and `result.value.message.messageId` when `result.ok` is true.
 
 ## Acknowledge delivery
 
@@ -306,20 +343,30 @@ flowchart LR
     retry -->|"all attempts fail"| failed(["Marked failed"])
 ```
 
-A delivery counts as acknowledged only when your endpoint returns a `2xx` status within 15 seconds. Anything else is a failure, including `3xx` redirects. After a failure the same event is retried automatically: immediately, then 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, and 10 hours after each preceding attempt. The final retry happens about 28 hours after the event, and a delivery that fails every attempt is marked failed and stops.
+A delivery counts as acknowledged only when your endpoint returns a `2xx` status within 15 seconds. Anything else is a failure, including `3xx` redirects. AgentMail makes up to eight attempts. The first is immediate. Retries follow after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours and another 10 hours. Each delay starts when the previous attempt fails. The final retry happens about 28 hours after the event, and a delivery that fails every attempt is marked failed and stops.
+
+<span id="duplicates-and-ordering" />
 
 Design your receiver around that contract:
 
 - Delivery is at least once. A receiver that times out or errors after doing the work sees the same event again, with the same `svix-id` header and the same `event_id` in the payload.
-- Deduplicate the business action, not just the delivery. For inbound mail, record the event's `message.message_id` in a durable store with a unique constraint before queuing the work. When the insert conflicts, the event is a duplicate: acknowledge it with a `200` without queuing a second job, because the original delivery already owns that message.
-- Return success only after the deduplication record and the queue handoff are durable. Acknowledging first and crashing loses the event, since an acknowledged delivery is never sent again.
-- An endpoint that fails every delivery for about 5 days is disabled automatically. Its `enabled` flag turns `false` and deliveries stop. Fix the receiver, then create a fresh webhook and delete the disabled one.
+- For inbound mail, insert a job with a unique key on `inbox_id` and `message_id`. If you keep a separate deduplication record, write it and the job in one transaction. Otherwise a crash between the two writes can leave a message marked as handled with no job to run.
+- Return `200` once the transaction commits, or when a duplicate matches a job you already saved. If the write fails, let AgentMail retry.
+- An endpoint that fails every delivery for about 5 days is disabled automatically. Its `enabled` flag turns `false` and deliveries stop. Fix the receiver, then [update the webhook](/api-reference/webhooks/update) with `enabled: true`. Check the inbox for mail you missed while it was disabled.
+
+<span id="recovering-missed-events" />
+
+If deliveries stop, check the webhook’s status. After restoring the receiver, [list messages](/core/receive#list-all-messages-in-an-inbox) across the gap and compare their IDs with the jobs you saved.
+
+If a worker sends a reply and crashes before recording success, the job can run again. Save the exact request and a unique [`Idempotency-Key`](/advanced/errors#make-sends-safe-to-retry) before sending. Reuse both on retry. For 24 hours after the send completes, an identical retry returns the original IDs without sending again. After that, check sent mail before deciding whether to retry.
+
+<span id="scoping-a-webhook-to-a-pod-or-inbox" />
 
 ## Scope a webhook to a pod or inbox
 
 An organization webhook covers everything unless you narrow it with `inbox_ids` and `pod_ids`. When one tenant maps to one pod, or one agent maps to one inbox, create the webhook directly under that resource instead. The scope then comes from the path:
 
-- An inbox-scoped webhook is fixed to its inbox. Only its `event_types` can change later.
+- An inbox-scoped webhook is fixed to its inbox. You can change `event_types` and `enabled` later.
 - A pod-scoped webhook covers the whole pod, optionally narrowed to specific inboxes in it with `inbox_ids`. The pod itself cannot change later.
 - An organization webhook can have its event types, inboxes, and pods all adjusted later.
 
@@ -327,32 +374,32 @@ An organization webhook covers everything unless you narrow it with `inbox_ids` 
 
 ```bash CLI
 # narrow an organization webhook to one pod
-agentmail webhooks create \
+webhook_json=$(agentmail webhooks create \
   --url "https://worker.example.com/webhooks" \
-  --event-type message.received \
-  --pod-id '["1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"]'
+  --event-types message.received \
+  --pod-ids '["1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d"]')
 ```
 
 ```bash API
 # webhook scoped to a single inbox
-curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/webhooks" \
+webhook_json=$(curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/webhooks" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://worker.example.com/webhooks",
     "event_types": ["message.received"]
-  }'
+  }')
 ```
 
 ```typescript TypeScript
 // webhook scoped to a single pod
-await client.pods.webhooks.create("<pod_id>", {
+const podWebhook = await client.pods.webhooks.create("<pod_id>", {
   url: "https://worker.example.com/webhooks",
   eventTypes: ["message.received"],
 });
 
 // webhook scoped to a single inbox
-await client.inboxes.webhooks.create("example@agentmail.to", {
+const inboxWebhook = await client.inboxes.webhooks.create("example@agentmail.to", {
   url: "https://worker.example.com/webhooks",
   eventTypes: ["message.received"],
 });
@@ -360,14 +407,14 @@ await client.inboxes.webhooks.create("example@agentmail.to", {
 
 ```python Python
 # webhook scoped to a single pod
-client.pods.webhooks.create(
+pod_webhook = client.pods.webhooks.create(
     pod_id="<pod_id>",
     url="https://worker.example.com/webhooks",
     event_types=["message.received"],
 )
 
 # webhook scoped to a single inbox
-client.inboxes.webhooks.create(
+inbox_webhook = client.inboxes.webhooks.create(
     inbox_id="example@agentmail.to",
     url="https://worker.example.com/webhooks",
     event_types=["message.received"],
@@ -392,22 +439,49 @@ Scoped webhooks pair with pod- and inbox-scoped API keys: such a key sees and ma
 
 ## List and inspect your webhooks
 
-Results cover every webhook visible to your API key, newest first, with `limit`, `page_token`, and `ascending` as optional paging parameters. List entries carry everything except the `secret`. To read a webhook's secret again, get it by its `webhook_id`:
+Results cover every webhook visible to your API key, newest first, with `limit`, `page_token`, and `ascending` as optional paging parameters.
+
+AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. To recover the secret, find the `webhook_id` in the list and pass it to the get endpoint for your scope.
+
+For a [pod webhook](/api-reference/pods/webhooks/get) or an [inbox webhook](/api-reference/inboxes/webhooks/get), include the pod or inbox ID. Run the command for your scope with shell tracing off.
+
+<CodeGroup>
+
+```bash Pod
+webhook_json=$(
+  agentmail pods webhooks get \
+    --pod-id "<pod_id>" \
+    --webhook-id "<webhook_id>"
+)
+```
+
+```bash Inbox
+webhook_json=$(
+  agentmail inboxes webhooks get \
+    --inbox-id "example@agentmail.to" \
+    --webhook-id "<webhook_id>"
+)
+```
+
+</CodeGroup>
+
+For an [organization webhook](/api-reference/webhooks/get), use the organization route even if you filtered deliveries to a single inbox or pod. Store the returned `secret` privately. The Bash example uses `jq` to show only the ID, events and status.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail webhooks list
+webhooks_json=$(agentmail webhooks list --format raw)
+jq '.webhooks[] | {webhook_id, event_types, enabled}' <<< "$webhooks_json"
 
-agentmail webhooks get --webhook-id "<webhook_id>"
+webhook_json=$(agentmail webhooks get --webhook-id "<webhook_id>")
 ```
 
 ```bash API
-curl "https://api.agentmail.to/v0/webhooks" \
-  -H "Authorization: Bearer $AGENTMAIL_API_KEY"
+webhooks_json=$(curl "https://api.agentmail.to/v0/webhooks" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY")
 
-curl "https://api.agentmail.to/v0/webhooks/<webhook_id>" \
-  -H "Authorization: Bearer $AGENTMAIL_API_KEY"
+webhook_json=$(curl "https://api.agentmail.to/v0/webhooks/<webhook_id>" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY")
 ```
 
 ```typescript TypeScript
@@ -415,7 +489,7 @@ const all = await client.webhooks.list();
 console.log(all.count);
 
 const webhook = await client.webhooks.get("<webhook_id>");
-console.log(webhook.secret);
+console.log(webhook.enabled);
 ```
 
 ```python Python
@@ -423,12 +497,12 @@ all = client.webhooks.list()
 print(all.count)
 
 webhook = client.webhooks.get(webhook_id="<webhook_id>")
-print(webhook.secret)
+print(webhook.enabled)
 ```
 
 </CodeGroup>
 
-`count` is the number of webhooks in the current page, and a `next_page_token` appears when more remain:
+This example shows selected fields. `count` is the number of webhooks in the current page, and a `next_page_token` appears when more remain:
 
 ```json Sample response
 {
@@ -461,19 +535,19 @@ Updating changes what an existing subscription receives. Event types are replace
 <CodeGroup>
 
 ```bash CLI
-agentmail webhooks update \
+webhook_json=$(agentmail webhooks update \
   --webhook-id "<webhook_id>" \
-  --event-type '["message.received", "message.delivered"]'
+  --event-types '["message.received", "message.delivered"]')
 ```
 
 ```bash API
-curl -X PATCH "https://api.agentmail.to/v0/webhooks/<webhook_id>" \
+webhook_json=$(curl -X PATCH "https://api.agentmail.to/v0/webhooks/<webhook_id>" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "event_types": ["message.received", "message.delivered"],
     "add_inbox_ids": ["example@agentmail.to"]
-  }'
+  }')
 ```
 
 ```typescript TypeScript
@@ -498,6 +572,7 @@ print(webhook.event_types, webhook.inbox_ids)
 | Param | Type | What it means |
 | --- | --- | --- |
 | `event_types` | string[] | Replaces the subscribed list in full, the same "set the whole list" behavior as create. It is not a merge or diff, so send every type you want after the update. Omit it to leave the types unchanged. |
+| `enabled` | boolean | Set to `true` to resume deliveries or `false` to pause them. |
 | `add_inbox_ids` | string[] | Inboxes to subscribe to the webhook. |
 | `remove_inbox_ids` | string[] | Inboxes to unsubscribe from the webhook. |
 | `add_pod_ids` | string[] | Pods to subscribe to the webhook. |
@@ -510,7 +585,7 @@ The rules from create carry over, plus a few of update's own:
 - The combined inbox and pod count stays capped at 10, and a scoped webhook cannot drop its last subscription.
 - The `url` is fixed for the webhook's lifetime. To point a subscription at a new URL, create a webhook with the new URL and delete the old one.
 
-The response is the updated webhook object, so you can confirm the resulting `event_types`, `inbox_ids`, and `pod_ids` in one look.
+Check the updated `event_types`, `inbox_ids`, and `pod_ids` in the response. Updates don’t return the signing secret.
 
 <Accordion title="Troubleshooting">
 
@@ -553,21 +628,21 @@ A successful delete returns `204` with no body.
 
 ## Send custom headers with every delivery
 
-Headers are configured per webhook. The usual uses are an `Authorization` value your infrastructure already checks and routing metadata for a gateway. Header values are write-only: AgentMail sends them to your endpoint but never returns them from any read.
+Headers are configured per webhook. The usual uses are an `Authorization` value your infrastructure already checks and routing metadata for a gateway. Custom header values are write-only. Getting a webhook by ID returns its signing secret, but you can only retrieve the names of custom headers.
 
 Set `headers` when creating the webhook, read the configured names with the headers call, and rotate values atomically with the header update:
 
 <CodeGroup>
 
 ```bash API
-curl -X POST "https://api.agentmail.to/v0/webhooks" \
+webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://worker.example.com/webhooks",
     "event_types": ["message.received"],
     "headers": { "Authorization": "Bearer hook-token", "X-Environment": "production" }
-  }'
+  }')
 
 # names only, values are never returned
 curl "https://api.agentmail.to/v0/webhooks/<webhook_id>/headers" \
@@ -646,9 +721,9 @@ Whatever framework or host your receiver runs on:
 
 - Accept deliveries only over HTTPS. AgentMail rejects plain `http` URLs at creation, and any hosting provider with a stable public HTTPS URL and environment variables works (Render, Railway, Replit, Fly.io, and the like). Make the webhook route accept only `POST`, listen on the port your platform provides, and add a separate unauthenticated health route (a `GET /health` that returns `200`) so you can confirm the service is reachable before wiring AgentMail to it.
 - Verify the signature before anything else touches the payload, and answer a failed check with a `400`. The check needs the exact raw bytes of the request body, so parse the JSON only after verification succeeds. On platforms that parse the body for you, such as Vercel, read the unmodified request body before calling `request.json()`.
-- Handle events idempotently. Delivery is at least once, so deduplicate on the payload's `event_id`, or on the message id for inbound mail, before your agent acts. [Acknowledge delivery](#acknowledge-delivery) shows the pattern.
+- Handle events idempotently. Delivery is at least once, so deduplicate on the payload's `event_id`, or on the inbox and message IDs for inbound mail, before your agent acts. [Acknowledge delivery](#acknowledge-delivery) shows the pattern.
 - Respond fast and queue heavy work. You have 15 seconds to return a `2xx`, so hand model calls and replies to a background queue instead of running them inside the request handler.
-- Keep secrets out of URLs, client-side code, and logs. Store the webhook's `secret` in an environment variable like `AGENTMAIL_WEBHOOK_SECRET` or in your platform's secret settings. If you lose it, [read it back by id](#list-and-inspect-your-webhooks).
+- Keep secrets out of URLs, client-side code, and logs. Store the webhook's `secret` in an environment variable like `AGENTMAIL_WEBHOOK_SECRET` or in your platform's secret settings. Keep signatures, message bodies and signed URLs out of logs too.
 - Rotate custom headers regularly. When your infrastructure checks an `Authorization` value on each delivery, keep that value in a secret manager and rotate it with the [atomic header update](#send-custom-headers-with-every-delivery), since a header value can never be read back.
 
 - For local development, tunnel a public HTTPS URL to your machine with [ngrok](https://ngrok.com/) (`ngrok http 3000`, matching your receiver's port) and create a webhook for the tunnel URL. Free sessions end after 2 hours and a restarted tunnel gets a new URL, so create a webhook for the new URL and delete the one pointing at the dead tunnel. The tunnel is for AgentMail's deliveries; open the receiver locally through `http://127.0.0.1:3000`. If nothing arrives, confirm ngrok forwards to the port your receiver listens on and the webhook `url` path matches your route.
@@ -657,7 +732,7 @@ Whatever framework or host your receiver runs on:
 
 <CardGroup cols={2}>
   <Card title="WebSockets" icon="plug" href="/advanced/websockets">
-    Stream the same events over a persistent connection, no public URL needed.
+    Stream events over a persistent connection, no public URL needed.
   </Card>
   <Card title="Receive email" icon="inbox" href="/core/receive">
     Everything your agent can do with the mail these events announce.
@@ -673,6 +748,8 @@ Whatever framework or host your receiver runs on:
 Register an HTTPS URL and AgentMail sends it a signed `POST` for every subscribed event, so an agent reacts to mail in seconds instead of polling. Use webhooks when the service has a public HTTPS endpoint, use WebSockets when it does not, and keep polling for jobs that already run on an interval.
 
 ## Do this
+
+### Verify the signature on every delivery
 
 Deploy a receiver that verifies the Svix signature before anything else touches the payload:
 
@@ -697,20 +774,24 @@ def handle():
 app.run(port=3000)
 ```
 
-Create the webhook, then store the returned `secret` as `AGENTMAIL_WEBHOOK_SECRET` in the receiver's environment:
+### Create a webhook
+
+Store the returned `secret` as `AGENTMAIL_WEBHOOK_SECRET` in the receiver’s environment. The command captures the response in `webhook_json`. Disable shell tracing and keep the response out of logs.
 
 ```bash
-curl -X POST "https://api.agentmail.to/v0/webhooks" \
+webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
     "url": "https://worker.example.com/webhooks",
     "event_types": ["message.received", "message.bounced"],
     "client_id": "inbound-agent-v1"
-  }'
+  }')
 ```
 
-Return a `2xx` within 15 seconds, deduplicate on the payload's `event_id` or on `message.message_id` for inbound mail, and hand heavy work to a queue instead of running it inside the handler.
+Leave heavy work to the queue. Save the job and deduplication record in one transaction before returning a `2xx` within 15 seconds. Deduplicate events across webhooks by `event_id` and inbound jobs by `inbox_id` and `message_id`. On a duplicate, acknowledge the saved job. If the write fails, let AgentMail retry.
+
+If a worker sends a reply and crashes before recording success, the job can run again. Save the exact request and a unique [`Idempotency-Key`](/advanced/errors#make-sends-safe-to-retry) before sending. Reuse both on retry. For 24 hours after the send completes, an identical retry returns the original IDs without sending again. After that, check sent mail before deciding whether to retry.
 
 ## SDK
 
@@ -720,30 +801,50 @@ Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python),
 | --- | --- | --- | --- |
 | Create | `client.webhooks.create(...)` | `client.webhooks.create(...)` | `agentmail webhooks create` |
 | List | `client.webhooks.list()` | `client.webhooks.list()` | `agentmail webhooks list` |
-| Get, includes `secret` | `client.webhooks.get("<webhook_id>")` | `client.webhooks.get(webhook_id=...)` | `agentmail webhooks get` |
+| Get | `client.webhooks.get("<webhook_id>")` | `client.webhooks.get(webhook_id=...)` | `agentmail webhooks get` |
 | Update | `client.webhooks.update("<webhook_id>", ...)` | `client.webhooks.update(webhook_id=..., ...)` | `agentmail webhooks update` |
 | Delete | `client.webhooks.delete("<webhook_id>")` | `client.webhooks.delete(webhook_id=...)` | `agentmail webhooks delete` |
 | Read header names | `client.webhooks.getHeaders(...)` | `client.webhooks.get_headers(...)` | not shown |
 | Update headers | `client.webhooks.updateHeaders(...)` | `client.webhooks.update_headers(...)` | not shown |
 
+- AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs.
+
+## Read queued events
+
+A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
+
+Call `receive` with the same consumer ID after a restart. Process events in order and commit each offset only after its work is durable. A commit covers earlier offsets too. If the second event fails, stop there. Committing the third would skip the second on restart. Deduplicate by `event_id` if uncommitted events return. Don’t assume the next `receive` will replay them immediately.
+
+Creating again through the same route with the same `client_id` rotates the token and invalidates the old one. Disabling a polling webhook revokes its token but keeps incoming events. Re-enable it before creating again to read the backlog with a fresh token.
+
+To retire a worker, [delete its polling webhook](/api-reference/inboxes/webhooks/polling/delete) through the route that created it and revoke its dedicated API key separately. Deleting the parent API key doesn't revoke a polling token. The token keeps reading the queue until you delete or disable its subscription. To retire both, delete the subscription as well as the key. Generate a fresh test event in that scope. Check that the old token can’t read the queue and that the revoked key can’t read a message it could access before. An empty queue alone doesn’t prove revocation.
+
 Scoped variants live at `client.pods.webhooks` and `client.inboxes.webhooks` in both SDKs. Install details: `/integrations/sdks-and-cli`.
 
 ## Facts
 
-Complete event type catalog. A webhook receives exactly the types listed in its `event_types`:
+### Events reference
+
+The SDK accepts the same event names in different filters. Which events you can subscribe to depends on the endpoint and your key.
+
+For `message.security.completed`, `message.security.review` and `message.security.override`, you need `message_read`. Read the scan result from `message.agent_armor` for the first two. A release carries `message.manual_override` instead.
+
+The six `calendar.event.*` types carry `calendar_event` and require `calendar_event_read`.
+
+The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization and pod webhooks with `audit_log_read`. Name it explicitly and check that the endpoint accepts it before relying on delivery.
 
 | Event type | Fires when | Payload object |
 | --- | --- | --- |
 | `message.received` | A received email is processed into an inbox | `message`, `thread` |
 | `message.received.spam` | A received email is classified as spam | `message`, `thread` |
 | `message.received.blocked` | A received email matches a block list entry | `message`, `thread` |
-| `message.received.unauthenticated` | A received email arrives without authentication headers | `message`, `thread` |
+| `message.received.unauthenticated` | AgentMail could not verify the sender of a received email | `message`, `thread` |
 | `message.sent` | A message leaves AgentMail's servers | `send` |
 | `message.delivered` | The recipient's mail server confirms it accepted the message | `delivery` |
 | `message.bounced` | A sent message fails to deliver and bounces | `bounce` |
 | `message.complained` | A recipient reports the message as spam | `complaint` |
 | `message.rejected` | A send is rejected before it goes out | `reject` |
-| `message.opened` | A tracked message is opened for the first time. Subscribing currently returns `400`, see Not supported | `open` |
+| `message.opened` | A tracked message is opened for the first time | `open` |
 | `domain.verified` | A custom domain finishes verification | `domain` |
 
 - `POST https://api.agentmail.to/v0/webhooks` creates a webhook. Required: `url` (HTTPS) and `event_types` (at least one). Optional: `client_id`, `inbox_ids`, `pod_ids`, `headers`.
@@ -752,36 +853,50 @@ Complete event type catalog. A webhook receives exactly the types listed in its 
 - A spam-classified message fires only `message.received.spam`, never `message.received`. The blocked and unauthenticated variants replace `message.received` the same way.
 - Subscribing to a restricted receive variant requires its label permission on the key: `label_spam_read` for `message.received.spam`, `label_blocked_read` for `message.received.blocked`, and `label_unauthenticated_read` for `message.received.unauthenticated`. Creating or updating without it returns `403`.
 - `message.sent` fires for your own outgoing mail. An inbound agent that treats it as new work answers its own messages in a loop.
-- `message.opened` fires once per message, on the first open. It requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body.
+- You can include `message.opened` in `event_types` when you create or update an inbox HTTP webhook or create an inbox polling webhook. The event represents the first recorded open per message. Open tracking requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body.
 - Every delivery carries `svix-id` (unique delivery id, reused on retries), `svix-timestamp` (Unix seconds), and `svix-signature` (space-separated values, each `v1,<base64>`), signed with the webhook `secret` (prefix `whsec_`).
 - The signature covers the exact raw bytes of the body, so verify before parsing. Header names match case-insensitively. A timestamp more than 5 minutes off fails verification.
 - A delivery is acknowledged only by a `2xx` returned within 15 seconds. `3xx` redirects count as failures.
-- Retry schedule after a failed attempt: immediately, then 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours, and 10 hours after each preceding attempt. The final retry lands about 28 hours after the event, then the delivery is marked failed.
+- Up to eight attempts. The first is immediate, with retries after 5 seconds, 5 minutes, 30 minutes, 2 hours, 5 hours, 10 hours and another 10 hours. Each delay starts when the previous attempt fails. The final retry lands about 28 hours after the event, then the delivery is marked failed.
 - Delivery is at least once. Retries reuse the same `svix-id` header and the same `event_id` in the payload.
 - An endpoint that fails every delivery for about 5 days is disabled automatically and its `enabled` flag turns `false`.
+
+### Handle the event
+
 - Payload envelope: `type` is always `"event"`, `event_type` names what happened, `event_id` identifies the event for deduplication.
-- Only `message.received` and its spam, blocked, and unauthenticated variants carry the full `message` and `thread` objects. The other events carry the small stage object from the catalog: `bounce` adds `type`, `sub_type`, and per-recipient status, `reject` has a `reason`, `open` has the message ids and open `timestamp`, `domain` has `domain_id`, `status`, and DNS `records`.
-- The sender appears as both `from` and `from_`. `text` and `preview` can be absent on HTML-only mail. Attachment entries are metadata only, download through the attachments call.
-- When a message's stored body exceeds 64 KB the event omits `text` and `html`. Fetch the body with `GET https://api.agentmail.to/v0/inboxes/<inbox_id>/messages/<message_id>`.
+- `message.received` includes `message` and `thread`. Use `event_type` to route the event. The message’s `labels` describe its state, for example `received` and `unread`.
+- Read `message.from` in JSON and TypeScript. The Python SDK exposes `message.from_`. For `message.received`, import `serialization` from `agentmail` in TypeScript. Parse the verified JSON with `const result = serialization.MessageReceivedEvent.parse(payload, { unrecognizedObjectKeys: "strip" })`. The default parser rejects extra fields such as `from_`. Check `result.ok` before reading `result.value.message.from` or `result.value.message.extractedHtml`.
+- An HTML-only email can include `html` and `extracted_html` without `text`, `extracted_text` or `preview`. Check which fields are present before using them.
+- Use `attachment_id` to [fetch an attachment](/core/receive#download-an-attachment-from-a-message). An attachment entry can consist of just `attachment_id`, `filename`, `size` and `content_type`. Don’t expect file contents or download and extraction URLs in the event.
+- The 64 KiB limit applies to the stored body, including extracted replies. Above that size the event schema specifies an expiring `body_url` and `body_expires_at` in place of the inline body. The URL expires one hour after the event is built. Keep it private. If the body is missing or the URL has expired, fetch the message by ID.
 - `message_id` is RFC 822 form with angle brackets. URL-encode it in hand-built paths. The CLI and SDKs encode it for you.
-- Scoped routes `POST /v0/inboxes/<inbox_id>/webhooks` and `POST /v0/pods/<pod_id>/webhooks` carry the same list, get, update, delete, and header operations. An inbox-scoped webhook can change only `event_types`, a pod-scoped webhook's pod is fixed, and a scoped webhook must keep at least one inbox or pod subscription.
+
+### Scope a webhook to a pod or inbox
+
+- Scoped routes `POST /v0/inboxes/<inbox_id>/webhooks` and `POST /v0/pods/<pod_id>/webhooks` carry the same list, get, update, delete, and header operations. An inbox-scoped webhook can change `event_types` and `enabled`, a pod-scoped webhook's pod is fixed, and a scoped webhook must keep at least one inbox or pod subscription.
 - `PATCH https://api.agentmail.to/v0/webhooks/<webhook_id>` replaces `event_types` wholesale. Inboxes and pods change through `add_inbox_ids`, `remove_inbox_ids`, `add_pod_ids`, and `remove_pod_ids`.
 - Custom `headers` go out with every delivery. `GET /v0/webhooks/<webhook_id>/headers` returns names only in `header_names`. `PATCH /v0/webhooks/<webhook_id>/headers` sets, replaces, and removes in one atomic call, needs at least one of `headers` or `remove_headers`, and returns `204`.
-- `GET https://api.agentmail.to/v0/webhooks` lists newest first with optional `limit`, `page_token`, and `ascending`. List entries omit `secret`, `GET /v0/webhooks/<webhook_id>` returns it. `DELETE /v0/webhooks/<webhook_id>` returns `204` and stops deliveries immediately.
-- Keep the account bounce rate under 2 percent. A rate above 10 percent across 50 or more recent sends flags the account for review.
+- `GET https://api.agentmail.to/v0/webhooks` lists newest first with optional `limit`, `page_token`, and `ascending`. Keep the response private. `DELETE /v0/webhooks/<webhook_id>` returns `204` and stops deliveries immediately.
+- Monitor [bounces and complaints](/advanced/deliverability#monitoring-bounce-and-complaint-rates) across your organization. AgentMail suppresses addresses after hard bounces, spam complaints and unsubscribes.
+
+## Requirements
+
+- Use an `https` URL. Plain `http` URLs are rejected at creation.
 
 ## Not supported
 
-- Plain `http` URLs are rejected at creation.
 - A webhook's `url` cannot be changed after creation. Create a webhook with the new URL and delete the old one.
+- Custom header values are never returned by any read. Only the names come back. A lost value can only be rotated, not recovered.
+- An acknowledgement stops retries. AgentMail does not hold events for a deleted webhook.
+- Re-enabling an HTTP webhook with `enabled: true` does not replay events missed while it was disabled.
+- A scoped API key cannot pass `inbox_ids` or `pod_ids` outside its own scope. That returns `403`.
+
+## Good to know
+
 - A retried create with an existing `client_id` does not apply a new `url` or `event_types` from the request.
-- Update does not merge `event_types`, it replaces the list. An empty `event_types` list is rejected with `400`.
-- Custom header values are never returned by any read, only the names come back. A lost value can only be rotated, not recovered.
-- An acknowledged delivery is never sent again, and events that occur after a delete are not held for the webhook.
-- There is no documented re-enable for an automatically disabled webhook. Fix the receiver, create a fresh webhook, and delete the disabled one.
-- A scoped API key cannot pass `inbox_ids` or `pod_ids` outside its own scope, that returns `403`.
+- Update does not merge `event_types`. It replaces the list. An empty `event_types` list is rejected with `400`.
 - `message.delivered` does not mean placement in the recipient's primary inbox, and `message.opened` does not identify which recipient of a multi-recipient message opened it.
-- `message.opened` cannot be subscribed to right now: webhook create and update with `message.opened` in `event_types` return `400` (`The following event types don't exist: message.opened`) even though the type is in the catalog. Track opens through the message's `opened` label until subscriptions accept the type.
+- Accepting `message.opened` in a filter doesn’t confirm that a tracking pixel loaded. Check the sent message’s `opened` label for a recorded open.
 
 ## Errors
 
@@ -795,15 +910,16 @@ Complete event type catalog. A webhook receives exactly the types listed in its 
 ## Verify
 
 ```bash
-curl "https://api.agentmail.to/v0/webhooks" \
-  -H "Authorization: Bearer $AGENTMAIL_API_KEY"
+webhooks_json=$(curl "https://api.agentmail.to/v0/webhooks" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY")
+jq '.webhooks[] | {webhook_id, event_types, enabled}' <<< "$webhooks_json"
 ```
 
-A `200` with a `webhooks` array entry showing your `url`, your `event_types`, and `"enabled": true` confirms the subscription is active. End to end: send a message to a subscribed inbox and confirm the receiver logs an `event_type` and `event_id`.
+A `200` with a `webhooks` array entry showing your `webhook_id`, your `event_types`, and `"enabled": true` confirms the subscription is active. End to end: send a message to a subscribed inbox and check only the verified `event_type` and `event_id` in the receiver logs.
 
 ## Related
 
-- `/advanced/websockets` for the same events over a persistent connection with no public URL.
+- `/advanced/websockets` for events over a persistent connection with no public URL.
 - `/core/receive` for fetching messages and downloading the attachments these events announce.
 - `/core/inbound-control` for the block rules behind `message.received.blocked`.
 - `/advanced/deliverability` for what bounce and complaint events mean for sender reputation.

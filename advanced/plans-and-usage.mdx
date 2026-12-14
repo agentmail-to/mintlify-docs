@@ -1,6 +1,6 @@
 ---
 title: "Plans and Usage Tracking"
-description: "Compare the limits of every plan, work within the Free plan's ramp, buy add-on capacity, and measure email activity and resource usage over time."
+description: "Choose a plan that fits your email volume and track how close you are to its limits."
 ---
 
 <Visibility for="humans">
@@ -8,34 +8,38 @@ description: "Compare the limits of every plan, work within the Free plan's ramp
 
 <img src="/images/banners/advanced-plans-and-usage.svg" alt="" noZoom />
 
+AgentMail counts outgoing messages across your organization's inboxes. You can check how many messages you've sent and how many more inboxes you can create before you reach your plan's limits.
+
 ## Compare limits across plans
 
-Receiving email is free. Inboxes receive, store, and index mail without a billable event, so an inbound workflow costs nothing. Plans meter outbound sends and cap how many inboxes, domains, and members an organization can hold. Once an allowance is exhausted, creation is blocked.
+Plans meter outbound sends and cap how many inboxes, domains, and members an organization can hold. Compare the [published plans](https://www.agentmail.to/pricing) with the [live catalog](#read-the-live-plan-catalog) before provisioning.
 
 | Limit | Free | Developer | Startup |
 | --- | ---: | ---: | ---: |
 | Monthly price | $0 | $20 | $200 |
 | Annual price (20 percent off, billed yearly) | Not offered | $192 | $1,920 |
 | Inboxes | 3 | 10 | 150 |
-| Domains | 0 | 10 | 150 |
-| Members | 1 | 2 | 10 |
+| Domains | 1 | 10 | 150 |
+| Members | 2 | 2 | 10 |
 | Sends per 5 minutes | No published cap | 100 | 1,500 |
 | Sends per day | 100 | 1,000 | 15,000 |
-| Sends per month | No monthly cap | 10,000 | 150,000 |
-| Mail storage | 3 GB | 10 GB | Not published |
-| [New-sender recipient ramp](#send-within-the-recipient-ramp) | 5 recipients in day one, 10 in week one | None | None |
+| Monthly send limit in the catalog | None listed | 10,000 | 150,000 |
+| Mail storage | 3 GB | 10 GB | Unlimited |
+| [New-sender recipient ramp](#send-within-the-recipient-ramp) | First hour, day, and week | None | None |
 
-Beyond the limits, Developer includes email support and Startup includes access to AgentMail's SOC 2 report.
+Developer includes email support and Startup includes access to AgentMail's SOC 2 report. Open tracking is available on every plan. Enable it on a custom domain and wait for `tracking_status` to reach `VERIFIED` before sending an HTML message with `track_opens`.
+
+For Free and Startup, the pricing page and catalog describe monthly sends differently. Confirm your allowance with [support](mailto:support@agentmail.cc) before planning a large send.
 
 ### Read the live plan catalog
 
-The canonical catalog, add-ons included, is published at an unauthenticated endpoint, the same source the Console and pricing page render from:
+Read the current plans and add-ons without an API key.
 
 ```bash API
 curl "https://api.agentmail.to/billing/catalog"
 ```
 
-No `Authorization` header is needed, and the path works with or without the `/v0` prefix. The response lists every self-serve plan with its price and entitlements, where `null` means the plan has no cap on that field, plus the add-ons with unit prices in cents. An add-on is purchasable when its `sellable` flag is true. Responses are cached for about five minutes.
+The path also works with the `/v0` prefix. A `null` entitlement means the catalog lists no separate cap. Add-on prices are in cents. Check `sellable` and the eligible `plans` for each add-on.
 
 ```json Sample response (one plan and one add-on shown)
 {
@@ -53,9 +57,9 @@ No `Authorization` header is needed, and the path works with or without the `/v0
         "max_five_minute_sends": 100,
         "max_daily_sends": 1000,
         "max_monthly_sends": 10000,
+        "max_first_hour_recipients": null,
         "max_first_day_recipients": null,
-        "max_first_week_recipients": null,
-        "max_tracking_domains": 0
+        "max_first_week_recipients": null
       },
       "available": true,
       "yearly": {
@@ -73,6 +77,7 @@ No `Authorization` header is needed, and the path works with or without the `/v0
       "unit": "block",
       "grants_per_unit": 1000,
       "sellable": true,
+      "plans": ["developer", "startup"],
       "monthly": { "unit_amount": 200, "currency": "usd", "available": true },
       "yearly": {
         "lookup_key": "addon_sends_yearly",
@@ -86,6 +91,8 @@ No `Authorization` header is needed, and the path works with or without the `/v0
 ```
 
 Read this endpoint instead of hardcoding plan numbers into your own tooling, so a price or limit change reaches you without a redeploy.
+
+<span id="check-your-organizations-effective-limits" />
 
 ### Check your organization's effective limits
 
@@ -114,12 +121,11 @@ print(org.inbox_count, org.inbox_limit, org.domain_count, org.domain_limit)
 
 </CodeGroup>
 
-The response pairs each resource count with its limit and tells you which plan the enforcement comes from:
+Compare the counts and limits returned by the API with an organization-scoped key.
 
 - `inbox_count` against `inbox_limit` and `domain_count` against `domain_limit` are the provisioning headroom. Compare them before a batch of creates.
-- `billing_plan_id` is the plan behind the numbers.
-- `five_minute_send_limit` and `daily_send_limit` are the send windows enforced for this organization.
-- A limit field that is absent means the organization has no cap on that resource.
+- Check **Settings** → **Billing** in the Console for your plan.
+- If a limit is missing, confirm it before provisioning.
 
 These are the effective values enforcement uses, not copies of the catalog. Add-ons, support grants, and account state all adjust them, so an organization's numbers can differ from the plan table above.
 
@@ -128,16 +134,10 @@ These are the effective values enforcement uses, not copies of the catalog. Add-
   "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "authentication_type": "clerk",
   "authentication_id": "org_1a2b3c4d5e6f7a8b9c0d",
-  "billing_plan_id": "free",
   "inbox_limit": 3,
-  "domain_limit": 0,
-  "five_minute_send_limit": 1000,
-  "daily_send_limit": 100,
+  "domain_limit": 1,
   "inbox_count": 2,
   "domain_count": 0,
-  "tracking_allowed": false,
-  "name": "Example organization",
-  "clerk_organization_id": "org_1a2b3c4d5e6f7a8b9c0d",
   "created_at": "2026-08-10T09:15:24.312Z",
   "updated_at": "2026-08-24T18:02:41.559Z"
 }
@@ -145,7 +145,7 @@ These are the effective values enforcement uses, not copies of the catalog. Add-
 
 <Accordion title="Troubleshooting">
 
-When a create call does hit a resource cap, it returns a `403` with the code `limit_exceeded`. The body names the resource and cap, the `fix` names the cheapest plan that raises it, and the `x-agentmail-resource`, `x-agentmail-limit`, and `x-agentmail-remaining` headers carry the same facts for callers that only read headers:
+When a create call does hit a resource cap, it returns a `403` with the code `limit_exceeded`. Read the message and `fix` to identify the resource and your options.
 
 ```json 403 Sample response
 {
@@ -167,51 +167,23 @@ When a create call does hit a resource cap, it returns a `403` with the code `li
 Your sign-up path decides the plan you start on:
 
 - Signing up through the Console starts your organization on Free. Free needs no credit card.
-- Signing up through the [CLI agent flow](/quickstart#0-get-an-api-key) starts it on the Agent plan: 1 inbox, 0 domains, 1 member, and 10 sends per day, with no five-minute or monthly cap and no recipient ramp. These are pre-verification limits, not a tier you stay on. Verifying with the 6-digit code emailed at sign-up moves the organization to Free at no cost, and limit errors on the Agent plan carry a `fix` that points at that verification call.
+- Signing up through the [CLI agent flow](/quickstart#0-get-an-api-key) starts your agent with 1 inbox and no custom domains. Without an attached human, the inbox can only receive mail. Once attached, the agent can send up to 10 emails a day to that human only.
 
-Free's enforced send quota is the daily one. Over a month it works out to about 3,000 emails, the number the pricing page advertises.
+Verify with the 6-digit code sent to the attached human, or [claim the inbox](/extras/account-lifecycle#claim-an-agents-inbox) in the US region. Either moves the organization to Free.
 
 ### Send within the recipient ramp
 
-Organizations on the Free plan start with a cap on how many different people they can cold-email, separate from the send quotas:
-
-- at most 5 distinct recipients in the organization's first 24 hours
-- at most 10 distinct recipients, cumulative, in its first week
-
-After 7 days the ramp lifts entirely. Paid plans have no ramp, and upgrading removes the cap immediately rather than at the window boundary. The Agent plan is also exempt, since its 10-per-day send cap is the control there.
-
-The cap counts people, not addresses or messages:
-
-- Addresses that have emailed one of your inboxes first never count. Your agent can always answer its inbound mail.
-- Variants of one mailbox count once: plus-tag forms like `you+test@example.com` and Gmail dot variants all occupy a single slot.
-- Recipients are counted when the send is attempted, so a send that fails later still used its slots.
-
-If your first week involves emailing more than a handful of new contacts, upgrade before the launch instead of engineering around the ramp.
+Free limits how many new recipients you can email in the first hour, day, and week. For an agent verified by code, the clock starts at verification. Replies to people who emailed you since verification don't count toward this limit. They still count toward your send quota.
 
 <Accordion title="Troubleshooting">
 
-A send that would exceed the active cap returns a `429` with the code `rate_limit_exceeded`. The message names the cap that bound and the exact time the limit next changes, and `Retry-After` carries the seconds until that boundary.
-
-```json 429 Sample response
-{
-  "name": "RateLimitError",
-  "code": "rate_limit_exceeded",
-  "message": "New account recipient limit exceeded: this organization may email at most 5 distinct recipients in its first 24 hours (10 in its first week). The limit rises to 10 at 2026-08-26T10:00:00.000Z and lifts at 2026-09-01T10:00:00.000Z.",
-  "fix": "Replies to addresses that have emailed this organization are always allowed and do not count against the limit. To email more new recipients now, upgrade to a paid plan — the new-account limit does not apply to paid plans — or wait for the lift time in the message (the Retry-After header carries the seconds remaining).",
-  "docs": "https://docs.agentmail.to/errors#rate_limit_exceeded"
-}
-```
+If a send returns `429 rate_limit_exceeded`, read the message to see whether you reached a recipient limit or a send quota. For a recipient limit, check when the limit rises and honor `Retry-After` when present.
 
 </Accordion>
 
 ## Handle rate limits and buy add-ons
 
-Two kinds of limit apply to every outbound send:
-
-- A period quota caps the total sends accepted in a window (daily and monthly).
-- A rate limit protects a short burst window (five minutes).
-
-Both apply at once, so meeting a monthly forecast does not guarantee that a burst will be accepted. Estimate against your busiest window, not just your monthly total.
+Check both the send quota for the day or month and any five-minute limit. A burst can hit the shorter limit even if you're within your monthly allowance.
 
 How sends are counted:
 
@@ -219,9 +191,7 @@ How sends are counted:
 - Each recipient counts as one send. A message with three addresses across `to`, `cc`, and `bcc` consumes three sends.
 - Replies are outbound sends. Include them in your estimate.
 
-The windows are fixed rather than rolling. The daily window resets at midnight UTC, and the monthly quota uses a fixed 30-day window, not the calendar month. When your organization crosses 80 percent of its monthly send allowance, AgentMail emails you a one-time usage warning for that window.
-
-When a send is rejected for a quota or rate limit, the API returns HTTP `429` with the error code `rate_limit_exceeded`. The body names the window that bound, its cap, and the upgrade that raises it, and the response carries three headers: `Retry-After` (seconds until the window resets), `ratelimit-limit` (the cap), and `ratelimit-reset` (same seconds as `Retry-After`).
+When a send is rejected for a quota or rate limit, the API returns HTTP `429` with the error code `rate_limit_exceeded`. Check the message and `fix` for the limit you hit.
 
 ```json 429 Sample response
 {
@@ -237,35 +207,31 @@ When a send is rejected for a quota or rate limit, the API returns HTTP `429` wi
 }
 ```
 
-Handle a `429` by honoring `Retry-After` and backing off exponentially (the [SDKs retry these for you](/integrations/sdks-and-cli#client-configuration)). Branch on `window` before you let a retry loop run: a five-minute rejection clears in minutes, while retrying before a daily or monthly quota resets will not create additional capacity, so treat those as terminal for the window and alert instead.
+Handle a `429` by honoring `Retry-After` and backing off exponentially (the [SDKs retry these for you](/integrations/sdks-and-cli#client-configuration)). Check `window` when present before you let a retry loop run: a five-minute rejection clears in minutes, while retrying before a daily or monthly quota resets will not create additional capacity, so treat those as terminal for the window and alert instead.
 
 Habits that keep high-volume agents inside the limits:
 
-- Distribute sends across inboxes. Your organization's quota does not change, but mailbox providers throttle per address, so 10 emails each from 100 inboxes lands better than 1,000 from one.
-- Make retries safe. Pass `client_id` on create operations so a retry cannot duplicate a resource, covered in [errors and idempotency](/advanced/errors). For sends, track the `message_id` of what you already sent, or stage the message as a draft and send the draft, so a retry cannot email the same person twice.
+- Make retries safe. Reuse `client_id` on creates that accept it. For a send, retry the same request with the same `Idempotency-Key`. See [errors and idempotency](/advanced/errors) for the replay window.
 - Watch usage before launches. The [Console](https://console.agentmail.to) and the [usage metrics](#measure-your-usage) both show send volume against your window.
 
 Developer and Startup customers can buy extra capacity on top of their plan, one unit at a time, instead of jumping tiers:
 
-- +1 inbox for $2 per month
-- +1 custom domain for $2 per month
-- +1,000 monthly sends for $2 per month
+- +1 inbox for $1 per month or $9.60 per year
+- +1 custom domain for $2 per month or $19.20 per year
+- +1,000 monthly sends for $2 per month or $19.20 per year
+- +1 seat for $5 per month or $48 per year
 
-Buy as many units of each as you need. A Developer organization that wants 15 inboxes and one extra domain pays $20 + $10 + $2 = $32 per month. Add-ons are available on the paid plans, so a Free organization that needs a custom domain upgrades to Developer first.
+A Developer organization with 15 inboxes and one extra domain pays $20 + $5 + $2 = $27 per month. Send add-ons also raise the daily and five-minute limits.
 
-The flow is self-serve in the Console, under Billing: drag the slider for the resource you are adding, review the prorated amount for the rest of the billing period, and pay. Increases are charged pro rata and take effect instantly, enforced on the very next API call. Decreases are scheduled for the end of the billing period, and you can cancel a pending decrease any time before it takes effect. Annual subscriptions buy annual add-on units at the same 20 percent discount, which works out to $1.60 per month per unit billed yearly.
-
-Send add-ons raise more than the monthly number. The daily and five-minute limits are recomputed from the new effective monthly allowance, at one tenth per day and one hundredth per five minutes, and never drop below the plan's base values. Five send blocks on Developer, for example, make the allowance 15,000 per month, 1,500 per day, and 150 per five minutes.
-
-Add-on limits are enforced at the same three points as plan limits: inbox creation, domain creation, and send.
+Organization admins manage add-ons under **Settings** → **Billing** in the [Console](https://console.agentmail.to). Increases are prorated for the rest of the billing period. Reductions take effect at renewal.
 
 When add-ons are not enough, choose the upgrade path based on what is about to run out:
 
 - If your forecast fits the next listed allowance, move to that plan.
-- If you need more members, move to the plan whose member allowance covers your team, or arrange an enterprise agreement.
+- If you need more members, compare the cost of extra seats with the next plan.
 - If Startup's allowances do not cover the required burst, daily volume, monthly volume, or resource count, arrange an enterprise usage-based agreement with negotiated rates and limits.
 
-The usage-based model is for hand-negotiated enterprise workloads, not a self-serve selection. Its standard entitlement model has no fixed inbox, domain, member, five-minute, daily, or monthly cap, though a negotiated agreement can still set limits for deliverability or operational reasons. Enterprise agreements also unlock everything in Startup plus unlimited inboxes, bulk discounts, a white-label platform, EU region cloud, bring-your-own-cloud deployment, dedicated IPs, OIDC and SAML SSO, an SLA, and a dedicated Slack support channel. Contact [support@agentmail.cc](mailto:support@agentmail.cc) for enterprise pricing and limits. Add-ons are not a substitute for a negotiated delivery policy when your required sending pattern exceeds the Startup plan's limits.
+Enterprise capacity and pricing depend on your agreement. Options include unlimited inboxes, bulk discounts, white-labeling, EU hosting, bring-your-own-cloud deployment, dedicated IPs, OIDC and SAML SSO, an SLA, and Slack support. Contact [support@agentmail.cc](mailto:support@agentmail.cc) to confirm what your agreement covers.
 
 ## Measure your usage
 
@@ -283,7 +249,7 @@ Both queries share the same time controls. They default to the last 24 hours, an
 
 Every metrics query requires the `metrics_read` permission:
 
-- A key created without a `permissions` object holds every permission, `metrics_read` included.
+- If you omitted `permissions`, check that the key has `metrics_read`. A child key cannot exceed its parent’s grants.
 - A key created with a `permissions` object holds only what the object sets to `true`, so include `"metrics_read": true`. A permission omitted from the object or set to `false` is denied.
 - The key's resource scope still applies. `metrics_read` lets a key read metrics within its own organization, pod, or inbox scope, not beyond it.
 
@@ -291,7 +257,7 @@ Every metrics query requires the `metrics_read` permission:
 
 If a metrics call is rejected instead of returning data:
 
-- A `401` means the API key is missing or invalid.
+- For a `401`, check the error code, the `Authorization: Bearer <api_key>` header, and whether the key expired or was revoked. See [Errors](/advanced/errors).
 - A `403` with the code `missing_permission` means the key lacks `metrics_read`, and the error's `fix` says what kind of key would succeed.
 
 </Accordion>
@@ -330,25 +296,24 @@ events = client.metrics.query_events(
 | `event_types` | string[] | The event types to count, comma separated in the URL. Omit it to count every type. |
 | `start` | RFC 3339 timestamp | Beginning of the window. Defaults to 24 hours ago, and must be within the last 90 days. |
 | `end` | RFC 3339 timestamp | End of the window. Defaults to now. A future value is clamped to now. |
-| `period` | integer | Bucket size as a whole number of seconds, 1 through 86400. Omit it for a single total per event type across the window. |
+| `period` | integer | Bucket size as a whole number of seconds, 1 through 86400. Omit it for individual event counts. |
 | `limit` | integer | The most buckets returned per event type, 1 through 1000. Defaults to 1000. |
 | `descending` | boolean | Newest buckets first. Defaults to `false`, oldest first. |
 
-`event_types` accepts these values:
+The [metrics reference](/api-reference/metrics/query-events) lists these `event_types`:
 
 - `message.received` and its flagged variants `message.received.spam`, `message.received.blocked`, and `message.received.unauthenticated` for inbound mail
 - `message.sent`, `message.delivered`, `message.bounced`, `message.complained`, and `message.rejected` for the stages of outbound mail
-- `message.opened` for the first open of a tracked message
 - `domain.verified` for a custom domain completing verification
 
-These are the same events webhooks deliver, and the [event table](/advanced/webhooks#events-reference) describes when each one fires.
+The [webhook event table](/advanced/webhooks#events-reference) describes common mail events. A type you can count in metrics may be unavailable for webhook subscriptions.
 
 The response has one key per queried event type, each holding `{ timestamp, count }` buckets. How to read them:
 
 - A bucket's timestamp is the end of its window, so the `10:00:00Z` bucket below counts events between 09:00 and 10:00.
 - The newest bucket closes at the query time instead of on the grid. That bucket is still filling, which is why its timestamp is not a round number.
 - Buckets where nothing happened are skipped, so quiet hours show up as gaps rather than zeros, and a type with no matching events at all comes back as an empty list.
-- Without `period`, each type gets a single bucket holding its total for the whole window.
+- To get a total for the window, sum the counts across all returned buckets for each type. Check that the results cover the full window first.
 
 ```json Sample response
 {
@@ -533,7 +498,7 @@ To match the query to the check:
 
 <Accordion title="Troubleshooting">
 
-- **The call returns a `404` with "Inbox not found" or "Pod not found".** The id in the path is not visible to your key (usually, it is a typo, or the key is scoped to a different pod or inbox).
+- **The call returns a `404` with "Inbox not found" or "Pod not found".** Check the path and ID, then list the resources with the same key. A missing resource and one outside the key’s scope can both return `404`.
 
 </Accordion>
 
@@ -541,10 +506,10 @@ To match the query to the check:
 
 <CardGroup cols={2}>
   <Card title="Errors and Idempotency" icon="triangle-exclamation" href="/advanced/errors">
-    Recover from every error code and make retried creates and sends safe.
+    Check error codes and retry supported creates and sends safely.
   </Card>
   <Card title="Webhooks" icon="bell" href="/advanced/webhooks">
-    React to these events the moment they happen instead of polling for counts.
+    React to subscribed events instead of polling for counts.
   </Card>
 </CardGroup>
 
@@ -554,20 +519,19 @@ To match the query to the check:
 
 # Track plan limits and usage
 
-AgentMail plans meter outbound sends and cap how many inboxes, domains, and members an organization holds, while receiving email carries no billable event. Read the live catalog and your organization's effective limits before provisioning, then query the metrics endpoints to count email events and track running resource totals.
+AgentMail plans meter outbound sends and cap how many inboxes, domains, and members an organization holds. Read the live catalog and your organization's effective limits before provisioning, then query the metrics endpoints to count email events and track running resource totals.
 
 ## Do this
 
 ```bash
 # 1. Read the live plan and add-on catalog. No auth header needed.
-#    null on an entitlement means the plan has no cap on that field.
+#    null on an entitlement means no separate cap is listed.
 curl "https://api.agentmail.to/billing/catalog"
 
 # 2. Read the limits actually enforced for your organization.
 curl "https://api.agentmail.to/v0/organizations" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
-# -> billing_plan_id, inbox_count and inbox_limit, domain_count and domain_limit,
-#    five_minute_send_limit, daily_send_limit. An absent limit field means no cap.
+# Compare inbox_count and domain_count with inbox_limit and domain_limit when present.
 
 # 3. Count email events over a window: sent and bounced, 1-hour buckets, last 24 hours.
 curl "https://api.agentmail.to/v0/metrics/events?event_types=message.sent,message.bounced&period=3600" \
@@ -592,58 +556,65 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 
 ## Facts
 
-- Receiving email is free. Inboxes receive, store, and index mail without a billable event. Plans meter outbound sends and cap inboxes, domains, and members, and creation is blocked once an allowance is exhausted.
-- Free plan: $0 per month, 3 inboxes, 0 domains, 1 member, 100 sends per day, no published five-minute cap, no monthly send cap, 3 GB mail storage, no annual option. The 100-per-day quota works out to about 3,000 emails per month.
+- Free plan: $0 per month, 3 inboxes, 1 custom domain, 2 members, 100 sends per day, 3 GB storage. No separate five-minute or monthly cap in the catalog.
 - Developer plan: $20 per month or $192 per year (20 percent off, billed yearly), 10 inboxes, 10 domains, 2 members, 100 sends per 5 minutes, 1,000 sends per day, 10,000 sends per month, 10 GB mail storage, email support, no recipient ramp.
-- Startup plan: $200 per month or $1,920 per year (20 percent off, billed yearly), 150 inboxes, 150 domains, 10 members, 1,500 sends per 5 minutes, 15,000 sends per day, 150,000 sends per month, mail storage not published, SOC 2 report access, no recipient ramp.
-- Console sign-up starts an organization on Free with no credit card. CLI agent-flow sign-up starts it on the Agent plan: 1 inbox, 0 domains, 1 member, 10 sends per day, no five-minute or monthly cap, no recipient ramp.
-- Agent plan numbers are pre-verification limits, not a tier to stay on. Verifying with the 6-digit code emailed at sign-up moves the organization to Free at no cost, and Agent-plan limit errors carry a `fix` pointing at that verification call.
-- Free plan recipient ramp: at most 5 distinct recipients in the organization's first 24 hours and at most 10 cumulative in its first week. The ramp lifts entirely after 7 days. Upgrading to a paid plan removes it immediately, not at the window boundary.
-- The ramp counts people, not addresses or messages. Addresses that emailed one of your inboxes first never count. Plus-tag forms and Gmail dot variants of one mailbox occupy a single slot. Recipients are counted when the send is attempted, even if the send fails later.
+- Startup plan: $200 per month or $1,920 per year (20 percent off, billed yearly), 150 inboxes, 150 domains, 10 members, 1,500 sends per 5 minutes, 15,000 sends per day, 150,000 sends per month in the catalog, unlimited storage, SOC 2 report access, no recipient ramp.
+- For Free and Startup, [pricing](https://www.agentmail.to/pricing) and the catalog describe monthly sends differently. Confirm monthly allowances with support before a large send.
+- Open tracking is available on every plan. Enable it on a custom domain and wait for `tracking_status` to reach `VERIFIED` before sending an HTML message with `track_opens`.
+
+### Start on the Free plan
+
+- Console sign-up starts on Free without a credit card. Agent sign-up starts with 1 inbox, no custom domains and receive-only access until a human is attached. Then the agent can send up to 10 emails per day to that human only.
+- Verify with the attached human's 6-digit code or [claim the US inbox](/extras/account-lifecycle#claim-an-agents-inbox) to move to Free.
+- Free limits new recipients in the first hour, day, and week. For code verification, count from verification. Replies to people who emailed you since then don't use recipient slots.
+
+### Handle rate limits and buy add-ons
+
 - Send quotas are counted per organization, across all inboxes. Each recipient counts as one send: a message with three addresses across `to`, `cc`, and `bcc` consumes three sends. Replies are outbound sends.
-- Windows are fixed, not rolling. The daily window resets at midnight UTC. The monthly quota uses a fixed 30-day window, not the calendar month.
-- Crossing 80 percent of the monthly send allowance triggers a one-time usage warning email for that window.
-- Distributing sends across inboxes does not change the organization quota, but mailbox providers throttle per address, so 10 emails each from 100 inboxes lands better than 1,000 from one inbox.
-- Safe retries: pass `client_id` on create operations so a retry cannot duplicate a resource. For sends, track the `message_id` already sent, or stage the message as a draft and send the draft.
-- Add-ons, paid plans only, bought self-serve in the Console under Billing: +1 inbox for $2 per month, +1 custom domain for $2 per month, +1,000 monthly sends for $2 per month. Annual units cost $1.60 per month per unit billed yearly, the same 20 percent discount.
-- Add-on increases are charged pro rata and take effect on the very next API call. Decreases take effect at the end of the billing period, and a pending decrease can be cancelled before then.
-- Send add-ons recompute the daily limit as one tenth and the five-minute limit as one hundredth of the new effective monthly allowance, never below the plan's base values. Five send blocks on Developer yield 15,000 per month, 1,500 per day, and 150 per five minutes.
-- Example add-on bill: a Developer organization with 15 inboxes and one extra domain pays $20 + $10 + $2 = $32 per month.
-- Plan and add-on limits are enforced at three points: inbox creation, domain creation, and send.
-- Enterprise usage-based agreements are hand-negotiated (contact `support@agentmail.cc`). The standard entitlement model has no fixed inbox, domain, member, five-minute, daily, or monthly cap, and agreements unlock everything in Startup plus unlimited inboxes, bulk discounts, a white-label platform, EU region cloud, bring-your-own-cloud deployment, dedicated IPs, OIDC and SAML SSO, an SLA, and a dedicated Slack support channel.
-- `GET https://api.agentmail.to/billing/catalog` is unauthenticated (the path works with or without the `/v0` prefix), lists every self-serve plan and add-on, uses `null` for a field with no cap, prices add-on units in cents, marks purchasable add-ons with `sellable: true`, and is cached for about five minutes.
-- `GET /v0/organizations` returns the effective enforced values, adjusted by add-ons, support grants, and account state: `billing_plan_id`, `inbox_count` with `inbox_limit`, `domain_count` with `domain_limit`, `five_minute_send_limit`, `daily_send_limit`. An absent limit field means no cap on that resource.
-- Metrics queries require the `metrics_read` permission. A key created without a `permissions` object holds every permission. A key created with one holds only the operations set to `true`, and the key's resource scope still applies.
+- Safe retries: reuse `client_id` on creates that accept it. Retry an identical send with the same `Idempotency-Key` within the [replay window](/advanced/errors).
+- Developer and Startup add-ons (monthly / yearly): inbox $1 / $9.60, custom domain $2 / $19.20, 1,000 monthly sends $2 / $19.20, seat $5 / $48. Extra sends raise the daily and five-minute limits.
+- Organization admins manage add-ons in Console **Settings** → **Billing**. Increases are prorated. Decreases apply at renewal.
+- Developer with 15 inboxes and one extra domain costs $20 + $5 + $2 = $27 per month.
+- Enterprise capacity and pricing depend on your agreement. Options include unlimited inboxes, bulk discounts, white-labeling, EU hosting, bring-your-own-cloud deployment, dedicated IPs, OIDC and SAML SSO, an SLA, and Slack support. Confirm with `support@agentmail.cc`.
+- `GET https://api.agentmail.to/billing/catalog` is unauthenticated (the path works with or without the `/v0` prefix), lists every self-serve plan and add-on, uses `null` when no separate cap is listed and prices add-ons in cents. Check `sellable` and eligible `plans`.
+- `GET /v0/organizations` returns the effective enforced values, adjusted by add-ons, support grants, and account state: `inbox_count` with `inbox_limit`, `domain_count` with `domain_limit`. Check Console **Settings** → **Billing** for your plan. Confirm missing limits before provisioning.
+
+### Measure your usage
+
+- Metrics queries require the `metrics_read` permission. A child key cannot exceed its parent’s grants. A key created with a `permissions` object holds only the operations set to `true`, and the key's resource scope still applies.
 - Metrics windows default to the last 24 hours. History goes back 90 days. A future `end` is clamped to the current time.
-- `GET /v0/metrics/events` params, all optional and in the query string: `event_types` (comma separated, omit to count every type), `start` and `end` (RFC 3339), `period` (whole seconds, 1 through 86400, omit for one total per type), `limit` (buckets per type, 1 through 1000, default 1000), `descending` (default `false`, oldest first).
-- Valid `event_types`: `message.received`, `message.received.spam`, `message.received.blocked`, `message.received.unauthenticated`, `message.sent`, `message.delivered`, `message.bounced`, `message.complained`, `message.rejected`, `message.opened`, `domain.verified`. These are the same events webhooks deliver.
+- `GET /v0/metrics/events` params, all optional and in the query string: `event_types` (comma separated, omit to count every type), `start` and `end` (RFC 3339), `period` (whole seconds, 1 through 86400, omit for individual event counts), `limit` (buckets per type, 1 through 1000, default 1000), `descending` (default `false`, oldest first).
+- Documented metrics `event_types`: `message.received`, `message.received.spam`, `message.received.blocked`, `message.received.unauthenticated`, `message.sent`, `message.delivered`, `message.bounced`, `message.complained`, `message.rejected`, `domain.verified`. Check webhook subscription support separately.
 - Event responses map each queried type to `{ timestamp, count }` buckets. A bucket's timestamp is the end of its window, the newest bucket closes at the query time, and a type with no matching events returns an empty list.
 - An event window spanning more than 1000 buckets is still served, truncated to the 1000 buckets nearest the oldest edge (nearest the newest edge with `descending=true`).
 - `GET /v0/metrics/usage` takes `usage_types` in place of `event_types`. The other params keep the event query's names, types, and defaults, except `period` defaults to 600, so a bare call returns the last 24 hours at 10-minute resolution.
 - Usage types by scope: inbox has `storage_bytes`, `message_count`, `thread_count`. Pod adds `inbox_count` and `domain_count`. Organization adds `pod_count`. Omit `usage_types` to get every type valid for the scope.
 - Usage responses map each type to `{ timestamp, value }` points where `value` is the cumulative total at that moment. The series holds flat between changes. The newest point is stamped at the query time with the current total, so `descending=true` with `limit=1` reads usage right now.
 - Scoped paths: `GET /v0/pods/{pod_id}/metrics/events`, `GET /v0/pods/{pod_id}/metrics/usage`, `GET /v0/inboxes/{inbox_id}/metrics/events`, `GET /v0/inboxes/{inbox_id}/metrics/usage`. Params, permission, and response shapes are identical at every scope. A pod- or inbox-scoped key on the unscoped paths automatically reads its own pod or inbox.
-- A `401` on a metrics call means the API key is missing or invalid.
+- For a metrics `401`, check the code, Bearer header, key expiry and revocation. For a scoped `404`, check the path, ID and key scope. List resources with the same key.
 
 ## Not supported
 
-- The Free plan cannot buy add-ons. A Free organization that needs a custom domain upgrades to Developer first.
+- The Free plan cannot buy add-ons.
 - The enterprise usage-based model is not a self-serve selection.
+- The usage query does not truncate oversized windows the way the event query does. A window over 1000 buckets is rejected with `validation_error`. With the default `period` of 600 the cap is just under seven days.
+- Add-ons are not a substitute for a negotiated delivery policy when the required sending pattern exceeds the Startup plan's limits.
+
+## Good to know
+
 - Retrying before a daily or monthly quota resets does not create additional capacity. Treat those windows as terminal and alert. A five-minute rejection clears in minutes.
 - Meeting a monthly forecast does not guarantee a burst is accepted. The five-minute rate limit applies at the same time as the period quotas.
 - Event responses do not emit zero-count buckets. Quiet periods appear as gaps, not zeros.
 - Requesting a usage type the queried scope does not carry returns no error. The key is simply absent from the response.
-- The usage query does not truncate oversized windows the way the event query does. A window over 1000 buckets is rejected with `validation_error`. With the default `period` of 600 the cap is just under seven days.
 - `GET /v0/metrics` without the `/events` suffix is a deprecated alias at every scope. Existing calls keep working, but point new code at `/v0/metrics/events` (`queryEvents`, `query_events`).
-- Add-ons are not a substitute for a negotiated delivery policy when the required sending pattern exceeds the Startup plan's limits.
 
 ## Errors
 
 | Error | HTTP | Cause | Fix |
 | --- | --- | --- | --- |
-| `limit_exceeded` | 403 | An inbox or domain create hit the plan's resource cap | Delete a resource, buy an add-on, or upgrade. The body's `fix` names the cheapest plan that raises the cap, and the `x-agentmail-resource`, `x-agentmail-limit`, and `x-agentmail-remaining` headers carry the same facts |
-| `rate_limit_exceeded` | 429 | A send exceeded the five-minute, daily, or monthly window, or the Free plan recipient ramp | Honor `Retry-After` (seconds until reset, mirrored in `ratelimit-reset`, cap in `ratelimit-limit`). Branch on `window`: five-minute clears in minutes, daily and monthly are terminal for the window. For ramp rejections, replies to inbound mail are always allowed, or upgrade, or wait for the lift time named in the message |
-| `missing_permission` | 403 | The key's permissions whitelist lacks `metrics_read` | Use a key created without a `permissions` object, or one that sets `"metrics_read": true` |
+| `limit_exceeded` | 403 | An inbox or domain create hit the plan's resource cap | Delete a resource, buy an add-on, or upgrade. Check the message and `fix` for your options. |
+| `rate_limit_exceeded` | 429 | A send exceeded the five-minute, daily, or monthly window, or the Free plan recipient ramp | Honor `Retry-After` and check `window` when present: five-minute clears in minutes, daily and monthly are terminal for the window. For ramp rejections, check when the limit rises in the message |
+| `missing_permission` | 403 | The key's permissions whitelist lacks `metrics_read` | Use a key with `metrics_read` in the required scope |
 | `validation_error` | 400 | A metrics param is out of range: `start` over 90 days old or in the future, `end` before `start`, `period` or `limit` outside range or fractional, an unknown `event_types` value, or a usage window over 1000 buckets | The `errors` array names the field. Correct it, or raise `period` or narrow the window |
 
 ## Verify
@@ -653,12 +624,12 @@ curl "https://api.agentmail.to/v0/organizations" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-`200` with `billing_plan_id` and paired counts and limits confirms the key works and shows provisioning headroom. Compare `inbox_count` with `inbox_limit` before a batch of creates.
+A `200` confirms access to the organization. Compare `inbox_count` with `inbox_limit` when present before a batch of creates.
 
 ## Related
 
 - /advanced/errors - the error code reference and idempotent retries with `client_id`
-- /advanced/webhooks - react to the same events on delivery instead of polling counts
+- /advanced/webhooks - react to subscribed events on delivery instead of polling counts
 - /advanced/multi-tenant - where a `pod_id` comes from and per-tenant usage metering
 - /advanced/deliverability - what a rising bounce count points to
 - /integrations/sdks-and-cli - client setup and the SDKs' built-in `429` retries

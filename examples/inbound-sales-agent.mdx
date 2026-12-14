@@ -1,0 +1,661 @@
+---
+title: "Inbound sales agent"
+description: "Use AgentMail to respond to demo requests from contacts you register in advance. Review the proposed agenda and send your reply in the original thread."
+---
+
+If a prospect fills out a demo request form and plans to email you their requirements, register their address with the agent before they write. When their first email reaches your AgentMail inbox, the agent can use the details in the request to suggest what to cover on the call.
+
+You review the proposed reply alongside the original email. Once you approve it, you can send it in the same thread. The agent leaves requests from unregistered addresses for you to handle.
+
+<Prompt description="Copy this prompt into Claude Code, Cursor, or another coding agent to build it." actions={["copy", "cursor"]}>
+Build an inbound sales agent in TypeScript with Bun, SQLite and the
+AgentMail SDK. Let me register an expected sender's email, name and
+company before their first message. Registration sends no email.
+
+Verify the Svix signature on incoming AgentMail webhooks and store each
+message once. Only consider a registered sender's first direct email.
+Require a plain-text body and the word demo in the subject or body.
+Match a single mailbox even if its quoted display name contains a comma.
+Skip replies, common forwarding markers, automation headers, Reply-To,
+copied recipients and opt-out terms. Suppress addresses that bounce
+or complain.
+
+Look for SSO and a team size in the request. Save the original request,
+notes and proposed reply in SQLite. Suggest a 20-minute demo and ask for
+times and a time zone. Leave out any team size the contact didn't give.
+
+Give me local commands to review, approve, dispatch or take over. Bind
+approval to the original message, recipient and exact reply. Before sending,
+fetch the original from AgentMail. Stop if the sender, subject, plain-text
+body or routing changed, or if the headers are missing. Use the
+AgentMail reply endpoint with one recipient and a stable idempotency key.
+
+Allow one reply per address. Count at most 25 new replies per UTC day,
+including failed attempts. Reuse the same key when retrying a reply.
+After sending, set a local reminder for four days later. Add a reminders
+command that lists open reminders by due time in UTC. Cancel pending work
+and clear the reminder on new mail from the contact or in the thread.
+Never send an automatic follow-up. Include an offline demo that shows
+the proposed reply and clears the reminder when the contact answers.
+</Prompt>
+
+## Suggest what to cover on the call
+
+The agent takes the name and company from the registration. It looks for single sign-on (SSO) and a team size in the subject and message body so the reply can refer to what the prospect asked about.
+
+Save this as `preview.ts` and run `bun preview.ts` to see the reply without connecting an inbox. The example uses a local list of contacts and a sample email.
+
+```typescript preview.ts
+const expected = new Map([
+  ["maya@example.org", { name: "Maya", company: "Orbit" }],
+]);
+const message = {
+  from: "maya@example.org",
+  text: "Could we get a demo of SSO for 80 users?",
+};
+
+const contact = expected.get(message.from);
+const request = message.text;
+if (!contact) {
+  console.log("No registration for this address.");
+} else if (
+  !/\bdemo\b/i.test(request) ||
+  /\b(stop|unsubscribe|cancel|remove|no|not|never|don['’]t|opt[ -]?out|decline)\b/i.test(request)
+) {
+  console.log("Leave this email for a person.");
+} else {
+  const seats = /\b([1-9]\d{0,4}) (?:users|seats|people)\b/i.exec(request)?.[1];
+  const topic = /\bSSO\b/i.test(request) ? "single sign-on" : "your workflow";
+  const scope = seats ? ` for ${seats} people` : "";
+  console.log(`Hi ${contact.name},
+
+Thanks for asking about a demo for ${contact.company}. Could we spend 20 minutes on ${topic}${scope}? What times and time zone work for you next week?
+
+Sales team`);
+}
+```
+
+The proposed reply asks for 20 minutes to cover single sign-on for 80 people. Remove `for 80 users` and run it again. The reply still mentions single sign-on and leaves out the team size.
+
+Try `Please opt out of demo emails.` The agent skips the request because it contains `opt out`. The same rule also skips `We don’t use SSO. Could we get a demo?` because of `don’t`. Check your inbox for requests like this that need a personal reply.
+
+## Review a request in your sales inbox
+
+The [full TypeScript example](https://github.com/maniculehq/agentmail-inbound-sales-agent/tree/58a3e79e57f3c6e385d6dc56da9aabf90af422fb) includes an offline demo you can run with Bun 1.4.0 and no credentials. When you’re ready to use real email, connect your inbox to the same project.
+
+<Accordion title="Full TypeScript source and offline demo">
+
+Save each tab as a file in the same directory. Run these commands there to install the dependencies and start the demo.
+
+```bash
+bun add --exact agentmail@0.5.58 svix@2.11.2 zod@4.6.7
+bun demo.ts
+```
+
+The demo registers a contact before the request arrives and simulates your approval. After the simulated send, look for a reminder with a `due_utc` time. When the contact answers, the record changes to `stopped: "response"` and `review_at: null`.
+
+<CodeGroup>
+
+```typescript draft.ts
+import { z } from "zod";
+
+const field = z
+  .string()
+  .trim()
+  .min(1)
+  .max(80)
+  .regex(/^[\p{L}\p{N} &.'-]+$/u);
+export const context = z.object({ name: field, company: field });
+export type Contact = z.infer<typeof context>;
+
+export function qualify(request: string, { name, company }: Contact) {
+  if (
+    !/\bdemo\b/i.test(request) ||
+    /\b(stop|unsubscribe|cancel|remove|no|not|never|don['’]t|opt[ -]?out|decline)\b/i.test(request)
+  )
+    return null;
+  const seats = /\b([1-9]\d{0,4}) (?:users|seats|people)\b/i.exec(request)?.[1];
+  const topic = /\bSSO\b/i.test(request) ? "single sign-on" : "your workflow";
+  const fit = seats ? `${seats} seats` : "team size unknown";
+  const scope = seats ? ` for ${seats} people` : "";
+  return {
+    notes: `${company} · demo · ${fit} · ${topic}`,
+    text: `Hi ${name},\n\nThanks for asking about a demo for ${company}. Could we spend 20 minutes on ${topic}${scope}? What times and time zone work for you next week?\n\nSales team`,
+  };
+}
+```
+
+```typescript events.ts
+import { Webhook } from "svix";
+import { z } from "zod";
+
+export const email = z.email().toLowerCase();
+const recipient = z.string().transform(mailbox).pipe(email);
+const id = z.string().min(1);
+const envelope = z.object({ inbox_id: id, thread_id: id, message_id: id });
+export const messageSchema = envelope.extend({
+  from: id,
+  to: z.array(id),
+  cc: z.array(id).nullish(),
+  bcc: z.array(id).nullish(),
+  reply_to: z.array(id).nullish(),
+  in_reply_to: id.nullish(),
+  references: z.array(id).nullish(),
+  headers: z.record(z.string(), z.string()).nullish(),
+  labels: z.array(id),
+  subject: z.string().nullish(),
+  text: z.string().nullish(),
+});
+export const eventSchema = z.discriminatedUnion("event_type", [
+  z.object({ event_type: z.literal("message.received"), message: messageSchema }),
+  z.object({
+    event_type: z.literal("message.bounced"),
+    bounce: envelope.extend({
+      recipients: z.array(z.object({ address: recipient })).min(1),
+    }),
+  }),
+  z.object({
+    event_type: z.literal("message.complained"),
+    complaint: envelope.extend({
+      recipients: z.array(recipient).min(1),
+    }),
+  }),
+]);
+export type SalesEvent = z.infer<typeof eventSchema>;
+
+export function webhook(secret: string, save: (event: SalesEvent) => void) {
+  const verifier = new Webhook(secret);
+  return async (request: Request) => {
+    if (request.method !== "POST" || new URL(request.url).pathname !== "/events")
+      return new Response(null, { status: 404 });
+    let event: SalesEvent;
+    try {
+      const raw = Buffer.from(await request.arrayBuffer());
+      verifier.verify(raw, Object.fromEntries(request.headers));
+      event = eventSchema.parse(JSON.parse(raw.toString("utf8")));
+    } catch {
+      return new Response(null, { status: 400 });
+    }
+    try {
+      save(event);
+      return new Response(null, { status: 204 });
+    } catch {
+      return new Response(null, { status: 503 });
+    }
+  };
+}
+
+// Accept only bare addresses or simple display names with one mailbox.
+export function mailbox(value: string) {
+  const address = /^(?:"[^"<>\r\n]*"\s*|[^"<>,;@\r\n]*)<([^<>]+)>$/.exec(value)?.[1] ?? value;
+  return email.safeParse(address.trim()).data;
+}
+```
+
+```typescript crm.ts
+import { Database } from "bun:sqlite";
+import { createHash } from "node:crypto";
+import { z } from "zod";
+import { context, qualify } from "./draft";
+import { email, mailbox, messageSchema, type SalesEvent } from "./events";
+
+const operation = z.object({
+  address: email,
+  thread: z.string(),
+  parent: z.string(),
+  body: z.string(),
+});
+export type Reply = z.infer<typeof operation> & { key: string };
+
+function fingerprint(inbox: string, reply: z.infer<typeof operation>) {
+  return createHash("sha256")
+    .update(JSON.stringify([inbox, reply.address, reply.thread, reply.parent, reply.body]))
+    .digest("hex");
+}
+
+function singleRecipient(m: z.infer<typeof messageSchema>, inbox: string) {
+  return (
+    m.to.length === 1 &&
+    mailbox(m.to[0] ?? "") === inbox &&
+    !m.cc?.length &&
+    !m.bcc?.length &&
+    !m.reply_to?.length &&
+    !m.in_reply_to &&
+    !/^\s*(?:fwd?|re)\s*:/i.test(m.subject ?? "") &&
+    !/^-{2,}\s*(?:forwarded message|original message)\b/im.test(m.text ?? "") &&
+    !m.labels.some((label) => /^(spam|blocked|unauthenticated)$/i.test(label)) &&
+    !m.references?.length &&
+    !Object.keys(m.headers ?? {}).some((h) =>
+      /^(cc|bcc|resent-.+|auto-submitted|reply-to|precedence|list-id|in-reply-to|references)$/i.test(h),
+    )
+  );
+}
+
+export function openCRM(db: Database, inbox: string) {
+  inbox = email.parse(inbox);
+  db.exec(`
+    PRAGMA busy_timeout=5000;
+    PRAGMA journal_mode=WAL;
+    PRAGMA synchronous=FULL;
+    CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, inbox TEXT);
+    CREATE TABLE IF NOT EXISTS receipts (message TEXT PRIMARY KEY, thread TEXT, sender TEXT, digest TEXT);
+    CREATE INDEX IF NOT EXISTS by_thread ON receipts(thread);
+    CREATE INDEX IF NOT EXISTS by_sender ON receipts(sender);
+    CREATE TABLE IF NOT EXISTS suppressed (address TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS leads (
+      address TEXT PRIMARY KEY, name TEXT, company TEXT, thread TEXT, parent TEXT,
+      subject TEXT, request TEXT, notes TEXT, body TEXT, op TEXT UNIQUE,
+      state TEXT DEFAULT 'expected', stopped TEXT, first_attempt INTEGER,
+      lease INTEGER, sent_id TEXT, review_at INTEGER
+    );
+  `);
+  db.run("INSERT OR IGNORE INTO settings VALUES (1, ?)", [inbox]);
+  if (!db.query("SELECT 1 FROM settings WHERE inbox=?").get(inbox))
+    throw Error("Use one database per inbox");
+
+  const stop = db.query(`UPDATE leads SET stopped=coalesce(stopped, ?), review_at=NULL,
+    state=CASE WHEN state IN ('expected','pending','approved') THEN 'cancelled' ELSE state END
+    WHERE address=? OR thread=?`);
+
+  return {
+    list: () => db.query("SELECT * FROM leads").all(),
+
+    reminders: () =>
+      db
+        .query(
+          `SELECT address, company, thread, notes, datetime(review_at / 1000, 'unixepoch') AS due_utc
+        FROM leads WHERE review_at IS NOT NULL AND stopped IS NULL ORDER BY review_at`,
+        )
+        .all(),
+
+    expect: db.transaction((address: string, name: string, company: string) => {
+      address = email.parse(address);
+      const contact = context.parse({ name, company });
+      if (
+        address === inbox ||
+        db.query("SELECT 1 FROM suppressed WHERE address=?").get(address) ||
+        db.query("SELECT 1 FROM receipts WHERE sender=?").get(address)
+      )
+        throw Error("Not eligible for a new inquiry");
+      db.run("INSERT INTO leads(address,name,company) VALUES (?,?,?)", [
+        address,
+        contact.name,
+        contact.company,
+      ]);
+    }).immediate,
+
+    ingest: db.transaction((event: SalesEvent) => {
+      if (event.event_type !== "message.received") {
+        const report = "bounce" in event ? event.bounce : event.complaint;
+        if (report.inbox_id !== inbox) throw Error("Wrong inbox");
+        for (const item of report.recipients) {
+          const address = typeof item === "string" ? item : item.address;
+          db.run("INSERT OR IGNORE INTO suppressed VALUES (?)", [address]);
+          stop.run(event.event_type, address, report.thread_id);
+        }
+        return;
+      }
+
+      const m = event.message;
+      if (m.inbox_id !== inbox) throw Error("Wrong inbox");
+      const address = mailbox(m.from) ?? null;
+      const prior = db
+        .query("SELECT 1 FROM receipts WHERE thread=? OR sender=?")
+        .get(m.thread_id, address);
+      const digest = createHash("sha256").update(JSON.stringify(m)).digest("hex");
+      const inserted = db.run("INSERT OR IGNORE INTO receipts VALUES (?,?,?,?)", [
+        m.message_id,
+        m.thread_id,
+        address,
+        digest,
+      ]);
+      if (!inserted.changes) {
+        const conflict = db
+          .query("SELECT thread FROM receipts WHERE message=? AND digest<>?")
+          .get(m.message_id, digest);
+        if (conflict) {
+          stop.run("conflicting receipt", null, z.object({ thread: z.string() }).parse(conflict).thread);
+          stop.run("conflicting receipt", address, m.thread_id);
+        }
+        return;
+      }
+      if (prior || !address) {
+        stop.run("response", address, m.thread_id);
+        return;
+      }
+
+      const row = db.query("SELECT * FROM leads WHERE address=? AND state='expected'").get(address);
+      if (!row) return;
+      const request = m.text ?? "";
+      const subject = m.subject ?? "";
+      const draft = request.trim() && qualify(subject + "\n" + request, context.parse(row));
+      db.run("UPDATE leads SET thread=?, parent=?, subject=?, request=? WHERE address=?", [
+        m.thread_id,
+        m.message_id,
+        subject,
+        request,
+        address,
+      ]);
+      if (!singleRecipient(m, inbox) || !draft) {
+        stop.run("manual review", address, m.thread_id);
+        return;
+      }
+      const key = fingerprint(inbox, {
+        address,
+        thread: m.thread_id,
+        parent: m.message_id,
+        body: draft.text,
+      });
+      db.run("UPDATE leads SET state='pending', notes=?, body=?, op=? WHERE address=?", [
+        draft.notes,
+        draft.text,
+        key,
+        address,
+      ]);
+    }).immediate,
+
+    approve(key: string) {
+      const result = db.run(
+        `UPDATE leads SET state='approved'
+        WHERE op=? AND state='pending' AND stopped IS NULL`,
+        [key],
+      );
+      if (!result.changes) throw Error("No matching pending draft");
+    },
+
+    handoff(address: string) {
+      if (!stop.run("human handoff", email.parse(address), null).changes) throw Error("Unknown contact");
+    },
+
+    async dispatch(
+      key: string,
+      read: (parent: string) => Promise<unknown>,
+      send: (reply: Reply) => Promise<string>,
+    ) {
+      const candidate = db
+        .query(
+          `SELECT * FROM leads WHERE op=? AND stopped IS NULL
+        AND state IN ('approved','sending')`,
+        )
+        .get(key);
+      if (!candidate) throw Error("Unavailable");
+      const original = operation.extend({ subject: z.string(), request: z.string() }).parse(candidate);
+      if (fingerprint(inbox, original) !== key) throw Error("Draft changed");
+      const latest = messageSchema.parse(await read(original.parent));
+      if (
+        latest.inbox_id !== inbox ||
+        latest.message_id !== original.parent ||
+        latest.thread_id !== original.thread ||
+        mailbox(latest.from) !== original.address ||
+        (latest.subject ?? "") !== original.subject ||
+        latest.text !== original.request ||
+        !latest.headers ||
+        !singleRecipient(latest, inbox)
+      ) {
+        stop.run("routing changed", original.address, original.thread);
+        throw Error("Check the original email with a human");
+      }
+
+      // Commit the reservation before the network call. Retries reuse that slot.
+      const reply = db
+        .transaction(() => {
+          const now = Date.now();
+          const midnight = Math.floor(now / 86_400_000) * 86_400_000;
+          const row = db
+            .query(
+              `SELECT * FROM leads WHERE op=? AND stopped IS NULL
+          AND address NOT IN (SELECT address FROM suppressed)
+          AND (state='approved' OR (state='sending' AND lease<=?
+            AND first_attempt>=? AND first_attempt>?))`,
+            )
+            .get(key, now, midnight, now - 20 * 3_600_000);
+          if (!row) throw Error("Unavailable, leased or needs reconciliation");
+          const data = operation.parse(row);
+          if (fingerprint(inbox, data) !== key) throw Error("Draft changed");
+          const reserved = db.run(
+            `UPDATE leads SET state='sending', lease=?,
+          first_attempt=coalesce(first_attempt, ?) WHERE op=? AND
+          (first_attempt IS NOT NULL OR
+           (SELECT count(*) FROM leads WHERE first_attempt>=?) < 25)`,
+            [now + 60_000, now, key, midnight],
+          );
+          if (!reserved.changes) throw Error("Daily budget exhausted");
+          return { ...data, key };
+        })
+        .immediate();
+
+      const sent = z
+        .string()
+        .min(1)
+        .parse(await send(reply));
+      db.run(
+        `UPDATE leads SET state='sent', sent_id=?, lease=NULL,
+        review_at=CASE WHEN stopped IS NULL THEN ? END
+        WHERE op=? AND state='sending'`,
+        [sent, Date.now() + 4 * 86_400_000, key],
+      );
+    },
+  };
+}
+```
+
+```typescript demo.ts
+import { Database } from "bun:sqlite";
+import { Webhook } from "svix";
+import { z } from "zod";
+import { openCRM } from "./crm";
+import { webhook } from "./events";
+
+const inbox = "sales@example.com";
+const crm = openCRM(new Database(":memory:"), inbox);
+crm.expect("maya@example.org", "Maya", "Orbit");
+const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("base64");
+const receive = webhook(secret, crm.ingest);
+const inquiry = {
+  inbox_id: inbox,
+  thread_id: "demo",
+  message_id: "<demo@example.org>",
+  from: "Maya <maya@example.org>",
+  to: [inbox],
+  headers: { From: "maya@example.org" },
+  labels: ["received"],
+  text: "Could we get a demo of SSO for 80 users?",
+};
+for (const message of [
+  inquiry,
+  { ...inquiry, message_id: "<response@example.org>", text: "Tuesday morning Pacific works for us." },
+]) {
+  const raw = JSON.stringify({ event_type: "message.received", message });
+  const now = new Date();
+  const id = crypto.randomUUID();
+  const response = await receive(
+    new Request("http://localhost/events", {
+      method: "POST",
+      body: raw,
+      headers: {
+        "svix-id": id,
+        "svix-timestamp": String(Math.floor(now.getTime() / 1000)),
+        "svix-signature": new Webhook(secret).sign(id, now, raw),
+      },
+    }),
+  );
+  if (!response.ok) throw Error(`Webhook failed (${response.status})`);
+  const lead = z
+    .object({
+      op: z.string(),
+      state: z.string(),
+      notes: z.string(),
+      body: z.string(),
+      stopped: z.string().nullable(),
+    })
+    .parse(crm.list()[0]);
+  if (lead.state === "pending") {
+    console.log(message.text, "\n", lead.notes, "\n\n", lead.body);
+    console.log("\nSimulating local reviewer approval of", lead.op);
+    crm.approve(lead.op);
+    await crm.dispatch(
+      lead.op,
+      async () => inquiry,
+      async ({ address }) => {
+        console.log("Simulated reply to", address);
+        return "simulated";
+      },
+    );
+    console.log("Open review reminders", crm.reminders());
+  } else {
+    console.log(message.text, "\nCRM after", lead.stopped, crm.list());
+  }
+}
+```
+
+```typescript sales.ts
+import { AgentMailClient } from "agentmail";
+import { Database } from "bun:sqlite";
+import { z } from "zod";
+import { openCRM } from "./crm";
+import { email, webhook } from "./events";
+
+const inbox = email.parse(process.env.SALES_INBOX);
+const crm = openCRM(new Database("sales.sqlite"), inbox);
+const [command, arg = "", name = "", company = ""] = Bun.argv.slice(2);
+
+switch (command) {
+  case "listen": {
+    const secret = z.string().min(1).parse(process.env.AGENTMAIL_WEBHOOK_SECRET);
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: Bun.argv.includes("--ephemeral") ? 0 : 3010,
+      fetch: webhook(secret, crm.ingest),
+    });
+    console.log(new URL("/events", server.url).href);
+    break;
+  }
+  case "expect":
+    crm.expect(arg, name, company);
+    break;
+  case "list":
+    console.log(JSON.stringify(crm.list(), null, 2));
+    break;
+  case "reminders":
+    console.log(JSON.stringify(crm.reminders(), null, 2));
+    break;
+  case "approve":
+    crm.approve(arg);
+    break;
+  case "handoff":
+    crm.handoff(arg);
+    break;
+  case "dispatch": {
+    const apiKey = z.string().min(1).parse(process.env.AGENTMAIL_API_KEY);
+    const client = new AgentMailClient({ apiKey });
+    await crm.dispatch(
+      arg,
+      async (parent) => {
+        const m = await client.inboxes.messages.get(inbox, parent);
+        return {
+          ...m,
+          inbox_id: m.inboxId,
+          thread_id: m.threadId,
+          message_id: m.messageId,
+          reply_to: m.replyTo,
+          in_reply_to: m.inReplyTo,
+        };
+      },
+      async ({ parent, address, body, key }) => {
+        const result = await client.inboxes.messages.reply(
+          inbox,
+          parent,
+          {
+            to: [address],
+            replyAll: false,
+            text: body,
+            trackOpens: false,
+          },
+          { idempotencyKey: key, maxRetries: 0, timeoutInSeconds: 20 },
+        );
+        return result.messageId;
+      },
+    );
+    break;
+  }
+  default:
+    throw Error("Choose listen, expect, list, reminders, approve, dispatch or handoff");
+}
+```
+
+</CodeGroup>
+
+</Accordion>
+
+<img src="/images/examples/inbound-sales-demo.png" alt="Terminal showing a proposed SSO demo for 80 people, a UTC reminder and review_at cleared after the reply" />
+
+*The offline demo simulates approval and delivery. When the contact replies, `review_at` changes to `null` and the reminder disappears.*
+
+<Accordion title="Connect your sales inbox">
+
+Create a dedicated [AgentMail inbox](/quickstart). Set `SALES_INBOX` to its lowercase email address and check that it matches the inbox ID.
+
+Set up a [webhook](/advanced/webhooks#scope-a-webhook-to-a-pod-or-inbox) for that inbox. Subscribe to `message.received` so the agent sees new mail and to `message.bounced` and `message.complained` so it can stop writing to those addresses.
+
+Forward HTTPS POST requests for `/events` to `127.0.0.1:3010/events`. Preserve the original body and Svix headers so the agent can verify the signature. Save the signing secret from the create response as `AGENTMAIL_WEBHOOK_SECRET` in a private `.env` file. Keep the file and SQLite database out of version control.
+
+If you need the secret again, [get the inbox webhook by ID](/api-reference/inboxes/webhooks/get). The webhook list doesn’t include it.
+
+```dotenv
+SALES_INBOX=sales@example.com
+AGENTMAIL_WEBHOOK_SECRET=
+```
+
+Run `bun sales.ts listen` and leave it running. Use the same directory for the other commands so they all read the same `sales.sqlite` database. The listener can receive requests without an API key. Only the command that sends the reply needs one.
+
+</Accordion>
+
+Use a separate mailbox you control to try the whole exchange. In a second terminal in the same directory, register that address with `expect`, replacing the sample contact below. Use an address that hasn’t written to this inbox before. The agent won’t accept a registration if it has already recorded a message from that address.
+
+```bash
+bun sales.ts expect maya@example.org Maya Orbit
+```
+
+Register the bare email address. If the incoming From field reads `"Chen, Maya" <maya@example.org>`, the agent recognizes the quoted name and matches the single address inside the angle brackets. It also handles quoted names on bounce and complaint reports.
+
+Send the SSO request as a new email addressed only to the sales inbox. This example needs inline plain text. It leaves HTML-only requests and messages without `text` for you to handle. A forwarded request might quote someone else’s words, so the agent skips common signs of a forward, such as `Fwd:` in the subject or a `-----Original Message-----` line in the body. It also skips replies, messages with copied recipients and messages with a `Reply-To` address.
+
+Run `bun sales.ts list` to read the request and the proposed reply. The agent saves the draft locally in `sales.sqlite`. Compare it with the latest thread in AgentMail and check that the sender still wants a demo. Registration alone doesn’t verify the sender’s identity.
+
+If you want to write your own reply or the contact has opted out, run `bun sales.ts handoff maya@example.org` with the registered address. This cancels pending work for that contact. It can’t recall a reply that’s already on its way.
+
+## Send the approved reply
+
+If the recipient and wording are right, copy the full `op` value from the pending request into the shell variable `OP`. The first command records your approval for that exact reply. The second **sends a real email** and needs `AGENTMAIL_API_KEY` with permission to read and reply in this inbox.
+
+```bash
+bun sales.ts approve "$OP"
+bun sales.ts dispatch "$OP"
+```
+
+Before sending, the agent fetches the original message from AgentMail again. It stops if the sender, subject or plain-text body differs from the saved request. It also stops if the headers are missing or the message no longer passes the recipient and forwarding checks.
+
+If the checks pass, the agent calls [`messages.reply`](/core/send#reply-to-a-message) with the original message ID and the registered address as the only recipient.
+
+<Accordion title="If the send stops before you get a result">
+
+The agent allows one reply per registered address. Check the thread in AgentMail before retrying so you don’t send the same reply twice.
+
+If the request is still marked `sending` and has no stop reason, wait at least 60 seconds before retrying with the same `op`. You have until midnight UTC or 20 hours after the first attempt, whichever comes first. This keeps retries inside [AgentMail’s 24-hour window](/advanced/errors#make-sends-safe-to-retry). If you can’t tell whether the reply went out, check the sent mail and resolve it manually.
+
+</Accordion>
+
+## Check when to follow up
+
+After a successful send, the agent saves the message ID in `sent_id` and sets a reminder for four days later. Run these commands to check the send and see which conversations need your attention.
+
+```bash
+bun sales.ts list
+bun sales.ts reminders
+```
+
+The second command lists open reminders in order of due date. The `due_utc` column shows the time in UTC. The reminder is for you. The agent won’t send a follow-up on its own.
+
+Reply with a time from the test mailbox, then run both commands again. Once the webhook arrives, the reminder disappears. The original request stays in the list with `stopped` set to `response` and `review_at` set to `null`.
+
+A new message from the same address or in the same thread also cancels a pending reply, even if you’ve approved it. If the agent has already started sending, it can’t recall that email.

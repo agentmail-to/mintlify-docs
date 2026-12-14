@@ -1,13 +1,13 @@
 ---
 title: Marketplaces and provisioning
-description: Install AgentMail through Vercel Marketplace or Stripe Projects, then use the credentials and billing managed by that provider.
+description: "Set up email for your app and manage billing through Vercel Marketplace or Stripe Projects."
 ---
 
 <Visibility for="humans">
 
 # Install AgentMail through a marketplace
 
-AgentMail can be provisioned by Vercel Marketplace or Stripe Projects. These integrations create and manage an AgentMail organization through the provider's provisioning flow, with provider-managed authentication and billing. They are separate from the core AgentMail API, SDKs, and API-key workflow.
+Your app can create inboxes, send messages and read replies with an AgentMail API key. When you install AgentMail through Vercel or Stripe, the provider sets up the organization that owns those inboxes and manages your plan.
 
 <Info>
 Use this page when AgentMail was installed from Vercel Marketplace or Stripe Projects. For a direct integration, create and manage resources through the core API instead.
@@ -15,11 +15,36 @@ Use this page when AgentMail was installed from Vercel Marketplace or Stripe Pro
 
 ## Install from Vercel Marketplace
 
-From the listing, select the Vercel account or team that should own the installation. Vercel sends the installation and resource provisioning requests to AgentMail, which creates the corresponding organization and resources.
+From the [AgentMail listing](https://vercel.com/marketplace/agentmail), select the Vercel account or team that should own the installation. Vercel sends the installation and resource provisioning requests to AgentMail, which creates the corresponding organization and resources.
 
 The Vercel Marketplace integration authenticates its provisioning requests with a Vercel-issued JWT. Do not send an AgentMail API key to the Marketplace provisioning endpoints, and do not use the Vercel JWT as a credential for the core AgentMail API.
 
 After installation, manage the Marketplace installation, its resources, and its plan in Vercel. Resource changes made there are reflected in the AgentMail organization created for that installation.
+
+### Use the key in a Vercel project
+
+Install [AgentMail](https://vercel.com/marketplace/agentmail) with `vercel integration add agentmail` or use the Marketplace dashboard. Pick a plan, name the resource and connect your project. Vercel adds `AGENTMAIL_API_KEY` to each connected project.
+
+For local development, run these commands in the linked project with the Vercel CLI (69.1.0). Keep `.env.local` out of version control and load it in your server process.
+
+```bash
+vercel env pull .env.local
+npm install agentmail@0.5.58
+```
+
+Save this as `check.ts`. It checks whether the key can list inboxes without printing the key or any addresses.
+
+```typescript
+import { AgentMailClient } from "agentmail";
+
+const apiKey = process.env.AGENTMAIL_API_KEY;
+if (!apiKey) throw new Error("Missing AGENTMAIL_API_KEY");
+const client = new AgentMailClient({ apiKey });
+const page = await client.inboxes.list({ limit: 1 });
+console.log(page.inboxes.length);
+```
+
+Run `bun --env-file=.env.local check.ts` locally. A result of `0` means the page is empty. If you restricted the resource to production, the key won't be available in development.
 
 ## Provision through Stripe Projects
 
@@ -59,15 +84,42 @@ Marketplace lifecycle endpoints are provider-to-provider integration endpoints. 
 
 # Install AgentMail through Vercel Marketplace or Stripe Projects
 
-Vercel Marketplace and Stripe Projects create and manage an AgentMail organization through their own provisioning flows, with provider-managed authentication and billing. Use this page when AgentMail was installed through one of those providers, since a direct integration creates and manages resources through the core API instead.
+Set up an AgentMail organization for your app's inboxes and manage its plan through Vercel Marketplace or Stripe Projects. The provider handles installation and billing. Use an AgentMail API key for email operations. For a direct integration, create resources through the core API.
 
 ## Do this
+
+### Install from Vercel Marketplace
 
 1. Install AgentMail from its Vercel Marketplace listing and select the Vercel account or team that should own the installation, or provision through the Stripe Projects account and resource flow.
 2. Let the provider send the installation and resource provisioning requests to AgentMail, which creates the corresponding organization and resources.
 3. Manage the installation, its resources, and its plan in the provider afterward. Resource changes made in Vercel are reflected in the AgentMail organization created for that installation.
 4. Use an AgentMail API key, never a marketplace credential, when application code calls the core AgentMail API.
 5. For console access to a Stripe-provisioned organization, request an SSO session or a one-time deep link through the Stripe Projects account flow.
+
+### Use the key in a Vercel project
+
+Install [AgentMail](https://vercel.com/marketplace/agentmail) with `vercel integration add agentmail` or use the Marketplace dashboard. Pick a plan, name the resource and connect your project. Vercel adds `AGENTMAIL_API_KEY` to each connected project.
+
+For local development, run these commands in the linked project with the Vercel CLI (69.1.0). Keep `.env.local` out of version control and load it in your server process.
+
+```bash
+vercel env pull .env.local
+npm install agentmail@0.5.58
+```
+
+Save this as `check.ts`. It checks whether the key can list inboxes without printing the key or any addresses.
+
+```typescript
+import { AgentMailClient } from "agentmail";
+
+const apiKey = process.env.AGENTMAIL_API_KEY;
+if (!apiKey) throw new Error("Missing AGENTMAIL_API_KEY");
+const client = new AgentMailClient({ apiKey });
+const page = await client.inboxes.list({ limit: 1 });
+console.log(page.inboxes.length);
+```
+
+Run `bun --env-file=.env.local check.ts` locally. A result of `0` means the page is empty. If you restricted the resource to production, the key won't be available in development.
 
 ## Facts
 
@@ -82,12 +134,15 @@ Vercel Marketplace and Stripe Projects create and manage an AgentMail organizati
 
 ## Not supported
 
-- Do not send an AgentMail API key to the Marketplace provisioning endpoints.
-- Do not use a Vercel JWT as a credential for the core AgentMail API.
 - Stripe Projects credentials are provisioning-plane credentials. They are not supported for sending mail, reading inboxes, or other core API operations.
 - Marketplace provisioning adds no new SDK surface for application code. Use the normal AgentMail SDKs or core API after provisioning.
 - Marketplace lifecycle endpoints are not a public replacement for ordinary resource management.
-- Do not build a console login flow around a provisioned resource. The Stripe Projects SSO or deep-link route owns the account identity and access handoff.
+
+## Good to know
+
+- Authenticate Marketplace provisioning requests with the provider's credential, not an AgentMail API key. The credentials are not interchangeable.
+- Authenticate core AgentMail API requests with an AgentMail API key, not a Vercel JWT.
+- For console access, use the Stripe Projects SSO or deep-link route instead of building a console login flow around a provisioned resource. That route owns the account identity and access handoff.
 
 ## Verify
 

@@ -70,17 +70,36 @@
             "pages": [
               "introduction",
               "quickstart",
+              "agent-onboarding",
               "architecture"
             ]
           },
           {
             "group": "Core tasks",
             "pages": [
+              "core/inboxes",
               "core/receive",
               "core/send",
               "core/conversations",
               "core/inbound-control",
               "core/imap-smtp"
+            ]
+          },
+          {
+            "group": "Inbox workflows",
+            "pages": [
+              "core/auto-forwarding",
+              "core/reply-extraction",
+              "core/smart-labels",
+              "advanced/open-tracking",
+              "advanced/webhook-polling"
+            ]
+          },
+          {
+            "group": "Calendar (beta)",
+            "pages": [
+              "calendar/overview",
+              "calendar/invitations"
             ]
           },
           {
@@ -92,18 +111,44 @@
               "advanced/custom-domains",
               "advanced/deliverability",
               "advanced/multi-tenant",
-              "advanced/agentid",
+              {
+                "group": "AgentID",
+                "pages": [
+                  "advanced/agentid/sign-in",
+                  "advanced/agentid/public-key-authentication",
+                  "advanced/agentid/in-assistants"
+                ]
+              },
               "advanced/errors",
               "advanced/plans-and-usage",
               "advanced/eu-region"
             ]
           },
           {
+            "group": "Administration",
+            "pages": [
+              "advanced/permissions",
+              "advanced/agent-armor",
+              "advanced/message-expiry",
+              "advanced/google-workspace",
+              "advanced/scim",
+              "advanced/proxy-stream"
+            ]
+          },
+          {
             "group": "Examples",
             "pages": [
-              "examples/outbound-gtm-sdr-agent",
+              "examples/inbound-sales-agent",
               "examples/customer-support-agent",
               "examples/ai-employee-with-its-own-inbox"
+            ]
+          },
+          {
+            "group": "Support",
+            "pages": [
+              "support/help",
+              "support/account",
+              "support/domain"
             ]
           },
           {
@@ -125,6 +170,7 @@
             "pages": [
               "integrations/sdks-and-cli",
               "integrations/mcp-and-skills",
+              "integrations/mcp-events",
               {
                 "group": "Agent platforms",
                 "pages": [
@@ -147,6 +193,8 @@
                 "group": "Agent frameworks",
                 "pages": [
                   "integrations/langchain",
+                  "integrations/claude-agent-sdk",
+                  "integrations/hydradb",
                   "integrations/openai-agents-sdk",
                   "integrations/ai-sdk",
                   "integrations/google-adk",
@@ -157,6 +205,7 @@
                 "expanded": true
               },
               "integrations/marketplaces",
+              "integrations/vercel-project",
               {
                 "group": "Pay per use",
                 "pages": [
@@ -170,7 +219,24 @@
       },
       {
         "tab": "API Reference",
-        "openapi": "api-reference/openapi.json"
+        "groups": [
+          {
+            "group": "REST API and webhooks",
+            "openapi": "api-reference/openapi.json"
+          },
+          {
+            "group": "WebSockets",
+            "pages": [
+              "api-reference/websockets/websockets"
+            ]
+          },
+          {
+            "group": "Smart labels",
+            "pages": [
+              "api-reference/smart-labels/overview"
+            ]
+          }
+        ]
       },
       {
         "tab": "Changelog",
@@ -182,6 +248,106 @@
   },
   "redirects": [
     {
+      "source": "/calendar",
+      "destination": "/calendar/overview"
+    },
+    {
+      "source": "/calendar-events",
+      "destination": "/calendar/overview"
+    },
+    {
+      "source": "/calendar/events",
+      "destination": "/calendar/overview"
+    },
+    {
+      "source": "/calendar-recurring-events",
+      "destination": "/calendar/overview"
+    },
+    {
+      "source": "/calendar/recurring-events",
+      "destination": "/calendar/overview"
+    },
+    {
+      "source": "/calendar-invitations",
+      "destination": "/calendar/invitations"
+    },
+    {
+      "source": "/calendar-webhooks",
+      "destination": "/calendar/overview#calendar-notifications"
+    },
+    {
+      "source": "/calendar/webhooks",
+      "destination": "/calendar/overview"
+    },
+    {
+      "source": "/calendar-reference",
+      "destination": "/calendar/overview#limits-and-retries"
+    },
+    {
+      "source": "/calendar/reference",
+      "destination": "/calendar/overview"
+    },
+    {
+      "source": "/auto-forwarding",
+      "destination": "/core/auto-forwarding"
+    },
+    {
+      "source": "/smart-labels",
+      "destination": "/core/smart-labels"
+    },
+    {
+      "source": "/open-tracking",
+      "destination": "/advanced/open-tracking"
+    },
+    {
+      "source": "/webhook-polling",
+      "destination": "/advanced/webhook-polling"
+    },
+    {
+      "source": "/agent-armor",
+      "destination": "/advanced/agent-armor"
+    },
+    {
+      "source": "/message-expiry",
+      "destination": "/advanced/message-expiry"
+    },
+    {
+      "source": "/google-workspace",
+      "destination": "/advanced/google-workspace"
+    },
+    {
+      "source": "/scim",
+      "destination": "/advanced/scim"
+    },
+    {
+      "source": "/proxy-stream",
+      "destination": "/advanced/proxy-stream"
+    },
+    {
+      "source": "/knowledge-base/inbox-profile-pictures",
+      "destination": "/support/domain#inbox-profile-pictures"
+    },
+    {
+      "source": "/knowledge-base/claiming-agent-inbox",
+      "destination": "/support/account#claim-an-agent-inbox"
+    },
+    {
+      "source": "/knowledge-base/change-plan-billing",
+      "destination": "/support/account#change-a-plan-or-payment-method"
+    },
+    {
+      "source": "/knowledge-base/open-tracking",
+      "destination": "/advanced/open-tracking#check-a-missing-open"
+    },
+    {
+      "source": "/knowledge-base/dkim-key-size",
+      "destination": "/support/domain#dkim-key-size"
+    },
+    {
+      "source": "/knowledge-base/cold-outreach",
+      "destination": "/support/help#can-i-send-cold-outreach"
+    },
+    {
       "source": "/errors",
       "destination": "/advanced/errors"
     },
@@ -192,7 +358,7 @@
     },
     {
       "source": "/inboxes",
-      "destination": "/core/receive",
+      "destination": "/core/inboxes",
       "permanent": true
     },
     {
@@ -202,7 +368,7 @@
     },
     {
       "source": "/attachments",
-      "destination": "/core/receive",
+      "destination": "/core/receive#download-an-attachment-from-a-message",
       "permanent": true
     },
     {
@@ -212,7 +378,7 @@
     },
     {
       "source": "/drafts",
-      "destination": "/core/send",
+      "destination": "/core/send#schedule-an-email-with-a-draft",
       "permanent": true
     },
     {
@@ -227,17 +393,12 @@
     },
     {
       "source": "/permissions",
-      "destination": "/architecture",
+      "destination": "/advanced/permissions",
       "permanent": true
     },
     {
       "source": "/agentid-public-key-authentication",
-      "destination": "/advanced/agentid",
-      "permanent": true
-    },
-    {
-      "source": "/agent-onboarding",
-      "destination": "/integrations/mcp-and-skills",
+      "destination": "/advanced/agentid/public-key-authentication",
       "permanent": true
     },
     {
@@ -252,7 +413,7 @@
     },
     {
       "source": "/managing-domains",
-      "destination": "/advanced/custom-domains",
+      "destination": "/advanced/custom-domains#domain-settings",
       "permanent": true
     },
     {
@@ -267,7 +428,7 @@
     },
     {
       "source": "/webhook-setup",
-      "destination": "/advanced/webhooks",
+      "destination": "/advanced/webhooks#create-a-webhook",
       "permanent": true
     },
     {
@@ -277,7 +438,7 @@
     },
     {
       "source": "/webhook-agent",
-      "destination": "/advanced/webhooks",
+      "destination": "/advanced/webhooks#handle-the-event",
       "permanent": true
     },
     {
@@ -287,17 +448,22 @@
     },
     {
       "source": "/websockets/quickstart",
-      "destination": "/advanced/websockets",
+      "destination": "/advanced/websockets#connect-and-authenticate",
+      "permanent": true
+    },
+    {
+      "source": "/examples/outbound-gtm-sdr-agent",
+      "destination": "/examples/inbound-sales-agent",
       "permanent": true
     },
     {
       "source": "/examples",
-      "destination": "/examples/outbound-gtm-sdr-agent",
+      "destination": "/examples/customer-support-agent",
       "permanent": true
     },
     {
       "source": "/sales-agent-websocket",
-      "destination": "/examples/outbound-gtm-sdr-agent",
+      "destination": "/advanced/websockets#connect-and-authenticate",
       "permanent": true
     },
     {
@@ -307,22 +473,22 @@
     },
     {
       "source": "/email-protocols",
-      "destination": "/extras/deliverability-fundamentals",
+      "destination": "/extras/security-compliance#email-authentication-spf-dkim-dmarc",
       "permanent": true
     },
     {
       "source": "/idempotency",
-      "destination": "/advanced/errors",
+      "destination": "/advanced/errors#making-retries-safe",
       "permanent": true
     },
     {
       "source": "/talon-reply-extraction",
-      "destination": "/core/receive#read-one-message-in-full",
+      "destination": "/core/reply-extraction",
       "permanent": true
     },
     {
       "source": "/extras/threads-and-quoted-history",
-      "destination": "/core/receive#read-one-message-in-full",
+      "destination": "/core/reply-extraction",
       "permanent": true
     },
     {
@@ -332,22 +498,22 @@
     },
     {
       "source": "/community",
-      "destination": "/introduction#support",
+      "destination": "/support/help#contact-support",
       "permanent": true
     },
     {
       "source": "/support",
-      "destination": "/introduction#support",
+      "destination": "/support/help#contact-support",
       "permanent": true
     },
     {
       "source": "/spam-virus-detection",
-      "destination": "/core/inbound-control",
+      "destination": "/extras/security-compliance#spam-and-virus-detection",
       "permanent": true
     },
     {
       "source": "/faq",
-      "destination": "/introduction",
+      "destination": "/support/help",
       "permanent": true
     },
     {
@@ -371,28 +537,36 @@
       "permanent": true
     },
     {
+      "source": "/api-reference/openapi.json",
+      "destination": "/api-reference/openapi.txt"
+    },
+    {
       "source": "/openapi.json",
-      "destination": "/api-reference/openapi.json",
+      "destination": "/api-reference/openapi.txt",
       "permanent": true
     },
     {
       "source": "/openapi.yaml",
-      "destination": "/api-reference/openapi.json",
+      "destination": "/api-reference/openapi.txt",
       "permanent": true
     },
     {
+      "source": "/api-reference/asyncapi.json",
+      "destination": "/api-reference/asyncapi.txt"
+    },
+    {
       "source": "/asyncapi.json",
-      "destination": "/api-reference/inboxes/list-inboxes",
+      "destination": "/api-reference/asyncapi.txt",
       "permanent": true
     },
     {
       "source": "/asyncapi.yaml",
-      "destination": "/api-reference/inboxes/list-inboxes",
+      "destination": "/api-reference/asyncapi.txt",
       "permanent": true
     },
     {
       "source": "/knowledge-base",
-      "destination": "/introduction",
+      "destination": "/support/help",
       "permanent": true
     },
     {
@@ -402,12 +576,12 @@
     },
     {
       "source": "/knowledge-base/api-403-error",
-      "destination": "/advanced/errors",
+      "destination": "/advanced/errors#match-the-code-to-a-recovery-action",
       "permanent": true
     },
     {
       "source": "/knowledge-base/creating-first-inbox",
-      "destination": "/quickstart",
+      "destination": "/quickstart#2-create-an-inbox",
       "permanent": true
     },
     {
@@ -417,42 +591,42 @@
     },
     {
       "source": "/knowledge-base/dns-cloudflare",
-      "destination": "/advanced/custom-domains",
+      "destination": "/support/domain#cloudflare",
       "permanent": true
     },
     {
       "source": "/knowledge-base/dns-godaddy",
-      "destination": "/advanced/custom-domains",
+      "destination": "/support/domain#godaddy",
       "permanent": true
     },
     {
       "source": "/knowledge-base/dns-namecheap",
-      "destination": "/advanced/custom-domains",
+      "destination": "/support/domain#namecheap",
       "permanent": true
     },
     {
       "source": "/knowledge-base/dns-route53",
-      "destination": "/advanced/custom-domains",
+      "destination": "/support/domain#route-53",
       "permanent": true
     },
     {
       "source": "/knowledge-base/domain-not-verifying",
-      "destination": "/advanced/custom-domains",
+      "destination": "/extras/deliverability-fundamentals#why-a-domain-fails-to-verify",
       "permanent": true
     },
     {
       "source": "/knowledge-base/domain-warming",
-      "destination": "/advanced/deliverability",
+      "destination": "/advanced/deliverability#sending-from-a-new-domain",
       "permanent": true
     },
     {
       "source": "/knowledge-base/emails-bouncing",
-      "destination": "/extras/deliverability-fundamentals",
+      "destination": "/extras/deliverability-fundamentals#why-sends-bounce",
       "permanent": true
     },
     {
       "source": "/knowledge-base/emails-going-to-spam",
-      "destination": "/extras/deliverability-fundamentals",
+      "destination": "/extras/deliverability-fundamentals#what-makes-mail-land-in-spam",
       "permanent": true
     },
     {
@@ -472,12 +646,12 @@
     },
     {
       "source": "/knowledge-base/inbound-emails-missing",
-      "destination": "/extras/deliverability-fundamentals",
+      "destination": "/extras/deliverability-fundamentals#why-inbound-mail-goes-missing",
       "permanent": true
     },
     {
       "source": "/knowledge-base/inbox-capabilities",
-      "destination": "/core/receive",
+      "destination": "/introduction#what-your-agent-can-do-with-its-own-inbox",
       "permanent": true
     },
     {
@@ -497,17 +671,17 @@
     },
     {
       "source": "/knowledge-base/preventing-duplicate-sends",
-      "destination": "/advanced/errors",
+      "destination": "/advanced/errors#make-sends-safe-to-retry",
       "permanent": true
     },
     {
       "source": "/knowledge-base/rate-limits",
-      "destination": "/advanced/plans-and-usage",
+      "destination": "/advanced/plans-and-usage#handle-rate-limits-and-buy-add-ons",
       "permanent": true
     },
     {
       "source": "/knowledge-base/spf-dkim-dmarc",
-      "destination": "/extras/deliverability-fundamentals",
+      "destination": "/extras/deliverability-fundamentals#how-spf-dkim-and-dmarc-work",
       "permanent": true
     },
     {
@@ -532,7 +706,7 @@
     },
     {
       "source": "/integrations/skills",
-      "destination": "/integrations/mcp-and-skills",
+      "destination": "/integrations/mcp-and-skills#skills",
       "permanent": true
     },
     {
@@ -557,17 +731,357 @@
     },
     {
       "source": "/documentation/examples/smart-labeling-agent",
-      "destination": "/examples/customer-support-agent",
+      "destination": "/core/smart-labels",
       "permanent": true
     },
     {
       "source": "/documentation/examples/live-agent-mail-examples",
-      "destination": "/examples/outbound-gtm-sdr-agent",
+      "destination": "/support/help#try-an-inbound-agent",
       "permanent": true
     },
     {
       "source": "/documentation/resources/security-privacy/soc-2-compliance",
+      "destination": "/extras/security-compliance#soc-2-compliance",
+      "permanent": true
+    },
+    {
+      "source": "/reply-extraction",
+      "destination": "/core/reply-extraction",
+      "permanent": true
+    },
+    {
+      "source": "/integrations/vercel",
+      "destination": "/integrations/vercel-project",
+      "permanent": true
+    },
+    {
+      "source": "/knowledge-base/security-compliance",
       "destination": "/extras/security-compliance",
+      "permanent": true
+    },
+    {
+      "source": "/knowledge-base/account-suspended",
+      "destination": "/advanced/deliverability#warning-and-suspension",
+      "permanent": true
+    },
+    {
+      "source": "/knowledge-base/agent-sign-up-limits",
+      "destination": "/agent-onboarding#verify-before-sending-to-others",
+      "permanent": true
+    },
+    {
+      "source": "/knowledge-base/subdomain-inboxes",
+      "destination": "/advanced/custom-domains#register-a-subdomain",
+      "permanent": true
+    },
+    {
+      "source": "/agent-auth-quickstart",
+      "destination": "/agent-onboarding",
+      "permanent": true
+    },
+    {
+      "source": "/agent-signup",
+      "destination": "/agent-onboarding",
+      "permanent": true
+    },
+    {
+      "source": "/get-started/agent-signup",
+      "destination": "/agent-onboarding",
+      "permanent": true
+    },
+    {
+      "source": "/ai-onboarding",
+      "destination": "/agent-onboarding",
+      "permanent": true
+    },
+    {
+      "source": "/integrations/ai-onboarding",
+      "destination": "/agent-onboarding",
+      "permanent": true
+    },
+    {
+      "source": "/integrations/agent-onboarding",
+      "destination": "/agent-onboarding",
+      "permanent": true
+    },
+    {
+      "source": "/integrations/moltbot",
+      "destination": "/integrations/openclaw",
+      "permanent": true
+    },
+    {
+      "source": "/integrations/smithery",
+      "destination": "/integrations/mcp-and-skills",
+      "permanent": true
+    },
+    {
+      "source": "/integrations/crewai",
+      "destination": "/integrations/mcp-and-skills#skills",
+      "permanent": true
+    },
+    {
+      "source": "/integrations/overview",
+      "destination": "/introduction#connect-it-to-your-agent",
+      "permanent": true
+    },
+    {
+      "source": "/core-concepts/drafts",
+      "destination": "/core/send#schedule-an-email-with-a-draft",
+      "permanent": true
+    },
+    {
+      "source": "/webhooks",
+      "destination": "/advanced/webhooks",
+      "permanent": true
+    },
+    {
+      "source": "/overview",
+      "destination": "/advanced/webhooks",
+      "permanent": true
+    },
+    {
+      "source": "/webhook/agentmail",
+      "destination": "/advanced/webhooks#verify-the-signature-on-every-delivery",
+      "permanent": true
+    },
+    {
+      "source": "/deliverability",
+      "destination": "/advanced/deliverability",
+      "permanent": true
+    },
+    {
+      "source": "/best-practices/email-deliverability",
+      "destination": "/advanced/deliverability",
+      "permanent": true
+    },
+    {
+      "source": "/pods",
+      "destination": "/advanced/multi-tenant",
+      "permanent": true
+    },
+    {
+      "source": "/domains",
+      "destination": "/advanced/custom-domains",
+      "permanent": true
+    },
+    {
+      "source": "/api-keys",
+      "destination": "/api-reference/api-keys/list",
+      "permanent": true
+    },
+    {
+      "source": "/verify",
+      "destination": "/api-reference/domains/verify",
+      "permanent": true
+    },
+    {
+      "source": "/reply-all",
+      "destination": "/api-reference/inboxes/messages/reply-all",
+      "permanent": true
+    },
+    {
+      "source": "/documentation/resources/support",
+      "destination": "/support/help#contact-support",
+      "permanent": true
+    },
+    {
+      "source": "/get-started",
+      "destination": "/introduction",
+      "permanent": true
+    },
+    {
+      "source": "/get-started/quickstart",
+      "destination": "/quickstart",
+      "permanent": true
+    },
+    {
+      "source": "/auth",
+      "destination": "https://www.agentmail.to/auth.md",
+      "permanent": true
+    },
+    {
+      "source": "/api-reference/metrics/query",
+      "destination": "/api-reference/metrics/query-events",
+      "permanent": true
+    },
+    {
+      "source": "/api-reference/inboxes/metrics/query",
+      "destination": "/api-reference/inboxes/metrics/query-events",
+      "permanent": true
+    },
+    {
+      "source": "/api-reference/pods/metrics/query",
+      "destination": "/api-reference/pods/metrics/query-events",
+      "permanent": true
+    },
+    {
+      "source": "/v0/webhooks",
+      "destination": "/advanced/webhooks",
+      "permanent": true
+    },
+    {
+      "source": "/v0/webhooks/webhook_id",
+      "destination": "/advanced/webhooks",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/attachments",
+      "destination": "/api-reference/inboxes/messages/get-attachment",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/forward",
+      "destination": "/api-reference/inboxes/messages/forward",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/raw",
+      "destination": "/api-reference/inboxes/messages/get-raw",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/messages/send",
+      "destination": "/api-reference/inboxes/messages/send",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/send",
+      "destination": "/api-reference/inboxes/drafts/send",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/reply-all",
+      "destination": "/api-reference/inboxes/messages/reply-all",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/reply",
+      "destination": "/api-reference/inboxes/messages/reply",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/messages/search",
+      "destination": "/api-reference/inboxes/messages/search",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/messages/",
+      "destination": "/api-reference/inboxes/messages/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/messages",
+      "destination": "/api-reference/inboxes/messages/list",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/threads/",
+      "destination": "/api-reference/inboxes/threads/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/threads",
+      "destination": "/api-reference/inboxes/threads/list",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/drafts/",
+      "destination": "/api-reference/inboxes/drafts/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/drafts",
+      "destination": "/api-reference/inboxes/drafts/list",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:path*/metrics",
+      "destination": "/api-reference/inboxes/metrics/query-events",
+      "permanent": true
+    },
+    {
+      "source": "/v0/inboxes/:inbox_id*",
+      "destination": "/api-reference/inboxes/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/drafts/",
+      "destination": "/api-reference/pods/drafts/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/drafts",
+      "destination": "/api-reference/pods/drafts/list",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/inboxes/",
+      "destination": "/api-reference/pods/inboxes/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/inboxes",
+      "destination": "/api-reference/pods/inboxes/list",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/threads/",
+      "destination": "/api-reference/pods/threads/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/threads",
+      "destination": "/api-reference/pods/threads/list",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/domains/",
+      "destination": "/api-reference/pods/domains/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:path*/domains",
+      "destination": "/api-reference/pods/domains/list",
+      "permanent": true
+    },
+    {
+      "source": "/v0/pods/:pod_id*",
+      "destination": "/api-reference/pods/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/threads/:path*/attachments",
+      "destination": "/api-reference/threads/get-attachment",
+      "permanent": true
+    },
+    {
+      "source": "/v0/threads/:thread_id*",
+      "destination": "/api-reference/threads/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/domains/:path*/verify",
+      "destination": "/api-reference/domains/verify",
+      "permanent": true
+    },
+    {
+      "source": "/v0/domains/:path*/zone-file",
+      "destination": "/api-reference/domains/get-zone-file",
+      "permanent": true
+    },
+    {
+      "source": "/v0/domains/:domain_id*",
+      "destination": "/api-reference/domains/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/drafts/:draft_id*",
+      "destination": "/api-reference/drafts/get",
+      "permanent": true
+    },
+    {
+      "source": "/v0/webhooks/:webhook_id*",
+      "destination": "/api-reference/webhooks/get",
       "permanent": true
     },
     {
@@ -582,7 +1096,7 @@
     },
     {
       "source": "/api-reference",
-      "destination": "/api-reference/inboxes/list-inboxes",
+      "destination": "/api-reference/inboxes/list",
       "permanent": true
     },
     {
@@ -678,6 +1192,36 @@
     {
       "source": "/integrations/frameworks/grokbot",
       "destination": "/integrations/grok"
+    },
+    {
+      "source": "/agentid-sign-in",
+      "destination": "/advanced/agentid/sign-in",
+      "permanent": true
+    },
+    {
+      "source": "/agentid-browser-enrollment",
+      "destination": "/advanced/agentid/sign-in",
+      "permanent": true
+    },
+    {
+      "source": "/agentid-in-assistants",
+      "destination": "/advanced/agentid/in-assistants",
+      "permanent": true
+    },
+    {
+      "source": "/advanced/agentid",
+      "destination": "/advanced/agentid/sign-in",
+      "permanent": true
+    },
+    {
+      "source": "/get-started/:slug*",
+      "destination": "/:slug*",
+      "permanent": true
+    },
+    {
+      "source": "/api-reference/providers/:slug*",
+      "destination": "/api-reference/apps/:slug*",
+      "permanent": true
     }
   ]
 }

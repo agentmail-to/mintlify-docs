@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with Mastra"
 sidebarTitle: "Mastra"
-description: Use the AgentMail MCP server directly in Mastra to send and receive emails
+description: "Give a Mastra agent an inbox and choose which email tools it can use."
 icon: "/images/logos/mastra.svg"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/mastra.svg"
 
 
 <img src="/images/banners/integration-mastra.svg" alt="" noZoom />
-[Mastra](https://mastra.ai) agents get email two ways: through Mastra's MCP client, which discovers the tool catalog from AgentMail's hosted server, or through tools you define over the TypeScript SDK. This walkthrough uses the MCP path. Follow it and your agent ends up with its own `@agentmail.to` inbox, an email it sent, and a reply to one it received.
+Your [Mastra](https://mastra.ai) agent can send a message from its own inbox and answer your reply in the same thread. Mastra can discover AgentMail's email tools through the Model Context Protocol (MCP). If you want to choose exactly what the agent can do, you can define individual tools with the AgentMail TypeScript SDK.
 
 ## 0. Get API keys and a project
 
@@ -28,8 +28,8 @@ An existing Mastra app works as the project, and `npm create mastra@latest` scaf
 Install Mastra's core and MCP packages. In a scaffolded Mastra project, `@mastra/core` and the `"type": "module"` setting are already in place.
 
 ```bash
-npm install @mastra/core @mastra/mcp
-npm install -D tsx
+npm install @mastra/core@1.89.0 @mastra/mcp@2.13.0
+npm install -D tsx@4.23.16
 npm pkg set type=module
 ```
 
@@ -73,7 +73,7 @@ console.log(Object.keys(await mcp.listTools()));
 ]
 ```
 
-<img src="/images/integrations/mastra-check-tools.png" alt="Terminal output of npx tsx check.ts printing 26 tool names prefixed agentmail_" />
+<img src="/images/integrations/mastra-check-tools.png" alt="Terminal output of npx tsx check.ts printing the agentmail_-prefixed tool names" />
 
 `listTools()` prefixes each tool with the server name from your config, so the `agentmail` key becomes the `agentmail_` prefix here. Every tool call runs as the organization that owns the API key. To limit an agent to a single inbox, give it an inbox-scoped key instead of an organization key. [MCP and Skills](/integrations/mcp-and-skills) covers the hosted server's full catalog and credential options.
 
@@ -155,7 +155,7 @@ The agent finds the conversation with `agentmail_list_threads`, reads it with `a
 
 ## Define your own tools with the SDK
 
-MCP hands the agent the whole hosted catalog. For a hand-picked tool surface, use `createTool` over the AgentMail TypeScript SDK instead. Install it with `npm install agentmail`.
+MCP hands the agent the whole hosted catalog. For a hand-picked tool surface, use `createTool` over the AgentMail TypeScript SDK instead. Install it with `npm install agentmail@0.5.58 zod@4.6.7`.
 
 ```typescript email-tools.ts
 import { createTool } from "@mastra/core/tools";
@@ -244,7 +244,7 @@ export async function runForTenant(tenantApiKey: string, prompt: string) {
 <Accordion title="Troubleshooting">
 
 - **Missing `OPENAI_API_KEY`.** `generate` throws `Could not find API key process.env.OPENAI_API_KEY for model id openai/gpt-5.6-sol` before any email tool runs. `AGENTMAIL_API_KEY` authenticates only the email tools. The model calls go to OpenAI and need that separate key.
-- **Missing `AGENTMAIL_API_KEY`.** The connection still comes up and `listTools()` still returns the catalog, because tool discovery is open. The failure appears when a tool runs: every call errors with `Forbidden (HTTP 403)`. Set the variable in the environment the script runs in.
+- **Missing `AGENTMAIL_API_KEY`.** Set the variable before starting the script. Even if you see the tool list, check access by asking the agent to list your inboxes.
 - **Running the scripts as CommonJS.** Top-level `await` fails with `Top-level await is currently not supported with the "cjs" output format`. Set `"type": "module"` in `package.json`. Scaffolded Mastra projects already have it.
 - **The agent stops mid-task.** A run ends after 5 steps by default, and a longer job, like several sends across inboxes, hits that budget before it finishes. Pass `maxSteps` in the `generate` options to raise it.
 
@@ -267,15 +267,15 @@ export async function runForTenant(tenantApiKey: string, prompt: string) {
 
 # Wire a Mastra agent to AgentMail over MCP
 
-Connect Mastra's `MCPClient` to AgentMail's hosted MCP server so a Mastra agent can create inboxes, send email, and read and reply to threads. Use this in a Mastra app or a plain Node.js project when the agent needs its own `@agentmail.to` address.
+Let a Mastra agent create an `@agentmail.to` inbox, send mail and reply to threads in a Mastra app or a plain Node.js project. Connect Mastra's `MCPClient` to AgentMail's hosted MCP server or define individual tools with the TypeScript SDK.
 
 ## Do this
 
 Install the packages and set both keys. `AGENTMAIL_API_KEY` authenticates the email tools, `OPENAI_API_KEY` authenticates the model calls through Mastra's model router.
 
 ```bash
-npm install @mastra/core @mastra/mcp
-npm install -D tsx
+npm install @mastra/core@1.89.0 @mastra/mcp@2.13.0
+npm install -D tsx@4.23.16
 npm pkg set type=module
 export AGENTMAIL_API_KEY="<API_KEY>"
 export OPENAI_API_KEY="<OPENAI_API_KEY>"
@@ -333,7 +333,7 @@ MCP path, package `@mastra/mcp`:
 - Per-request tools (multi-tenant): `await mcp.listToolsets()` passed as `toolsets` to `generate` or `stream`
 - Release a client: `await mcp.disconnect()`
 
-Direct SDK path, package `agentmail` (`npm install agentmail`):
+Direct SDK path, package `agentmail` (`npm install agentmail@0.5.58 zod@4.6.7`):
 
 - Client: `new AgentMailClient()` picks up `AGENTMAIL_API_KEY` from the environment
 - Send: `agentmail.inboxes.messages.send(inboxId, { to, subject, text })`
@@ -348,7 +348,7 @@ Full SDK surface and installs: `/integrations/sdks-and-cli`.
 - Packages: `@mastra/core`, `@mastra/mcp`, dev dependency `tsx`, TypeScript SDK `agentmail`.
 - `mcp.listTools()` prefixes each tool with the server key from the config, so the `agentmail` key yields `agentmail_list_inboxes`, `agentmail_get_inbox`, `agentmail_create_inbox`, `agentmail_list_threads`, `agentmail_get_thread`, `agentmail_send_message`, `agentmail_reply_to_message`, and more.
 - Every MCP tool call runs as the organization that owns the API key. An inbox-scoped key limits the agent to a single inbox.
-- Tool discovery is open: `mcp.listTools()` returns the catalog even when `AGENTMAIL_API_KEY` is unset. Auth failures surface at call time as `Forbidden (HTTP 403)`.
+- Check access with `agentmail_list_inboxes` after discovery.
 - A failed tool call does not end a Mastra run. The error text, `suggestions` included, becomes that call's result so the agent can retry.
 - A run ends after 5 steps by default. Pass `maxSteps` in the `generate` options to raise it.
 - Each `generate` call starts from a blank conversation. A follow-up script must name the inbox in its prompt.
@@ -357,13 +357,18 @@ Full SDK surface and installs: `/integrations/sdks-and-cli`.
 - The scripts use top-level `await`, which requires `"type": "module"` in `package.json`.
 - Inbound email takes roughly two seconds of transit in each direction.
 
-## Not supported
+<span id="not-supported" />
 
-- Do not skip `mcp.disconnect()` in per-request code. Mastra treats a duplicate live `MCPClient` with the same configuration as a memory leak, so the next construction throws.
-- A successful `listTools()` does not prove the API key is valid, because discovery works without credentials.
-- `AGENTMAIL_API_KEY` does not authenticate model calls, and `OPENAI_API_KEY` does not authenticate email tools. Both keys are required.
-- The scripts do not run as CommonJS.
-- A job longer than 5 steps does not finish without raising `maxSteps`.
+## Requirements
+
+- Set both keys. `AGENTMAIL_API_KEY` does not authenticate model calls, and `OPENAI_API_KEY` does not authenticate email tools.
+- Run the scripts as ES modules with `"type": "module"` in `package.json`. The scripts do not run as CommonJS.
+
+## Good to know
+
+- Call `mcp.disconnect()` in per-request code. Mastra treats a duplicate live `MCPClient` with the same configuration as a memory leak, so the next construction throws.
+- A successful `listTools()` does not prove the API key is valid, because discovery can succeed without a key.
+- Raise `maxSteps` for a job longer than 5 steps. Without it, the job does not finish.
 
 ## Errors
 
@@ -377,7 +382,7 @@ Full SDK surface and installs: `/integrations/sdks-and-cli`.
 
 ## Verify
 
-Create `check.ts` with `import { mcp } from "./mcp"; console.log(Object.keys(await mcp.listTools()));` and run `npx tsx check.ts`. Success prints tool names prefixed `agentmail_`. This confirms the connection only, not the key. To confirm the key, run `send.ts` and check that the email arrives from a fresh `@agentmail.to` address.
+Create `check.ts` with `import { mcp } from "./mcp"; console.log(Object.keys(await mcp.listTools()));` and run `npx tsx check.ts`. Success prints tool names prefixed `agentmail_`. This confirms the connection only, not the key. Ask the agent to list your inboxes to confirm access.
 
 ## Related
 

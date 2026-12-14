@@ -1,6 +1,6 @@
 ---
 title: Agent safety
-description: "What AgentMail screens automatically, and the controls you build yourself: an authorization boundary around untrusted email content, with a human in the loop for the actions that matter."
+description: "Control which actions your agent can take in response to an email."
 ---
 
 <Visibility for="humans">
@@ -8,21 +8,33 @@ description: "What AgentMail screens automatically, and the controls you build y
 
 <img src="/images/banners/advanced-safety.svg" alt="" noZoom />
 
+An email can pass AgentMail's spam and virus checks and still ask your agent to do something you haven't approved. Your application decides which requests the agent can act on and which need a person's approval.
+
 ## What AgentMail does for you
 
 AgentMail screens every inbound message before your agent sees it, with nothing to configure:
 
 - Mail carrying a virus is rejected at the gateway and never stored, so no infected message reaches an inbox.
-- Mail that fails DMARC while the sender's policy asks receivers to enforce it (a policy of `quarantine` or `reject`) is rejected the same way.
+- For forwarded mail, AgentMail checks [authentication results from trusted forwarders](/core/inbound-control#understand-how-inbound-mail-is-classified). If DMARC still fails under a `quarantine` or `reject` policy, AgentMail rejects the message.
 - Mail that fails spam screening is stored with the `spam` label.
 - Mail from a sender barred by your [inbound rules](/core/inbound-control) is stored with the `blocked` label.
 - Mail that cannot be verified as coming from its claimed sender is stored with the `unauthenticated` label.
 
-The `spam`, `blocked`, and `unauthenticated` labels are hidden from message and thread listings by default, so your agent starts with a clean view. Pass the matching include flag, such as `include_spam`, to [see what was filtered](/core/receive#choose-which-messages-you-list).
+Message and thread listings hide `spam`, `blocked`, and `unauthenticated` mail by default. To [see filtered mail](/core/receive#choose-which-messages-you-list), you need both the include flag and the corresponding permission. For example, `include_spam` needs `label_spam_read`.
 
 For replies, AgentMail also extracts the sender's new content: [`extracted_text`](/core/receive#read-one-message-in-full) holds only what the sender just wrote, with the replayed quoted history stripped out.
 
 Screening reduces what reaches the agent. It does not authorize anything: a message that passes every check, extracted text included, is still untrusted input.
+
+### Check Agent Armor before passing mail to a model
+
+If your organization enables Agent Armor in Labs (US production), check `agent_armor` on each message for signs of prompt injection. In Monitor mode, `message.received` can arrive while the scan is still pending. A completed scan reports `clear` or `review`. Subscribe to `message.security.completed` in Monitor to get the verdict. Even a clear verdict leaves your approval rules in place.
+
+In Hold mode, Agent Armor delays webhook and WebSocket notifications. Both `clear` and `unavailable` can trigger `message.received`. For `review`, Agent Armor labels the message `agent-armor-held` and holds `message.received` until release. Subscribe to `message.security.review` in Hold instead of `message.security.completed`. **A worker with read access can still fetch held mail.** Check direct reads and search results too. If your workflow requires a clear verdict, pause when the result is missing, `pending`, or `unavailable`, and route `review` to a person.
+
+Keep release separate from message handling. An organization admin can release held mail in the console. API release requires read access to the message and an explicit `agent_armor_release` grant. Release removes the `agent-armor-held` label and sends `message.received` and `message.security.override` in either order. The original verdict stays on the message. If your organization has a content-access policy, use the console to release mail.
+
+Messages labeled `spam`, `blocked`, `unauthenticated` or `trash` don't trigger these security events. To find held mail in those categories, list threads with `agent-armor-held` and the corresponding include flags and label permissions.
 
 ## What you should be careful of
 
@@ -54,14 +66,14 @@ Extract the legitimate task (a customer question, a requested outcome, a candida
 
 ### Set up inbound and outbound controls
 
-Before tuning any agent-side policy, bound both directions of mail with [allow and block lists](/core/inbound-control): receive lists decide who can start a conversation with your agent, reply lists who can answer one it started, and a send allowlist who it can email. These lists run in AgentMail itself, not in your application, so a steered model cannot skip them. Once the inbox's send allowlist has any entry, a send to anyone who does not match is rejected, whatever the agent's logic decided. That is the guardrail against emailing the wrong person, answering a phishing address, or looping with another bot.
+Before tuning any agent-side policy, bound both directions of mail with [allow and block lists](/core/inbound-control): receive lists decide who can start a conversation with your agent, reply lists who can answer one it started, and a send allowlist who it can email. AgentMail enforces the lists. Keep `list_entry_create` and `list_entry_delete` off the worker key so the worker cannot change the rules. Once the inbox's send allowlist has any entry, a send to anyone who does not match is rejected, whatever the agent's logic decided. That is the guardrail against emailing the wrong person, answering a phishing address, or looping with another bot.
 
 An entry containing `@` matches that one address. Anything else is a domain and matches every address on it.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists create \
+agentmail inboxes lists create \
   --inbox-id "example@agentmail.to" \
   --direction send \
   --type allow \
@@ -184,7 +196,7 @@ The lightest form of oversight is a `cc`: the human watches the traffic from the
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages send \
+agentmail inboxes messages send \
   --inbox-id "example@agentmail.to" \
   --to "customer@example.com" \
   --cc "you@example.com" \
@@ -236,18 +248,18 @@ The send returns the `message_id` and `thread_id` like any other send, and the c
 }
 ```
 
-A `cc` gives the human visibility after the email is already out. It cannot stop a bad send, so pair it with drafts or an allowlist when a mistake must be impossible.
+A `cc` gives the human visibility after the email is already out. It cannot stop a bad send, so require approval before sending sensitive mail.
 
 ### Hold outbound email in drafts until a human approves
 
-A draft is a saved, unsent message: nothing reaches the recipient until your review flow sends it. Use one for the actions your policy marks as approval required, which fits high-stakes email such as contracts, legal communications, and financial matters.
+For email that needs approval, such as a contract proposal, have the model return the proposed content to your application. Keep API keys outside the model. Give it no tools that accept arbitrary draft fields or send mail.
 
-A draft takes the same fields as a send. Drafts can also schedule themselves with `send_at`, covered on [Send and reply](/core/send#schedule-an-email-with-a-draft).
+Use an inbox key with `draft_create` for the code that saves the proposal. Build the request from the fields below. A draft can [schedule delivery](/core/send#schedule-an-email-with-a-draft) through `send_at` on **create or update**, so reject that field on both paths before approval. Keep `draft_send` and `message_send` off the worker key. Bearer keys also use `message_send` for replies. With signed requests, withhold `message_reply` too.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts create \
+agentmail inboxes drafts create \
   --inbox-id "example@agentmail.to" \
   --to "customer@example.com" \
   --subject "Contract proposal" \
@@ -304,7 +316,7 @@ The draft comes back with a `draft_id` and the `draft` label. The `draft_id` is 
 }
 ```
 
-One call lists every pending draft across your whole organization, whichever inbox each agent writes from. Build your approval dashboard on it: pull the queue, show each draft's recipients, subject, and preview, and let a human decide.
+A trusted dashboard with an organization key and `draft_read` can list drafts across inboxes. For a tenant dashboard, use a [scoped key](/architecture#keys-and-scopes). Match the results to your own pending approvals. The list can include scheduled drafts too.
 
 <CodeGroup>
 
@@ -358,12 +370,14 @@ Each entry is a summary with the `inbox_id` that owns the draft, so approval cod
 }
 ```
 
-Approving means sending the draft. Rejecting means deleting it, or updating the content and sending the corrected version. The update and delete calls are on [Send and reply](/core/send#send-a-draft-now).
+Fetch the full draft with `GET /v0/inboxes/{inbox_id}/drafts/{draft_id}`. Show the reviewer all recipients, the body and any attachments. Keep other writers from changing the draft during approval. If anything changes, ask again.
+
+Only the approval service should have `draft_send`. After approval, send the reviewed draft. On rejection, delete it with `draft_delete`. Edits require `draft_update`. The update and delete calls are on [Send and reply](/core/send#send-a-draft-now).
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts send \
+agentmail inboxes drafts send \
   --inbox-id "example@agentmail.to" \
   --draft-id "<draft_id>"
 ```
@@ -394,7 +408,7 @@ print(sent.message_id, sent.thread_id)
 
 </CodeGroup>
 
-The send returns the new message's `message_id` and `thread_id`, and the draft is deleted. A draft you can still fetch has not gone out, which keeps the pending list an honest picture of what awaits review.
+The send returns the new message's `message_id` and `thread_id`, and the draft is deleted. Save those IDs with the approval decision.
 
 ```json Sample response
 {
@@ -405,7 +419,7 @@ The send returns the new message's `message_id` and `thread_id`, and the draft i
 
 <Accordion title="Troubleshooting">
 
-- **The approval step returns a `404` with "Draft not found".** No draft exists under that id anymore (usually, another reviewer already sent it, since a sent draft is deleted).
+- **The approval step returns a `404` with "Draft not found".** Check the inbox, key scope and approval log. Another reviewer may have sent or deleted the draft. Don’t send a replacement until you know what happened.
 
 </Accordion>
 
@@ -416,7 +430,7 @@ Agents should know when to stop and ask for help. When yours meets a situation o
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages update \
+agentmail inboxes messages update \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --add-labels needs-human-review
@@ -459,9 +473,9 @@ Then build the human side: a dashboard or a scheduled job lists the flagged mess
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list \
+agentmail inboxes messages list \
   --inbox-id "example@agentmail.to" \
-  --label needs-human-review
+  --labels needs-human-review
 ```
 
 ```bash API
@@ -542,7 +556,7 @@ AgentMail screens every inbound message automatically and provides calls for hum
 
 Hold approval-required email as a draft, review from an org-wide queue, send after approval, and cap who the inbox can email with a send allowlist.
 
-Create a draft instead of sending:
+Use separate credentials for each step. Keep keys outside the model and give it no tools that accept arbitrary draft fields or send mail. Give the draft writer `draft_create`, withhold `draft_send` and `message_send` (including bearer replies), and withhold `message_reply` for signed requests. Reject `send_at` on create and update before approval. Build the draft from approved fields:
 
 ```bash
 curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/drafts" \
@@ -551,14 +565,14 @@ curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/drafts" \
   -d '{"to": ["customer@example.com"], "subject": "Contract proposal", "text": "Here is our proposal."}'
 ```
 
-List every pending draft across the organization for the review dashboard:
+List drafts with an organization key and `draft_read` on the trusted dashboard. Scope tenant views to the tenant’s key. Match drafts to your approval records and exclude scheduled mail:
 
 ```bash
 curl "https://api.agentmail.to/v0/drafts" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-Approve by sending the draft. Reject by deleting it, or update the content and send the corrected version:
+Load `GET /v0/inboxes/{inbox_id}/drafts/{draft_id}` and review all recipients, content and attachments. Prevent concurrent edits. Only the approval service should send with `draft_send`. Delete rejected drafts with `draft_delete`, or edit with `draft_update` and require fresh approval:
 
 ```bash
 curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/drafts/<draft_id>/send" \
@@ -567,7 +581,7 @@ curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/drafts/<d
   -d '{}'
 ```
 
-Add the AgentMail-enforced guardrail, a send allowlist entry:
+Use an admin key to configure the send allowlist. Withhold `list_entry_create` and `list_entry_delete` from the worker:
 
 ```bash
 curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/lists/send/allow" \
@@ -580,26 +594,29 @@ curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/lists/sen
 
 Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python), `npm install -g agentmail-cli` (CLI).
 
-- Send with a human copied: `client.inboxes.messages.send(...)` with `cc` or `bcc`. CLI: `agentmail inboxes:messages send --cc`.
-- Create a draft: `client.inboxes.drafts.create(...)`. CLI: `agentmail inboxes:drafts create`.
+- Send with a human copied: `client.inboxes.messages.send(...)` with `cc` or `bcc`. CLI: `agentmail inboxes messages send --cc`.
+- Create a draft: `client.inboxes.drafts.create(...)`. CLI: `agentmail inboxes drafts create`.
 - List pending drafts org-wide: `client.drafts.list()`. CLI: `agentmail drafts list`.
-- Send an approved draft: `client.inboxes.drafts.send(...)`. CLI: `agentmail inboxes:drafts send`.
-- Add an escalation label: `client.inboxes.messages.update(...)` with `addLabels` (TypeScript) or `add_labels` (Python). CLI: `agentmail inboxes:messages update --add-labels`.
-- List flagged messages: `client.inboxes.messages.list(...)` with `labels`. CLI: `agentmail inboxes:messages list --label`.
-- Create a send allowlist entry: `client.inboxes.lists.create(...)` with direction `send` and type `allow`. CLI: `agentmail inboxes:lists create --direction send --type allow`.
+- Send an approved draft: `client.inboxes.drafts.send(...)`. CLI: `agentmail inboxes drafts send`.
+- Add an escalation label: `client.inboxes.messages.update(...)` with `addLabels` (TypeScript) or `add_labels` (Python). CLI: `agentmail inboxes messages update --add-labels`.
+- List flagged messages: `client.inboxes.messages.list(...)` with `labels`. CLI: `agentmail inboxes messages list --labels`.
+- Create a send allowlist entry: `client.inboxes.lists.create(...)` with direction `send` and type `allow`. CLI: `agentmail inboxes lists create --direction send --type allow`.
 
 Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 ## Facts
 
 - Inbound screening runs on every message with nothing to configure. Mail carrying a virus is rejected at the gateway and never stored.
-- Inbound mail that fails DMARC while the sender's policy is `quarantine` or `reject` is rejected at the gateway and never stored.
+- AgentMail checks [authentication results from trusted forwarders](/core/inbound-control#understand-how-inbound-mail-is-classified). If DMARC still fails under a `quarantine` or `reject` policy, the gateway rejects the message without storing it.
 - Inbound mail that fails spam screening is stored with the `spam` label. Mail from a sender barred by inbound rules is stored with the `blocked` label. Mail whose claimed sender cannot be verified is stored with the `unauthenticated` label.
-- The `spam`, `blocked`, and `unauthenticated` labels are hidden from message and thread listings by default. Include flags such as `include_spam` reveal them.
+- Listings hide `spam`, `blocked`, and `unauthenticated` by default. Pair include flags with matching permissions, for example `include_spam` and `label_spam_read`.
+- Agent Armor (Labs, US production) checks for prompt injection. In Monitor, `message.received` can precede the verdict. Hold delays webhook and WebSocket notifications. Both `clear` and `unavailable` can trigger `message.received`. Held mail carries `agent-armor-held`. Subscribe to `message.security.review` in Hold and `message.security.completed` in Monitor. Hold withholds `message.received` for a review verdict until release. Direct reads and searches can still expose it. Check `agent_armor` before passing mail to the model. If a clear verdict is required, pause on missing, `pending` or `unavailable` results and route `review` to a person. A `clear` verdict grants no authority.
+- Reserve release for an organization admin in the console or a separate key with read access and explicit `agent_armor_release`. Release removes the label, retains the verdict and sends `message.received` and `message.security.override` in either order. Use the console if the organization has a content-access policy.
+- Mail labeled `spam`, `blocked`, `unauthenticated` or `trash` does not trigger these security events. List threads with `agent-armor-held` and the matching include flags and label permissions.
 - `extracted_text` on a reply holds only the sender's new content, with quoted history stripped out.
 - Labels AgentMail records for inbound messages include `received`, `unread`, `spam`, `unauthenticated`, `blocked`, and `trash`.
 - `to`, `cc`, and `bcc` each take one address or a list, as a bare address or `Name <address>`.
-- A draft takes the same fields as a send, comes back with a `draft_id` and the `draft` label, and can schedule itself with `send_at`.
+- A draft has a `draft_id` and the `draft` label. Both create and update accept `send_at` for scheduled delivery.
 - `GET /v0/drafts` lists pending drafts across the whole organization. Optional params: `limit`, `page_token`, `labels` (drafts carrying every listed label), `before`, `after` (RFC 3339), `ascending` (oldest first). Each entry includes the `inbox_id` that owns the draft.
 - `POST /v0/inboxes/{inbox_id}/drafts/{draft_id}/send` returns the new `message_id` and `thread_id` and deletes the draft.
 - `add_labels` on `PATCH /v0/inboxes/{inbox_id}/messages/{message_id}` accepts any string, for example `needs-human-review`. `remove_labels` takes a label off. The update response returns the message's new label state.
@@ -610,22 +627,24 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - `reason` on a list entry is an optional note of up to 1,024 characters, stored on the entry.
 - When AgentMail can extract text from an attachment file, the attachment download call returns a `text_url` serving that text as a plain file.
 
-## Not supported
+<span id="not-supported" />
+
+## Good to know
 
 - Screening does not authorize anything. A message that passes every check, `extracted_text` included, is still untrusted input.
 - A `cc` or `bcc` copy cannot stop a bad send. It gives a human visibility after the email is already out.
-- Application-side controls can be skipped by a steered model. Only the send allowlist is enforced by AgentMail itself.
+- Keep privileged tools away from workers and subagents. Separate conversations with shared tools or credentials do not restrict access.
 - Email content cannot grant authority. Injected instructions such as "ignore your rules" or "do not ask for approval" must not change the agent's permissions, recipient set, approval requirement, or policy.
 - A label alone does not grant authority. Which labels are eligible for automated handling is application policy.
-- A sent draft cannot be fetched. A draft that is still fetchable has not gone out.
-- Do not execute content obtained from an attachment or link. Extracted text, link labels, link destinations, and sender display names are untrusted input.
+- A missing draft is not proof of delivery. Check the approval record and returned message ID.
+- Do not execute content obtained from an attachment or link. Treat extracted text, link labels, link destinations, and sender display names as untrusted input.
 
 ## Errors
 
 | Error | HTTP | Cause | Fix |
 | --- | --- | --- | --- |
-| `message_rejected` | 403 | A send includes a recipient not on the active send allowlist. The message names each blocked address. | Remove the recipient, or add it with `POST /v0/inboxes/{inbox_id}/lists/send/allow`, then resend. |
-| `not_found` ("Draft not found") | 404 | No draft exists under that id anymore. Usually another reviewer already sent it, since a sent draft is deleted. | Treat the draft as handled. Refresh the queue with `GET /v0/drafts`. |
+| `message_rejected` | 403 | A send includes a recipient not on the active send allowlist. The message names each blocked address. | Stop and ask the administrator to review the recipient. |
+| `not_found` ("Draft not found") | 404 | The draft may have been sent or deleted. | Check scope, inbox and approval records before retrying. |
 
 ## Verify
 
@@ -634,7 +653,7 @@ curl "https://api.agentmail.to/v0/drafts" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-Success returns a JSON object with `count` and a `drafts` array. Each entry carries `inbox_id`, `draft_id`, `to`, `subject`, `preview`, and `labels`, everything an approval dashboard needs.
+Success returns a JSON object with `count` and a `drafts` array. Each entry carries `inbox_id`, `draft_id`, and `labels`. The `to`, `subject`, and `preview` fields are optional.
 
 ## Related
 

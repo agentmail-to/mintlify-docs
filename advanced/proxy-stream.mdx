@@ -1,0 +1,102 @@
+---
+title: "Stream with a stored credential"
+description: "Use another service’s API without giving your agent the service’s secret key."
+---
+
+AgentMail can forward a request to another service, add its stored key and stream the response back as it arrives. For example, your application can display the start of a model’s answer while the model generates the rest.
+
+## Choose the destination
+
+Your server authenticates to AgentMail with an AgentMail API key. The proxy uses a separate key for the service you’re calling. Keep both out of the browser.
+
+For a provider whose API starts at `https://api.example.com/v1`, ask an administrator to [store a credential](/api-reference/credentials/create) of type `api_key`. Set `origin` to `https://api.example.com` and use `auth` to specify where the provider expects its key.
+
+Save the returned `credential_id`. Give your application `credential_use` within that credential’s scope. Leave retrieval and administration with the administrator. Set the allowed host and paths in your application so email content can’t change the destination.
+
+## Change the base URL
+
+The provider’s client library builds requests by adding a path to its base URL. For a US organization credential, set the base URL to `https://api.agentmail.to/v0/credentials/{credential_id}/proxy/stream/v1`. Substitute the saved ID and keep the provider’s `/v1` prefix.
+
+For an inbox or pod credential, insert `/inboxes/{inbox_id}` or `/pods/{pod_id}` after `/v0`. A pod groups inboxes for one customer. Use the ID of the inbox or pod where the credential is stored.
+
+Configure the library to send `Authorization: Bearer <AgentMail API key>` to AgentMail. A request for `/models` now reaches `https://api.example.com/v1/models`. For a streaming response, enable streaming in the provider’s request.
+
+## Test the connection
+
+For a provider that supports `GET /v1/models`, try a read before streaming a model answer. This contacts the service you configured. Set `AGENTMAIL_API_KEY` and `AGENTMAIL_CREDENTIAL_ID` on your server. The examples show the HTTP status and whether AgentMail forwarded the request, without printing the provider’s response body.
+
+<CodeGroup>
+
+```bash API
+# curl 7.84+ and jq
+set -euo pipefail
+id=$(jq -nr --arg id "${AGENTMAIL_CREDENTIAL_ID:?}" '$id | @uri')
+curl -fsS "https://api.agentmail.to/v0/credentials/$id/proxy/stream/v1/models" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" -o /dev/null \
+  -w '%{http_code} %header{x-agentmail-proxied}\n'
+```
+
+```typescript TypeScript (HTTP)
+import { env } from "node:process";
+
+const key = env.AGENTMAIL_API_KEY;
+const id = env.AGENTMAIL_CREDENTIAL_ID;
+if (!key || !id) throw new Error("Missing key or credential ID");
+const base = "https://api.agentmail.to/v0/credentials/" + encodeURIComponent(id);
+const response = await fetch(base + "/proxy/stream/v1/models", {
+  headers: { Authorization: "Bearer " + key },
+});
+console.log(response.status, response.headers.get("x-agentmail-proxied"));
+await response.body?.cancel();
+if (!response.ok) throw new Error(String(response.status));
+```
+
+```python Python (HTTP)
+# Python 3.12 with httpx
+import os
+from urllib.parse import quote
+import httpx
+
+credential = quote(os.environ["AGENTMAIL_CREDENTIAL_ID"], safe="")
+with httpx.stream(
+    "GET", f"https://api.agentmail.to/v0/credentials/{credential}/proxy/stream/v1/models",
+    headers={"Authorization": "Bearer " + os.environ["AGENTMAIL_API_KEY"]},
+) as response:
+    print(response.status_code, response.headers.get("x-agentmail-proxied"))
+    response.raise_for_status()
+```
+
+```go Go (HTTP)
+package main
+
+import (
+    "fmt"
+    "net/http"
+    "net/url"
+    "os"
+    "time"
+)
+
+func main() {
+    id := url.PathEscape(os.Getenv("AGENTMAIL_CREDENTIAL_ID"))
+    if id == "" { panic("Missing credential ID") }
+    endpoint := "https://api.agentmail.to/v0/credentials/" + id + "/proxy/stream/v1/models"
+    req, err := http.NewRequest("GET", endpoint, nil)
+    if err != nil { panic(err) }
+    req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+    client := http.Client{Timeout: 20 * time.Second}
+    res, err := client.Do(req)
+    if err != nil { panic(err) }
+    defer res.Body.Close()
+    fmt.Println(res.StatusCode, res.Header.Get("x-agentmail-proxied"))
+    if res.StatusCode/100 != 2 { panic(res.Status) }
+}
+```
+
+</CodeGroup>
+
+## Diagnose a partial answer
+
+The response header `x-agentmail-proxied: true` means the status came from the provider. Without it, inspect the AgentMail error and check your key, its scope and the credential ID.
+
+A stream can stop after your server receives `200`. Wait for the provider’s end-of-stream signal before saving a complete answer. For a single JSON response, use the [buffered proxy](/api-reference/credentials/proxy) at `POST https://api.agentmail.to/v0/credentials/{credential_id}/proxy`.

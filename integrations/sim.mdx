@@ -1,7 +1,7 @@
 ---
 title: "Send & Receive Emails with Sim"
 sidebarTitle: "Sim"
-description: Use the AgentMail block directly on sim.ai to send and receive emails
+description: "Run a Sim workflow whenever an email arrives in your agent's inbox."
 icon: "/images/logos/sim.png"
 ---
 
@@ -9,7 +9,7 @@ icon: "/images/logos/sim.png"
 
 
 <img src="/images/banners/integration-sim.svg" alt="" noZoom />
-[Sim](https://sim.ai) is a visual workspace for building AI agent workflows, block by block on a canvas. AgentMail is built in as a block: give it your API key and pick an operation. You will build a workflow that sends email from its own inbox, reads what comes back, and runs on its own when a new email arrives.
+Your [Sim](https://sim.ai) workflow can send a message from an AgentMail inbox and pass the reply to an agent. Sim has a built-in AgentMail block for reading and sending mail. To start a run as soon as mail arrives, set up a webhook, a notification AgentMail sends to Sim.
 
 ## 0. Prerequisites
 
@@ -74,12 +74,12 @@ Add an AgentMail block named `FetchEmails` and run it. Your email should be the 
 | Inbox ID | `{{AGENTMAIL_INBOX_ID}}` |
 | Limit | `10` |
 
-Each item carries a short `preview` of the body and the `messageId` you need to read the rest. To process full bodies, loop over the list:
+Each item can include a short `preview` of the body and the `messageId` you need to read the rest. To process full bodies, loop over the list:
 
 1. Add a **Loop** block set to **ForEach**, with **Collection** set to `<FetchEmails.messages>`.
 2. Inside the loop, add an AgentMail block with Operation set to Get Message, the same Inbox ID, and Message ID set to `<loop.currentItem.messageId>`.
 
-Get Message returns each message's full `text` and `html`, which is what you feed an Agent block. When the list is empty, the loop body is skipped and the workflow continues. To run all of this on a timer, for a morning digest for example, swap the Start trigger for a **Schedule** trigger and deploy the workflow. The schedule only runs once the workflow is deployed.
+Get Message returns the available `text` or `html`, which is what you feed an Agent block. When the list is empty, the loop body is skipped and the workflow continues. To run all of this on a timer, for a morning digest for example, swap the Start trigger for a **Schedule** trigger and deploy the workflow. The schedule only runs once the workflow is deployed.
 
 ## 4. Trigger a workflow when email arrives
 
@@ -95,14 +95,14 @@ flowchart LR
 In Sim:
 
 1. Add the **Webhook** trigger as the workflow's entry point.
-2. Turn on **Require Authentication** and set a token, so only AgentMail can start the workflow.
+2. Turn on **Require Authentication** and set a token, so callers must present it to start the workflow.
 3. Deploy the workflow. The webhook URL only accepts requests once the workflow is deployed.
 4. Copy the webhook URL Sim generated.
 
-Then register that URL with AgentMail. The `headers` map carries your Sim token, and AgentMail sends those headers with every delivery:
+Then register that URL with AgentMail. AgentMail sends the Sim trigger token in the `Authorization` header on each delivery. This token lets Sim check access. To verify the signed body, use [Svix verification](/advanced/webhooks#verify-the-signature-on-every-delivery) on the original bytes with the webhook signing secret. Keep the token, registration response and payload out of logs.
 
 ```bash
-curl -X POST "https://api.agentmail.to/v0/webhooks" \
+webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -110,7 +110,7 @@ curl -X POST "https://api.agentmail.to/v0/webhooks" \
     "event_types": ["message.received"],
     "inbox_ids": ["faircost773@agentmail.to"],
     "headers": { "Authorization": "Bearer <your Sim trigger token>" }
-  }'
+  }')
 ```
 
 If you left Require Authentication off, drop `headers`. Omit `inbox_ids` and the workflow runs for received mail across all your inboxes. One webhook watches at most 10 inboxes.
@@ -122,16 +122,18 @@ If you left Require Authentication off, drop `headers`. Omit `inbox_ids` and the
   "url": "<your Sim webhook URL>",
   "event_types": ["message.received"],
   "inbox_ids": ["faircost773@agentmail.to"],
-  "secret": "whsec_1a2b...c6d",
+  "secret": "whsec_REDACTED",
   "enabled": true,
   "created_at": "2026-08-25T09:00:00Z",
   "updated_at": "2026-08-25T09:00:00Z"
 }
 ```
 
-Save the `webhook_id`. You need it to update or delete this subscription later.
+Save the `webhook_id` from `webhook_json`. Use it to [retrieve the signing secret](/api-reference/webhooks/get), update the webhook or delete it. The list leaves out the secret.
 
-Send an email to the inbox from your everyday account. The run appears in Sim's **Logs**, and the event payload is available to the blocks after the trigger by field name. The delivery carries the received message and its thread, so the subject reads as `<webhook.message.subject>` and the body as `<webhook.message.text>`. Wire a Reply to Message block with Inbox ID `<webhook.message.inbox_id>` and Message ID `<webhook.message.message_id>`, and the workflow answers in the original thread. Payload shapes, delivery retries, and signature verification are covered in [Webhooks](/advanced/webhooks).
+If you lose the Sim trigger token, rotate it. AgentMail can show you custom header names, but it can’t return the values.
+
+Send an email to the inbox from your everyday account. The run appears in Sim's **Logs**, and the event payload is available to the blocks after the trigger by field name. The delivery carries the received message and its thread, so the subject reads as `<webhook.message.subject>` and plain text as `<webhook.message.text>`. For HTML-only mail, check `<webhook.message.html>`. If both are absent, use **Get Message** with the inbox and message IDs. Wire a Reply to Message block with Inbox ID `<webhook.message.inbox_id>` and Message ID `<webhook.message.message_id>`, and the workflow answers in the original thread. Payload shapes, delivery retries, and signature verification are covered in [Webhooks](/advanced/webhooks).
 
 ## 5. Operations reference
 
@@ -144,8 +146,8 @@ The walkthrough used five operations. The block covers the full AgentMail surfac
 | Send Message | Start a new conversation from an inbox. Returns the `messageId` and `threadId` later blocks follow up in. |
 | Reply to Message | Answer a message in its thread. Set `replyAll` to include everyone on the original. |
 | Forward Message | Pass a message on to new recipients, with optional text prepended. |
-| List Messages | Page through an inbox's messages. Each item carries a `preview` of the body. |
-| Get Message | Read one message's full `text` and `html`. |
+| List Messages | Page through an inbox's messages. Items may include a body preview. |
+| Get Message | Read the available text or HTML. |
 | Update Message | Add or remove labels on one message, to mark it processed or route it. |
 
 ### Threads
@@ -195,7 +197,7 @@ The walkthrough used five operations. The block covers the full AgentMail surfac
 
 # Build a Sim workflow on the AgentMail block
 
-Sim has AgentMail built in as a canvas block: give it an API key and pick an operation. Use this to send, read, and answer email from a workflow's own inbox, including runs triggered the moment an email arrives.
+Start a Sim workflow when mail arrives, then read the message and reply from the same inbox. Sim's built-in AgentMail block takes an API key and an operation. A webhook from AgentMail triggers the workflow.
 
 ## Do this
 
@@ -208,7 +210,7 @@ Sim has AgentMail built in as a canvas block: give it an API key and pick an ope
 To run the workflow when email arrives, add a Webhook trigger as the entry point, turn on Require Authentication and set a token, deploy the workflow, copy the webhook URL Sim generates, then register it with AgentMail:
 
 ```bash
-curl -X POST "https://api.agentmail.to/v0/webhooks" \
+webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -216,7 +218,7 @@ curl -X POST "https://api.agentmail.to/v0/webhooks" \
     "event_types": ["message.received"],
     "inbox_ids": ["faircost773@agentmail.to"],
     "headers": { "Authorization": "Bearer <your Sim trigger token>" }
-  }'
+  }')
 ```
 
 ## Facts
@@ -229,19 +231,24 @@ curl -X POST "https://api.agentmail.to/v0/webhooks" \
 - Inbox operations: `Create Inbox`, `List Inboxes`, `Get Inbox`, `Update Inbox` (display name), `Delete Inbox`.
 - Draft operations: `Create Draft` (set `sendAt` to schedule the send), `List Drafts`, `Get Draft` (check `sendStatus`), `Update Draft`, `Send Draft`, `Delete Draft`.
 - To, CC, and BCC each take a comma-separated string when there is more than one recipient.
-- `List Messages` returns messages newest first. Each item carries a body `preview` and the `messageId`. `Get Message` returns the full `text` and `html`.
+- `List Messages` returns messages newest first. Each item has a `messageId` and may have a `preview`. `Get Message` returns the available `text` or `html`.
 - `Create Inbox` output shows the new inbox's `inboxId` and its `email` address. An empty Username lets AgentMail generate one, and Display Name is optional.
 - A sent email typically arrives in about two seconds.
 - Webhook registration endpoint: `POST https://api.agentmail.to/v0/webhooks` with `Authorization: Bearer` auth. AgentMail sends the registration's `headers` map with every delivery. Omit `inbox_ids` and the workflow runs for received mail across all inboxes. One webhook watches at most 10 inboxes.
-- The registration response includes `webhook_id` (needed to update or delete the subscription), `secret`, and `enabled`.
-- The webhook delivery carries the received message and its thread. Blocks after the trigger read fields by name: `<webhook.message.subject>`, `<webhook.message.text>`, `<webhook.message.inbox_id>`, `<webhook.message.message_id>`.
+- Save `webhook_id` to manage the subscription. Only create and get by ID return the signing `secret`. List responses leave it out. The Sim trigger token is a write-only custom header value. Verify Svix signatures on the raw body and keep credentials and mail out of logs.
+- The event includes the message and thread. Subject and text are optional. Check `html` for HTML-only mail or use `Get Message` if the body is absent. Blocks after the trigger read fields by name: `<webhook.message.subject>`, `<webhook.message.text>`, `<webhook.message.inbox_id>`, `<webhook.message.message_id>`.
 - A `Reply to Message` block with Inbox ID `<webhook.message.inbox_id>` and Message ID `<webhook.message.message_id>` answers in the original thread.
 - Full parameter tables for every operation: Sim's AgentMail block reference at `https://docs.sim.ai/integrations/agentmail`.
 
-## Not supported
+<span id="not-supported" />
 
-- A Schedule trigger does not run until the workflow is deployed.
-- The Sim webhook URL does not accept requests until the workflow is deployed.
+## Requirements
+
+- Deploy the workflow before you rely on a Schedule trigger. A Schedule trigger does not run until the workflow is deployed.
+- Deploy the workflow before you send requests to the Sim webhook URL. The URL does not accept requests until the workflow is deployed.
+
+## Good to know
+
 - An empty `List Messages` result does not fail the workflow. The ForEach loop body is skipped and the run continues.
 - If Require Authentication is off on the Sim trigger, drop the `headers` map from the registration call.
 

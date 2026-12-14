@@ -1,0 +1,245 @@
+---
+title: "Agent Armor (Labs)"
+description: "Flag suspicious email for human review before your agent acts on it."
+---
+
+Agent Armor scans incoming mail for **prompt injection**, an attempt to change your agent’s behavior through instructions in a message. It can flag a request to ignore your rules or change a payment address.
+
+## Choose when to notify your agent
+
+An organization admin can enable Agent Armor in **Labs** in the US [Console](https://console.agentmail.to). Choose Monitor to receive mail notifications immediately or Hold to wait for a scan.
+
+If you use a webhook, AgentMail sends notifications to your server as HTTP requests. The notification for a new message is `message.received`.
+
+## Monitor mode
+
+Your agent can receive `message.received` while the scan is still running. Subscribe to `message.security.completed` for completed scans. You can also check the message directly. Set `AGENTMAIL_API_KEY` to a key with `message_read` and supply the original IDs in `AGENTMAIL_INBOX_ID` and `AGENTMAIL_MESSAGE_ID`.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+agentmail inboxes messages get --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --message-id "$AGENTMAIL_MESSAGE_ID" |
+  jq -r '.agent_armor | {status, verdict}'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+message=$(jq -nr --arg id "$AGENTMAIL_MESSAGE_ID" '$id | @uri')
+curl -fsS "https://api.agentmail.to/v0/inboxes/$inbox/messages/$message" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" |
+  jq -r '.agent_armor | {status, verdict}'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+const message = process.env.AGENTMAIL_MESSAGE_ID;
+if (!inbox || !message) throw new Error("Missing input");
+const client = new AgentMailClient();
+const msg = await client.inboxes.messages.get(inbox, message);
+const scan = msg.agentArmor;
+console.log(scan?.status, scan?.status === "complete" ? scan.verdict : null);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+message = os.environ["AGENTMAIL_MESSAGE_ID"]
+client = AgentMail()
+msg = client.inboxes.messages.get(inbox, message)
+scan = msg.agent_armor
+print(scan.status if scan else None, getattr(scan, "verdict", None))
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	message := os.Getenv("AGENTMAIL_MESSAGE_ID")
+	if inbox == "" || message == "" {
+		panic("Missing input")
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/messages/" + url.PathEscape(message)
+	req, err := http.NewRequest("GET", endpoint, nil)
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Scan struct{ Status, Verdict string } `json:"agent_armor"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	fmt.Println(result.Scan.Status, result.Scan.Verdict)
+}
+```
+
+</CodeGroup>
+
+Check the scan status before using its verdict. If the result is still pending, read the message again later.
+
+| Scan result | What to do |
+| --- | --- |
+| Missing or `pending` | Defer sensitive work and check again later. |
+| `complete` with `verdict: clear` | Apply your normal sender and tool checks. |
+| `complete` with `verdict: review` | Show the message and the reason to a reviewer. |
+| `unavailable` | Check `unavailable_reason` and require review. Oversized content can prevent a scan. |
+
+Keep [approval checks](/advanced/safety) in place. A clear scan can’t authorize a payment or account change.
+
+## Hold mode
+
+If your agent starts work as soon as it receives `message.received`, choose Hold to delay that notification. A clear or unavailable scan can still trigger it. For a review verdict, AgentMail holds `message.received` until release and can send `message.security.review` instead. For the support request, that lets you route the quoted instructions to a reviewer first.
+
+The event schemas exclude messages labeled `spam`, `blocked`, `unauthenticated` or `trash` from `message.security.completed`, `message.security.review` and `message.security.override`. To find held mail in those categories, list threads with `agent-armor-held` and the matching [include flags and label permissions](/core/receive#choose-which-messages-you-list).
+
+**Hold controls notifications.** The documented delay applies to webhooks and WebSockets. An application with read access can still find held mail through direct reads, search or an IMAP mail client. Other label restrictions still apply. Check the scan result in those paths too. A held message carries the `agent-armor-held` label, but the label can lag behind the scan. Switching modes doesn't release a message that's already held.
+
+## Release after review
+
+After reviewing the message, an admin can choose **Release** in Console. This allows the arrival notification through and keeps the original verdict.
+
+For an API release, use a separate [reviewer key](/advanced/permissions#agent-armor) with message read access and explicit `agent_armor_release` permission. A key can grant only permissions it holds. Issue the reviewer key from a key that already has `agent_armor_release`. Otherwise the create fails with `403` "Requested permissions exceed those of the authenticated API key". **Release lets the agent act on the message.** After approval, confirm both IDs, set `AGENTMAIL_API_KEY` to the reviewer key and supply a brief, non-sensitive `AGENTMAIL_REVIEW_REASON`. Run this example separately from the status check.
+
+<CodeGroup>
+
+```bash CLI
+# Bash + jq, agentmail-cli 1.10.3
+set -euo pipefail
+body=$(jq -n --arg reason "${AGENTMAIL_REVIEW_REASON:?}" '{"reason":$reason}')
+agentmail inboxes messages release-agent-armor-message --format raw \
+  --inbox-id "$AGENTMAIL_INBOX_ID" --message-id "$AGENTMAIL_MESSAGE_ID" --json "$body" |
+  jq -r '.manual_override.override_id'
+```
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+message=$(jq -nr --arg id "$AGENTMAIL_MESSAGE_ID" '$id | @uri')
+body=$(jq -n --arg reason "${AGENTMAIL_REVIEW_REASON:?}" '{"reason":$reason}')
+curl -fsS -X POST "https://api.agentmail.to/v0/inboxes/$inbox/messages/$message/agent-armor/release" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body" |
+  jq -r '.manual_override.override_id'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.58
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+const message = process.env.AGENTMAIL_MESSAGE_ID;
+const reason = process.env.AGENTMAIL_REVIEW_REASON;
+if (!inbox || !message || !reason) throw new Error("Missing input");
+const client = new AgentMailClient();
+const release = await client.inboxes.messages.releaseAgentArmorMessage(
+  inbox, message, { reason },
+);
+console.log(release.manualOverride.overrideId);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.30
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+message = os.environ["AGENTMAIL_MESSAGE_ID"]
+reason = os.environ["AGENTMAIL_REVIEW_REASON"]
+if not reason:
+    raise ValueError("Missing input")
+client = AgentMail()
+release = client.inboxes.messages.release_agent_armor_message(
+    inbox, message, reason=reason,
+)
+print(release.manual_override.override_id)
+```
+
+```go Go (HTTP)
+package main
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+)
+
+func main() {
+	inbox := os.Getenv("AGENTMAIL_INBOX_ID")
+	message := os.Getenv("AGENTMAIL_MESSAGE_ID")
+	reason := os.Getenv("AGENTMAIL_REVIEW_REASON")
+	if inbox == "" || message == "" || reason == "" {
+		panic("Missing input")
+	}
+	input, err := json.Marshal(map[string]interface{}{"reason": reason})
+	if err != nil {
+		panic(err)
+	}
+	endpoint := "https://api.agentmail.to/v0/inboxes/" + url.PathEscape(inbox) + "/messages/" + url.PathEscape(message) + "/agent-armor/release"
+	req, err := http.NewRequest("POST", endpoint, strings.NewReader(string(input)))
+	if err != nil {
+		panic(err)
+	}
+	req.Header.Set("Authorization", "Bearer "+os.Getenv("AGENTMAIL_API_KEY"))
+	req.Header.Set("Content-Type", "application/json")
+	client := http.Client{Timeout: 20 * time.Second}
+	res, err := client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer res.Body.Close()
+	if res.StatusCode/100 != 2 {
+		panic(res.Status)
+	}
+	var result struct {
+		Release struct {
+			ID string `json:"override_id"`
+		} `json:"manual_override"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&result); err != nil {
+		panic(err)
+	}
+	fmt.Println(result.Release.ID)
+}
+```
+
+</CodeGroup>
+
+A successful release returns the override ID. To report a mistaken verdict without releasing the message, use `POST /v0/inboxes/{inbox_id}/messages/{message_id}/agent-armor/feedback` with `{"feedback":"incorrect_review"}`.
+
+If release returns a conflict, check whether someone already released the message. Both `message.received` and `message.security.override` can arrive in either order. Use the message ID to process it once.

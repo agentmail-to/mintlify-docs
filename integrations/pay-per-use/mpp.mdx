@@ -1,6 +1,6 @@
 ---
 title: MPP
-description: Pay for AgentMail per request from your agent's wallet, with no API key.
+description: "Create an inbox and watch for new mail using funds from a Tempo wallet."
 icon: "/images/logos/mpp.svg"
 ---
 
@@ -8,9 +8,9 @@ icon: "/images/logos/mpp.svg"
 
 
 <img src="/images/banners/integration-mpp.svg" alt="" noZoom />
-[MPP](https://mpp.dev) (Machine Payments Protocol) is an open standard from Stripe and Tempo that lets machines pay for HTTP requests. Over MPP, your agent buys each AgentMail call with a signed payment from its own wallet, so it needs no API key and no plan. If you have an API key, follow the [Quickstart](/quickstart) instead. If your agent's wallet is on a chain like Base or Solana, use [x402](/integrations/pay-per-use/x402).
+Your agent can get an `@agentmail.to` address without an API key or a plan. AgentMail accepts a signed payment from the agent's wallet for each request through the Machine Payments Protocol ([MPP](https://mpp.dev)), an open standard from Stripe and Tempo.
 
-On this page, your agent buys its own `@agentmail.to` inbox with its wallet and starts watching it for new email.
+If you have an API key, follow the [Quickstart](/quickstart) instead. If your agent's wallet is on a chain like Base or Solana, use [x402](/integrations/pay-per-use/x402).
 
 ## 0. Fund a Tempo account
 
@@ -29,7 +29,7 @@ A few dollars covers this walkthrough. The inbox you create in step 2 costs $2.0
 Install the AgentMail SDK, the MPP client, and viem:
 
 ```bash
-npm install agentmail mppx viem
+npm install agentmail@0.5.58 mppx@0.22.14 viem@2.58.13
 ```
 
 Put your private key in an environment variable, wrap it in an MPP client, and hand that client to the SDK. Then make a free call to check that the payment loop works end to end.
@@ -154,14 +154,14 @@ Free requests run the same challenge and credential loop with an `amount` of `0`
 
 # Pay for AgentMail per request over MPP
 
-MPP (Machine Payments Protocol) is an open standard from Stripe and Tempo that lets machines pay for HTTP requests. An agent whose wallet holds USDC.e on the Tempo blockchain buys each AgentMail call with a signed payment, so it needs no API key and no plan.
+Create an AgentMail inbox and watch for new messages without an API key or a plan. The agent signs a payment in USDC.e on Tempo for each request using the Machine Payments Protocol (MPP), an open standard from Stripe and Tempo.
 
 ## Do this
 
 Fund first: the agent needs Node.js, an EVM private key it controls, and a USDC.e balance on Tempo held by that key's address. Onramp with fiat through Tempo Wallet or bridge from another chain, per https://docs.tempo.xyz/guide/getting-funds. USDC bridged over Stargate appears on Tempo as USDC.e. A few dollars covers this path, the inbox create costs $2.00 and every other call here is free.
 
 ```bash
-npm install agentmail mppx viem
+npm install agentmail@0.5.58 mppx@0.22.14 viem@2.58.13
 export TEMPO_PRIVATE_KEY="0x..."
 ```
 
@@ -198,7 +198,7 @@ socket.sendSubscribe({ type: "subscribe", inboxIds: [inbox.inboxId] });
 ## SDK
 
 ```bash
-npm install agentmail mppx viem
+npm install agentmail@0.5.58 mppx@0.22.14 viem@2.58.13
 ```
 
 - Create the payer: `Mppx.create({ methods: [tempo({ account })] })` with an account from `privateKeyToAccount` in `viem/accounts`.
@@ -225,7 +225,7 @@ More SDK surface: `/integrations/sdks-and-cli`.
 ## Not supported
 
 - Wallets on chains like Base or Solana cannot pay over MPP. Use x402 instead: `/integrations/pay-per-use/x402`.
-- No API keys and no plans on the MPP hosts. An application that holds an AgentMail API key should follow `/quickstart` on the regular API instead.
+- The MPP hosts have no API keys and no plans. An application that holds an AgentMail API key should follow `/quickstart` on the regular API instead.
 - The direction is agent pays AgentMail. This page defines no flow where AgentMail pays the agent's wallet.
 - The paying client is TypeScript on Node.js. The page shows no client in any other language.
 

@@ -1,16 +1,16 @@
 ---
 title: "Send & Receive Emails with Grok"
 sidebarTitle: "Grok"
-description: Use the AgentMail connector directly on grok.com to send and receive emails
+description: "Give Grok an email inbox in the app or from the Grok Build command line."
 icon: "/images/logos/grok.svg"
 ---
 
 <Visibility for="humans">
 
 <img src="/images/banners/integration-grok.svg" alt="" noZoom />
-[Grok](https://grok.com) is xAI's assistant. Connect AgentMail and it gets an email inbox of its own to send, receive, and reply from, from the Grok app or the Grok Build CLI.
+You can ask [Grok](https://grok.com) to send a message from its own address and check for a reply. AgentMail provides the inbox. Sign in through the browser in the Grok app or use an API key in Grok Build.
 
-This page covers both surfaces:
+Choose where you want to use Grok.
 
 <Columns cols={2}>
   <Tile href="#grok-app" title="Grok app">
@@ -74,7 +74,7 @@ Pass the key as `Authorization: Bearer`. An `x-api-key` header starts an OAuth s
 grok mcp list
 ```
 
-`agentmail: https://mcp.agentmail.to/mcp` should appear, and `grok mcp doctor agentmail` runs a live handshake. To keep the config in version control, write it by hand and start a new `grok` session:
+`agentmail: https://mcp.agentmail.to/mcp` should appear, and `grok mcp doctor agentmail` runs a live handshake. You can also edit the file by hand and start a new `grok` session. The file below contains your API key, so keep it out of version control.
 
 ```toml title="~/.grok/config.toml"
 [mcp_servers.agentmail]
@@ -133,7 +133,7 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 ## SDK
 
 - Grok app: **Plugins > Connectors > New Connector > Custom**, name `AgentMail`, server URL `https://mcp.agentmail.to/mcp`. The app authenticates over OAuth (Sign in and Allow); no API key.
-- Grok Build: `grok mcp add --transport http agentmail https://mcp.agentmail.to/mcp --header "Authorization: Bearer $AGENTMAIL_API_KEY"`. Or write `~/.grok/config.toml` under `[mcp_servers.agentmail]` and start a new session.
+- Grok Build: `grok mcp add --transport http agentmail https://mcp.agentmail.to/mcp --header "Authorization: Bearer $AGENTMAIL_API_KEY"`. Or write `~/.grok/config.toml` under `[mcp_servers.agentmail]` and start a new session. Keep the file out of version control if it contains the key.
 
 ## Facts
 
@@ -146,7 +146,7 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 
 ## Not supported
 
-- Grok Build with an `x-api-key` header does not use the key. Pass the key as `Authorization: Bearer`.
+- Grok Build does not use a key sent in an `x-api-key` header. Pass the key as `Authorization: Bearer` instead.
 - The Grok app custom connector has no API-key field. It authenticates over OAuth.
 
 ## Errors

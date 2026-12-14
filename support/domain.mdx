@@ -1,0 +1,48 @@
+---
+title: "Sender pictures and DKIM keys"
+description: "Find out why a sender picture is missing or a scanner flagged your domain’s signing key."
+---
+
+AgentMail lets you choose the name beside your address. The receiving mail app controls the picture. To check a digital signature, the receiving mail system looks up a public key published for your domain.
+
+## Inbox profile pictures
+
+The inbox’s `display_name` changes the sender name. An image URL in metadata won’t set the picture.
+
+To associate a picture with an address you control, follow [Google’s existing-email signup instructions](https://support.google.com/accounts/answer/27441?hl=en). Verify the address privately and set **Profile picture** under **Personal info**. Your mail delivery settings stay the same.
+
+For a brand logo, review [Gmail's BIMI requirements](https://support.google.com/a/answer/10911320). BIMI lets a domain publish a logo for supporting mail providers. Neither approach guarantees the image appears in every mail app.
+
+## DKIM key size
+
+DomainKeys Identified Mail (DKIM) lets a receiving mail system check a digital signature on a message. The sending service signs with a private key. The receiver looks up the matching public key in DNS, the system that publishes records for a domain.
+
+If a scanner reports a 1024-bit key, open the headers of an existing test message from the support address. In `DKIM-Signature`, the `d=` value names the signing domain. The `s=` value is the selector, which identifies the key on that domain. For `s=mail` and `d=example.com`, the receiver looks for a text record (TXT) at `mail._domainkey.example.com`.
+
+Compare the public key in `p=` with the record shown in AgentMail Console. Join adjacent quoted chunks of the **same** TXT record first. Leave separate records alone. Check the receiver’s `Authentication-Results` header for the DKIM result.
+
+[RFC 8301, section 3.2](https://www.rfc-editor.org/rfc/rfc8301.html#section-3.2) requires at least 1024 bits for RSA signing and recommends at least 2048. A signature can verify and still fall short of your policy. Contact support before replacing a key. Changing the public key alone can break verification.
+
+## Add DNS records at your provider
+
+[Register the domain](/advanced/custom-domains#register-a-custom-domain) and open its DNS zone at the provider that hosts your records. Use the exact names and values AgentMail returns for your region. Some providers append the zone name, so check the final name against the one in Console.
+
+Mail exchange (MX) records route mail. SPF records specify which servers can send for a domain. Keep the feedback MX and SPF records on the mail subdomain AgentMail specifies. Preserve existing mail routes and check [Google Workspace routing](/advanced/google-workspace) if you share the domain. After saving, verify the records in Console.
+
+### Cloudflare
+
+Select the zone, then **DNS** > **Records** > **Add record**. Copy each type and value separately. For a tracking CNAME, the record that points the image host to AgentMail, choose **DNS only**. Check its public target before retrying verification.
+
+### GoDaddy
+
+Open **My Products**, choose **DNS** for the domain and add a record under **DNS Records**. Use a relative name where the zone is appended. For example, enter `mail.agents` for `mail.agents.example.com` in the `example.com` zone. Check the saved name for a repeated suffix.
+
+### Namecheap
+
+Under **Domain List** > **Manage** > **Advanced DNS**, add TXT records under **Host Records**. Review **Mail Settings** before choosing **Custom MX**. Switching can replace provider-managed records. Preserve required existing MX entries and their priorities.
+
+### Route 53
+
+Open **Hosted zones**, choose the public zone and select **Create record**. For MX, put the priority before the target. Keep values for the same MX name together.
+
+If Route 53 rejects a long DKIM key, put adjacent quoted strings on **one line** of a single TXT value. Keep each string within 255 bytes. A newline creates another value. Compare the joined result with the original before verifying.

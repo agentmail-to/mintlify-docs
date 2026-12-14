@@ -1,9 +1,11 @@
 ---
 title: "SDKs and CLI"
-description: "Install the CLI, TypeScript, or Python client, authenticate once, and look up any operation's exact call on each surface."
+description: "Create inboxes, send email and read replies from the command line, TypeScript or Python."
 ---
 
 <Visibility for="humans">
+
+You can create an inbox in a shell script and have your app answer mail sent to that address. AgentMail's command-line tool (CLI) and software libraries (SDKs) use the same API key. Compare the examples side by side to find the command or method you need.
 
 <Info>If you don't have an API key yet, follow the [Quickstart](/quickstart) first.</Info>
 
@@ -12,15 +14,15 @@ description: "Install the CLI, TypeScript, or Python client, authenticate once, 
 <CodeGroup>
 
 ```bash CLI - npm
-npm install -g agentmail-cli
+npm install -g agentmail-cli@1.10.3
 ```
 
 ```bash TypeScript
-npm install agentmail
+npm install agentmail@0.5.58
 ```
 
 ```bash Python
-pip install agentmail
+pip install agentmail==2.0.30
 ```
 
 ```bash CLI - Homebrew
@@ -37,14 +39,14 @@ The CLI prebuilt binaries for macOS, Linux, and Windows are on the [releases pag
 There is also a Go SDK ([agentmail-go](https://github.com/agentmail-to/agentmail-go)), installed with `go get github.com/agentmail-to/agentmail-go`. The examples on this page show the CLI, TypeScript, and Python.
 </Note>
 
-All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also pass it explicitly: `--api-key` on any CLI command, `apiKey` in the TypeScript constructor, `api_key` in the Python one. Make a first call to check that the key works. The SDK call here, `auth.me`, returns the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
+All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also set it another way: run `agentmail auth login` to store a key for the CLI, or pass `apiKey` in the TypeScript constructor and `api_key` in the Python one. Make a first call to check that the key works. The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
 
 <CodeGroup>
 
 ```bash CLI
 export AGENTMAIL_API_KEY="<API_KEY>"
 
-agentmail inboxes list
+agentmail auth me
 ```
 
 ```typescript TypeScript
@@ -68,7 +70,8 @@ The rest of this page is a reference, one section per resource area. Each operat
 <Accordion title="Troubleshooting">
 If the first call fails:
 
-- **`401`.** The key is missing or invalid.
+- **`401`.** No key was sent. Set `AGENTMAIL_API_KEY`.
+- **`403` `Forbidden`.** The key is invalid, revoked, or lacks permission.
 - **`404`.** The request URL is incorrect (usually, a base URL that already contains `/v0`, see [Client configuration](#client-configuration)).
 </Accordion>
 
@@ -78,12 +81,12 @@ If the first call fails:
 
 An inbox is an email address your agent owns. The [Quickstart](/quickstart) walks through creating your first one and using it.
 
-Create an inbox. Omit `username` and AgentMail generates the address:
+Create an inbox. Omit `username` and AgentMail generates the address. Use `--json` for create and update with CLI 1.10.3. Passing `--display-name` alone makes this version require `--signature.text` too.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes create --display-name "Support agent"
+agentmail inboxes create --json '{"display_name":"Support agent"}'
 ```
 
 ```typescript TypeScript
@@ -131,7 +134,7 @@ Update an inbox's `display_name`, the sender name recipients see ([details](/cor
 ```bash CLI
 agentmail inboxes update \
   --inbox-id "example@agentmail.to" \
-  --display-name "Acme Updates"
+  --json '{"display_name":"Acme Updates"}'
 ```
 
 ```typescript TypeScript
@@ -180,7 +183,7 @@ Send an email. It returns the new message's `message_id` and the `thread_id` of 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages send \
+agentmail inboxes messages send \
   --inbox-id "example@agentmail.to" \
   --to "you@example.com" \
   --subject "Your receipt" \
@@ -206,14 +209,14 @@ sent = client.inboxes.messages.send(
 
 </CodeGroup>
 
-List an inbox's messages, newest first with optional `labels` and time filters, then get one by id to read its full body:
+List an inbox's messages, newest first, with optional `labels` and time filters. A summary may lack a `preview`. Get a message by id to read its full body.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages list --inbox-id "example@agentmail.to"
+agentmail inboxes messages list --inbox-id "example@agentmail.to"
 
-agentmail inboxes:messages get \
+agentmail inboxes messages get \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>"
 ```
@@ -240,12 +243,12 @@ Reply to a message, or forward it to someone new with its attachments riding alo
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages reply \
+agentmail inboxes messages reply \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --text "Thanks, got your message."
 
-agentmail inboxes:messages forward \
+agentmail inboxes messages forward \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --to "teammate@example.com" \
@@ -288,7 +291,7 @@ Update a message's labels, the state an agent leaves on mail it has handled ([la
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages update \
+agentmail inboxes messages update \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --add-labels triaged \
@@ -318,7 +321,7 @@ Download an attachment. The call returns short-lived links to the file rather th
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:messages get-attachment \
+agentmail inboxes messages get-attachment \
   --inbox-id "example@agentmail.to" \
   --message-id "<message_id>" \
   --attachment-id "<attachment_id>"
@@ -351,7 +354,7 @@ List the threads in an inbox, one summary per conversation:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:threads list --inbox-id "example@agentmail.to"
+agentmail inboxes threads list --inbox-id "example@agentmail.to"
 ```
 
 ```typescript TypeScript
@@ -364,7 +367,7 @@ threads = client.inboxes.threads.list(inbox_id="example@agentmail.to")
 
 </CodeGroup>
 
-Read a whole thread by its `thread_id`, every message included, oldest first:
+Read the newest page of a thread by its `thread_id`. Messages are ordered oldest first within each page.
 
 <CodeGroup>
 
@@ -382,14 +385,16 @@ thread = client.threads.get(thread_id="<thread_id>")
 
 </CodeGroup>
 
-Search threads with free text, ranked by relevance across senders, recipients, subjects, and message bodies. The same search exists for messages as `inboxes:messages search` (`client.inboxes.messages.search`):
+To [read the whole thread](/core/conversations#read-a-whole-thread), pass `next_page_token` as `page_token` for each older page (`nextPageToken` and `pageToken` in TypeScript). Stop when there's no next token. Reverse the order of the pages to read from the beginning.
+
+Search threads with free text, ranked by relevance across senders, recipients, subjects, and message bodies. The same search exists for messages as `inboxes messages search` (`client.inboxes.messages.search`):
 
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:threads search \
+agentmail inboxes threads search \
   --inbox-id "example@agentmail.to" \
-  -q "refund"
+  --q "refund"
 ```
 
 ```typescript TypeScript
@@ -409,7 +414,7 @@ Drop the inbox to list or search across every inbox your key's scope covers, the
 ```bash CLI
 agentmail threads list
 
-agentmail threads search -q "refund"
+agentmail threads search --q "refund"
 ```
 
 ```typescript TypeScript
@@ -435,7 +440,7 @@ Create a draft. Give it a `send_at` time and AgentMail delivers it at that time,
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts create \
+agentmail inboxes drafts create \
   --inbox-id "example@agentmail.to" \
   --to "you@example.com" \
   --subject "Following up" \
@@ -471,7 +476,7 @@ List an inbox's drafts to see what is written or queued:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts list --inbox-id "example@agentmail.to"
+agentmail inboxes drafts list --inbox-id "example@agentmail.to"
 ```
 
 ```typescript TypeScript
@@ -489,7 +494,7 @@ Send a draft immediately, the approval step when a human reviews what an agent w
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts send \
+agentmail inboxes drafts send \
   --inbox-id "example@agentmail.to" \
   --draft-id "<draft_id>"
 ```
@@ -516,7 +521,7 @@ Delete a draft, which also cancels a scheduled send:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:drafts delete \
+agentmail inboxes drafts delete \
   --inbox-id "example@agentmail.to" \
   --draft-id "<draft_id>"
 ```
@@ -536,18 +541,18 @@ client.inboxes.drafts.delete(
 
 ### Webhooks
 
-A webhook pushes signed events to your HTTPS endpoint the moment mail arrives, bounces, or gets opened. The event catalog, payloads, and delivery contract are on [Webhooks](/advanced/webhooks).
+A webhook pushes signed events to your HTTPS endpoint the moment mail arrives or bounces. The event catalog, payloads, and delivery contract are on [Webhooks](/advanced/webhooks).
 
-Create a webhook. The response includes the `secret` your receiver verifies delivery signatures with. AgentMail delivers through Svix, and the `svix` libraries for TypeScript and Python do the [verification](/advanced/webhooks#verify-the-signature-on-every-delivery) in one call:
+Create an HTTP webhook and store its `secret` as `AGENTMAIL_WEBHOOK_SECRET` on your receiver. Use it to [verify the Svix signature](/advanced/webhooks#verify-the-signature-on-every-delivery). The shell examples capture the response in `webhook_json`. Keep shell tracing off and [save the secret privately](/advanced/webhooks#create-a-webhook).
 
 <CodeGroup>
 
 ```bash CLI
-agentmail webhooks create \
+webhook_json=$(agentmail webhooks create \
   --url "https://worker.example.com/webhooks" \
-  --event-type message.received \
-  --event-type message.bounced \
-  --client-id "inbound-agent-v1"
+  --event-types message.received \
+  --event-types message.bounced \
+  --client-id "inbound-agent-v1")
 ```
 
 ```typescript TypeScript
@@ -568,16 +573,46 @@ webhook = client.webhooks.create(
 
 </CodeGroup>
 
-Both SDKs export a typed class for every [payload shape](/advanced/webhooks#events-reference), so a receiver can work with typed fields instead of raw JSON: `serialization.events.MessageReceivedEvent.parse(payload)` in TypeScript, and `MessageReceivedEvent(**payload)` imported from `agentmail` in Python.
+Verify the raw request bytes before you parse the JSON. For a `message.received` event, read the sender from `message.from`. A second field named `from_` can be present too. The TypeScript parser rejects unknown fields by default, so tell it to strip extra keys when you parse the verified payload.
 
-List your webhooks, or get one by id to read its `secret` again:
+<CodeGroup>
+
+```typescript TypeScript
+import { serialization } from "agentmail";
+
+const result = serialization.MessageReceivedEvent.parse(payload, {
+  unrecognizedObjectKeys: "strip",
+});
+if (!result.ok) throw new Error("Invalid received message");
+const { from, extractedHtml, attachments } = result.value.message;
+```
+
+```python Python
+from agentmail import MessageReceivedEvent
+
+event = MessageReceivedEvent.model_validate(payload)
+sender = event.message.from_
+html = event.message.extracted_html
+attachments = event.message.attachments
+```
+
+</CodeGroup>
+
+The SDKs map the same JSON to different field names. For example, `extracted_html` becomes `extractedHtml` in TypeScript. HTML-only mail can lack both `text` and `preview`. Use the [attachment endpoint](/core/receive#download-an-attachment-from-a-message) to get files by ID.
+
+AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Some SDK versions incorrectly declare `secret` on list items. Use the [get endpoint for your scope](/advanced/webhooks#list-and-inspect-your-webhooks).
+
+A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
+
+To recover the signing secret for an organization webhook, find its `webhook_id` in the list and pass that ID to `get`. The Bash example uses `jq` to show only the ID, events and status. Keep the response from `get` out of logs.
 
 <CodeGroup>
 
 ```bash CLI
-agentmail webhooks list
+webhooks_json=$(agentmail webhooks list --format raw)
+jq '.webhooks[] | {webhook_id, event_types, enabled}' <<< "$webhooks_json"
 
-agentmail webhooks get --webhook-id "<webhook_id>"
+webhook_json=$(agentmail webhooks get --webhook-id "<webhook_id>")
 ```
 
 ```typescript TypeScript
@@ -599,9 +634,9 @@ Update a webhook. `event_types` replaces the subscribed list in full, so send ev
 <CodeGroup>
 
 ```bash CLI
-agentmail webhooks update \
+webhook_json=$(agentmail webhooks update \
   --webhook-id "<webhook_id>" \
-  --event-type '["message.received", "message.delivered"]'
+  --event-types '["message.received", "message.delivered"]')
 ```
 
 ```typescript TypeScript
@@ -638,7 +673,7 @@ client.webhooks.delete(webhook_id="<webhook_id>")
 </CodeGroup>
 
 <Note>
-The TypeScript and Python SDKs also include WebSocket clients that stream the same events over a persistent connection, so agents without a public URL can subscribe too. See [WebSockets](/advanced/websockets).
+The TypeScript and Python SDKs also include WebSocket clients that stream events over a persistent connection, so agents without a public URL can subscribe too. See [WebSockets](/advanced/websockets).
 </Note>
 
 ### Domains
@@ -745,7 +780,7 @@ Add an entry. An entry containing `@` matches one address, anything else matches
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists create \
+agentmail inboxes lists create \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block \
@@ -777,7 +812,7 @@ List one list's entries to see what filtering is active:
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists list \
+agentmail inboxes lists list \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block
@@ -802,7 +837,7 @@ Remove an entry, identified by the same direction, type, and value it was create
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:lists delete \
+agentmail inboxes lists delete \
   --inbox-id "example@agentmail.to" \
   --direction receive \
   --type block \
@@ -880,14 +915,14 @@ pod = client.pods.get(pod_id="<pod_id>")
 
 </CodeGroup>
 
-Work with a pod's own resources through the pod routes. Inboxes, threads, drafts, domains, lists, webhooks, API keys, and metrics all exist under the pod (`pods:inboxes`, `pods:domains`, and so on in the CLI, `client.pods.inboxes` and siblings in the SDKs), which is how you get per-tenant views like every unread conversation in one pod:
+Work with a pod's own resources through the pod routes. Inboxes, threads, drafts, domains, lists, webhooks, API keys, and metrics all exist under the pod (`pods inboxes`, `pods domains`, and so on in the CLI, `client.pods.inboxes` and siblings in the SDKs), which is how you get per-tenant views like every unread conversation in one pod:
 
 <CodeGroup>
 
 ```bash CLI
-agentmail pods:threads list \
+agentmail pods threads list \
   --pod-id "<pod_id>" \
-  --label unread
+  --labels unread
 ```
 
 ```typescript TypeScript
@@ -927,7 +962,7 @@ Create an organization-level key. The full `api_key` value is returned only this
 <CodeGroup>
 
 ```bash CLI
-agentmail api-keys create --name "worker-key"
+key_json=$(agentmail api-keys create --name "worker-key")
 ```
 
 ```typescript TypeScript
@@ -935,7 +970,9 @@ const key = await client.apiKeys.create({ name: "worker-key" });
 ```
 
 ```python Python
-key = client.api_keys.create(name="worker-key")
+from agentmail import CreateBearerApiKeyRequest
+
+key = client.api_keys.create(request=CreateBearerApiKeyRequest(name="worker-key"))
 ```
 
 </CodeGroup>
@@ -969,13 +1006,13 @@ Mint scoped keys under an inbox or a pod. An inbox key can act only on its inbox
 <CodeGroup>
 
 ```bash CLI
-agentmail inboxes:api-keys create \
+inboxes_key_json=$(agentmail inboxes api-keys create \
   --inbox-id "example@agentmail.to" \
-  --name "agent-key"
+  --name "agent-key")
 
-agentmail pods:api-keys create \
+pods_key_json=$(agentmail pods api-keys create \
   --pod-id "<pod_id>" \
-  --name "tenant-key"
+  --name "tenant-key")
 ```
 
 ```typescript TypeScript
@@ -989,12 +1026,17 @@ const podKey = await client.pods.apiKeys.create("<pod_id>", {
 ```
 
 ```python Python
+from agentmail import CreateBearerApiKeyRequest
+
 inbox_key = client.inboxes.api_keys.create(
     inbox_id="example@agentmail.to",
-    name="agent-key",
+    request=CreateBearerApiKeyRequest(name="agent-key"),
 )
 
-pod_key = client.pods.api_keys.create(pod_id="<pod_id>", name="tenant-key")
+pod_key = client.pods.api_keys.create(
+    pod_id="<pod_id>",
+    request=CreateBearerApiKeyRequest(name="tenant-key"),
+)
 ```
 
 </CodeGroup>
@@ -1053,7 +1095,7 @@ org = client.organizations.get()
 
 ### Agent sign-up
 
-An agent can create its own organization, inbox, and API key with one call, no Console needed. Sign-up is for first-time users only, and the returned `api_key` is shown just this once. A 6-digit code goes to the human's email, and verifying with it (authenticated with the new key) lifts the [pre-verification limits](/advanced/plans-and-usage#start-on-the-free-plan). The [Quickstart](/quickstart#0-get-an-api-key) walks through the flow:
+An agent can create its own organization, inbox, and API key with one call, no Console needed. Sign-up is for first-time users only, and the returned `api_key` is shown just this once. Replace `you@example.com` with an address the owner controls outside `@agentmail.to`. AgentMail sends a six-digit code there. Verify with the code and the new key to lift the [pre-verification limits](/advanced/plans-and-usage#start-on-the-free-plan). See the [Quickstart](/quickstart#0-get-an-api-key) for the full flow.
 
 <CodeGroup>
 
@@ -1107,9 +1149,9 @@ Both SDKs retry failed requests automatically with exponential backoff: 2 retrie
 # base URL must be the bare host, no /v0
 agentmail --base-url "https://api.agentmail.to" inboxes list
 
-# output format and GJSON transforms
-agentmail inboxes list --format pretty
-agentmail inboxes list --transform "inboxes.#.inbox_id"
+# output format and JMESPath queries
+agentmail inboxes list --format yaml
+agentmail inboxes list --query "inboxes[].inbox_id"
 ```
 
 ```typescript TypeScript
@@ -1143,7 +1185,7 @@ inboxes = client.inboxes.list(limit=1, request_options={"max_retries": 3, "timeo
 
 </CodeGroup>
 
-The CLI prints JSON by default. `--format` switches the output (`pretty` for a human-readable view, `yaml`, or `explore` for an interactive one), `--transform` filters it with [GJSON syntax](https://github.com/tidwall/gjson/blob/master/SYNTAX.md), and `--debug` logs each HTTP request and response, the quickest way to see what a command sent.
+The CLI prints a table in a terminal and JSON when you pipe its output. `--format` switches it (`json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`), `--query` filters it with a [JMESPath](https://jmespath.org) expression, and `--debug` logs each HTTP request and response, the quickest way to see what a command sent. `--dry-run` validates a command and prints the request without sending it.
 
 <Accordion title="Troubleshooting">
 - **Every call returns a `404`.** The base URL is incorrect (usually, it already contains `/v0`, which doubles into requests to `/v0/v0/...`). Pass the bare host instead.
@@ -1214,24 +1256,24 @@ The same loop works on any list: swap `inboxes` for `threads`, `messages`, `draf
 
 # Call any AgentMail operation from the CLI, TypeScript, Python, or Go
 
-Install the CLI, TypeScript, or Python client, authenticate once with `AGENTMAIL_API_KEY`, and look up any operation's exact call on each surface. All surfaces call the same API with the same key, so a shell script that provisions inboxes can run next to an application that answers mail.
+Create an inbox from a shell script and answer its mail from your application. The AgentMail CLI and SDKs use the same API and key. Set `AGENTMAIL_API_KEY` once and compare the CLI, TypeScript and Python calls for each operation.
 
 ## Do this
 
 ```bash
-npm install -g agentmail-cli
+npm install -g agentmail-cli@1.10.3
 export AGENTMAIL_API_KEY="<API_KEY>"
-agentmail inboxes list
+agentmail auth me
 ```
 
-A JSON inbox list confirms the key works. In the SDKs, make the first call `auth.me` instead. It returns the key's identity, the organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
+The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity, the organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
 
 ## SDK
 
 ```bash
-npm install -g agentmail-cli                  # CLI (also: brew install agentmail-to/tap/agentmail)
-npm install agentmail                         # TypeScript
-pip install agentmail                         # Python
+npm install -g agentmail-cli@1.10.3            # CLI (also: brew install agentmail-to/tap/agentmail)
+npm install agentmail@0.5.58                  # TypeScript
+pip install agentmail==2.0.30                 # Python
 go get github.com/agentmail-to/agentmail-go   # Go
 ```
 
@@ -1239,24 +1281,24 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 
 | Operation | CLI | TypeScript | Python |
 | --- | --- | --- | --- |
-| Check the key works, read its scope | `agentmail inboxes list` | `client.auth.me()` | `client.auth.me()` |
-| Create inbox | `agentmail inboxes create` | `client.inboxes.create({ displayName })` | `client.inboxes.create(request=CreateInboxRequest(display_name=...))` |
+| Check the key works, read its scope | `agentmail auth me` | `client.auth.me()` | `client.auth.me()` |
+| Create inbox | `agentmail inboxes create --json '{"display_name":"Support agent"}'` | `client.inboxes.create({ displayName })` | `client.inboxes.create(request=CreateInboxRequest(display_name=...))` |
 | List / get inboxes | `agentmail inboxes list`, `agentmail inboxes get` | `client.inboxes.list()`, `client.inboxes.get(inboxId)` | `client.inboxes.list()`, `client.inboxes.get(inbox_id=...)` |
-| Update inbox | `agentmail inboxes update` | `client.inboxes.update(inboxId, { displayName })` | `client.inboxes.update(inbox_id=..., display_name=...)` |
+| Update inbox | `agentmail inboxes update --inbox-id "example@agentmail.to" --json '{"display_name":"Acme Updates"}'` | `client.inboxes.update(inboxId, { displayName })` | `client.inboxes.update(inbox_id=..., display_name=...)` |
 | Delete inbox | `agentmail inboxes delete` | `client.inboxes.delete(inboxId)` | `client.inboxes.delete(inbox_id=...)` |
-| Send message | `agentmail inboxes:messages send` | `client.inboxes.messages.send(inboxId, { to, subject, text })` | `client.inboxes.messages.send(inbox_id=..., to=[...], subject=..., text=...)` |
-| List / get messages | `agentmail inboxes:messages list`, `agentmail inboxes:messages get` | `client.inboxes.messages.list(inboxId)`, `client.inboxes.messages.get(inboxId, messageId)` | `client.inboxes.messages.list(inbox_id=...)`, `client.inboxes.messages.get(inbox_id=..., message_id=...)` |
-| Reply / reply all | `agentmail inboxes:messages reply`, `agentmail inboxes:messages reply-all` | `client.inboxes.messages.reply(inboxId, messageId, { text })`, `client.inboxes.messages.replyAll(...)` | `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)`, `client.inboxes.messages.reply_all(...)` |
-| Forward message | `agentmail inboxes:messages forward` | `client.inboxes.messages.forward(inboxId, messageId, { to, text })` | `client.inboxes.messages.forward(inbox_id=..., message_id=..., to=[...], text=...)` |
-| Update message labels | `agentmail inboxes:messages update` | `client.inboxes.messages.update(inboxId, messageId, { addLabels, removeLabels })` | `client.inboxes.messages.update(inbox_id=..., message_id=..., add_labels=[...], remove_labels=[...])` |
-| Get attachment | `agentmail inboxes:messages get-attachment` | `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)` | `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)` |
-| Search messages | `agentmail inboxes:messages search` | `client.inboxes.messages.search(inboxId, { q })` | `client.inboxes.messages.search(inbox_id=..., q=...)` |
-| List / search threads in one inbox | `agentmail inboxes:threads list`, `agentmail inboxes:threads search -q` | `client.inboxes.threads.list(inboxId)`, `client.inboxes.threads.search(inboxId, { q })` | `client.inboxes.threads.list(inbox_id=...)`, `client.inboxes.threads.search(inbox_id=..., q=...)` |
+| Send message | `agentmail inboxes messages send` | `client.inboxes.messages.send(inboxId, { to, subject, text })` | `client.inboxes.messages.send(inbox_id=..., to=[...], subject=..., text=...)` |
+| List / get messages | `agentmail inboxes messages list`, `agentmail inboxes messages get` | `client.inboxes.messages.list(inboxId)`, `client.inboxes.messages.get(inboxId, messageId)` | `client.inboxes.messages.list(inbox_id=...)`, `client.inboxes.messages.get(inbox_id=..., message_id=...)` |
+| Reply / reply all | `agentmail inboxes messages reply`, `agentmail inboxes messages reply-all` | `client.inboxes.messages.reply(inboxId, messageId, { text })`, `client.inboxes.messages.replyAll(...)` | `client.inboxes.messages.reply(inbox_id=..., message_id=..., text=...)`, `client.inboxes.messages.reply_all(...)` |
+| Forward message | `agentmail inboxes messages forward` | `client.inboxes.messages.forward(inboxId, messageId, { to, text })` | `client.inboxes.messages.forward(inbox_id=..., message_id=..., to=[...], text=...)` |
+| Update message labels | `agentmail inboxes messages update` | `client.inboxes.messages.update(inboxId, messageId, { addLabels, removeLabels })` | `client.inboxes.messages.update(inbox_id=..., message_id=..., add_labels=[...], remove_labels=[...])` |
+| Get attachment | `agentmail inboxes messages get-attachment` | `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)` | `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)` |
+| Search messages | `agentmail inboxes messages search` | `client.inboxes.messages.search(inboxId, { q })` | `client.inboxes.messages.search(inbox_id=..., q=...)` |
+| List / search threads in one inbox | `agentmail inboxes threads list`, `agentmail inboxes threads search -q` | `client.inboxes.threads.list(inboxId)`, `client.inboxes.threads.search(inboxId, { q })` | `client.inboxes.threads.list(inbox_id=...)`, `client.inboxes.threads.search(inbox_id=..., q=...)` |
 | Get thread | `agentmail threads get` | `client.threads.get(threadId)` | `client.threads.get(thread_id=...)` |
 | List / search threads across the key's scope | `agentmail threads list`, `agentmail threads search -q` | `client.threads.list()`, `client.threads.search({ q })` | `client.threads.list()`, `client.threads.search(q=...)` |
-| Create draft | `agentmail inboxes:drafts create` | `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })` | `client.inboxes.drafts.create(inbox_id=..., to=[...], subject=..., text=..., send_at=...)` |
-| List drafts | `agentmail inboxes:drafts list` | `client.inboxes.drafts.list(inboxId)` | `client.inboxes.drafts.list(inbox_id=...)` |
-| Send / delete draft | `agentmail inboxes:drafts send`, `agentmail inboxes:drafts delete` | `client.inboxes.drafts.send(inboxId, draftId, {})`, `client.inboxes.drafts.delete(inboxId, draftId)` | `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, `client.inboxes.drafts.delete(inbox_id=..., draft_id=...)` |
+| Create draft | `agentmail inboxes drafts create` | `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })` | `client.inboxes.drafts.create(inbox_id=..., to=[...], subject=..., text=..., send_at=...)` |
+| List drafts | `agentmail inboxes drafts list` | `client.inboxes.drafts.list(inboxId)` | `client.inboxes.drafts.list(inbox_id=...)` |
+| Send / delete draft | `agentmail inboxes drafts send`, `agentmail inboxes drafts delete` | `client.inboxes.drafts.send(inboxId, draftId, {})`, `client.inboxes.drafts.delete(inboxId, draftId)` | `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, `client.inboxes.drafts.delete(inbox_id=..., draft_id=...)` |
 | Create webhook | `agentmail webhooks create` | `client.webhooks.create({ url, eventTypes, clientId })` | `client.webhooks.create(url=..., event_types=[...], client_id=...)` |
 | List / get webhooks | `agentmail webhooks list`, `agentmail webhooks get` | `client.webhooks.list()`, `client.webhooks.get(webhookId)` | `client.webhooks.list()`, `client.webhooks.get(webhook_id=...)` |
 | Update / delete webhook | `agentmail webhooks update`, `agentmail webhooks delete` | `client.webhooks.update(webhookId, { eventTypes })`, `client.webhooks.delete(webhookId)` | `client.webhooks.update(webhook_id=..., event_types=[...])`, `client.webhooks.delete(webhook_id=...)` |
@@ -1264,21 +1306,21 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 | Verify / get domain | `agentmail domains verify`, `agentmail domains get` | `client.domains.verify(domainId)`, `client.domains.get(domainId)` | `client.domains.verify(domain_id=...)`, `client.domains.get(domain_id=...)` |
 | Update domain settings | `agentmail domains update` | `client.domains.update(domainId, { subdomainsEnabled })` | `client.domains.update(domain_id=..., subdomains_enabled=...)` |
 | List / delete domains | `agentmail domains list`, `agentmail domains delete` | `client.domains.list()`, `client.domains.delete(domainId)` | `client.domains.list()`, `client.domains.delete(domain_id=...)` |
-| Add allow or block entry | `agentmail inboxes:lists create` | `client.inboxes.lists.create(inboxId, direction, type, { entry, reason })` | `client.inboxes.lists.create(inbox_id=..., direction=..., type=..., entry=..., reason=...)` |
-| List / delete entries | `agentmail inboxes:lists list`, `agentmail inboxes:lists delete` | `client.inboxes.lists.list(inboxId, direction, type)`, `client.inboxes.lists.delete(inboxId, direction, type, entry)` | `client.inboxes.lists.list(inbox_id=..., direction=..., type=...)`, `client.inboxes.lists.delete(inbox_id=..., direction=..., type=..., entry=...)` |
+| Add allow or block entry | `agentmail inboxes lists create` | `client.inboxes.lists.create(inboxId, direction, type, { entry, reason })` | `client.inboxes.lists.create(inbox_id=..., direction=..., type=..., entry=..., reason=...)` |
+| List / delete entries | `agentmail inboxes lists list`, `agentmail inboxes lists delete` | `client.inboxes.lists.list(inboxId, direction, type)`, `client.inboxes.lists.delete(inboxId, direction, type, entry)` | `client.inboxes.lists.list(inbox_id=..., direction=..., type=...)`, `client.inboxes.lists.delete(inbox_id=..., direction=..., type=..., entry=...)` |
 | Create pod | `agentmail pods create` | `client.pods.create({ name, clientId })` | `client.pods.create(name=..., client_id=...)` |
 | List / get / delete pods | `agentmail pods list`, `agentmail pods get`, `agentmail pods delete` | `client.pods.list()`, `client.pods.get(podId)`, `client.pods.delete(podId)` | `client.pods.list()`, `client.pods.get(pod_id=...)`, `client.pods.delete(pod_id=...)` |
-| Pod-scoped resources | `agentmail pods:inboxes`, `agentmail pods:threads`, `agentmail pods:domains`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings |
-| Create org API key | `agentmail api-keys create` | `client.apiKeys.create({ name })` | `client.api_keys.create(name=...)` |
+| Pod-scoped resources | `agentmail pods inboxes`, `agentmail pods threads`, `agentmail pods domains`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings | `client.pods.inboxes`, `client.pods.threads`, and siblings |
+| Create org API key | `agentmail api-keys create` | `client.apiKeys.create({ name })` | `client.api_keys.create(request=CreateBearerApiKeyRequest(name=...))` |
 | List / delete API keys | `agentmail api-keys list`, `agentmail api-keys delete` | `client.apiKeys.list()`, `client.apiKeys.delete(apiKeyId)` | `client.api_keys.list()`, `client.api_keys.delete(api_key_id=...)` |
-| Mint scoped API key | `agentmail inboxes:api-keys create`, `agentmail pods:api-keys create` | `client.inboxes.apiKeys.create(inboxId, { name })`, `client.pods.apiKeys.create(podId, { name })` | `client.inboxes.api_keys.create(inbox_id=..., name=...)`, `client.pods.api_keys.create(pod_id=..., name=...)` |
+| Mint scoped API key | `agentmail inboxes api-keys create`, `agentmail pods api-keys create` | `client.inboxes.apiKeys.create(inboxId, { name })`, `client.pods.apiKeys.create(podId, { name })` | `client.inboxes.api_keys.create(inbox_id=..., request=CreateBearerApiKeyRequest(name=...))`, `client.pods.api_keys.create(pod_id=..., request=CreateBearerApiKeyRequest(name=...))` |
 | Query event counts / usage totals | not shown on this page | `client.metrics.queryEvents({ eventTypes, period })`, `client.metrics.queryUsage({ usageTypes, period })` | `client.metrics.query_events(event_types=[...], period=...)`, `client.metrics.query_usage(usage_types=[...], period=...)` |
 | Get org limits and counts | `agentmail organizations get` | `client.organizations.get()` | `client.organizations.get()` |
 | Agent sign-up / verify | `agentmail agent sign-up`, `agentmail agent verify --otp-code` | `client.agent.signUp({ humanEmail, username })`, `client.agent.verify({ otpCode })` | `client.agent.sign_up(human_email=..., username=...)`, `client.agent.verify(otp_code=...)` |
 
 ## Facts
 
-- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Explicit alternatives: `--api-key` on any CLI command, `apiKey` in the TypeScript constructor, `api_key` in the Python constructor.
+- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Alternatives: `agentmail auth login` stores a key for the CLI (there is no `--api-key` flag); `apiKey` in the TypeScript constructor, `api_key` in the Python constructor.
 - The CLI and SDKs add the `v0/` API prefix to every request themselves. A base URL must be the bare host: `https://api.agentmail.to` (default US) or `https://api.agentmail.eu` (EU region).
 - Base URL overrides: the `--base-url` flag (CLI), the `baseUrl` option or `environment` with `AgentMailEnvironment.EuProd` (TypeScript), `environment` with `AgentMailEnvironment.EU_PROD` or a custom `AgentMailEnvironment(http=..., websockets=...)` (Python).
 - Both SDKs retry failed requests with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx`, waiting out a `Retry-After` header first. The request timeout defaults to 60 seconds.
@@ -1287,33 +1329,42 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 - Send returns the new message's `message_id` and the `thread_id` of the conversation it starts. Keep both to reply or follow up later.
 - Custom `metadata` on inbox create and update: string, number, or boolean values, up to 256 keys, keys and string values up to 256 characters. An update merges the map, a `null` value removes that key, and `"metadata": null` clears the whole map.
 - Deleting an inbox permanently removes its messages, threads, and drafts.
-- Message list returns newest first with optional `labels` and time filters. Thread get returns every message, oldest first.
+- Message lists return summaries newest first with optional `labels` and time filters. A summary can lack a `preview`.
+- `GET /v0/threads/{thread_id}` returns the newest page first. Pass `next_page_token` as `page_token` for older pages until absent. Reverse page order only. Messages within each page are already oldest first.
 - Every list endpoint paginates the same way: pass `limit` (`--limit`) and `page_token` (`--page-token`, `pageToken`), read `count` and the entries from the page, then pass the response's `next_page_token` back as `page_token`. Loop until a response has no `next_page_token`. Most lists also take `ascending` for oldest first.
 - Search is free text, ranked by relevance across senders, recipients, subjects, and message bodies. It exists for threads and for messages, per inbox or across the key's scope.
 - A draft with `send_at` is delivered by AgentMail at that time, with no scheduler on your side. Deleting a draft also cancels a scheduled send.
 - TypeScript draft recipient fields take arrays even for a single address, and TypeScript `drafts.send` requires a request object, `{}` when there are no label edits.
-- Webhook create returns the `secret` used to verify delivery signatures. AgentMail delivers through Svix, and the `svix` libraries for TypeScript and Python verify in one call. Webhook delete stops deliveries immediately.
-- Typed webhook payload classes: `serialization.events.MessageReceivedEvent.parse(payload)` in TypeScript, `MessageReceivedEvent(**payload)` imported from `agentmail` in Python. Both SDKs also include WebSocket clients that stream the same events over a persistent connection.
+- AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs. Custom header reads return names only.
+- A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
+- Verify the raw bytes before parsing JSON. For `message.received`, import `serialization` from `agentmail` in TypeScript. Parse the verified JSON with `const result = serialization.MessageReceivedEvent.parse(payload, { unrecognizedObjectKeys: "strip" })`. The default parser rejects extra fields such as `from_`. Check `result.ok` before reading `result.value.message.from` or `result.value.message.extractedHtml`. In Python, import `MessageReceivedEvent` from `agentmail`. `MessageReceivedEvent.model_validate(payload)` exposes `message.from_` and `message.extracted_html`. Raw JSON uses `from` and `extracted_html`. Keep signing secrets, signatures, signed URLs and bodies out of logs.
 - Domain create returns the exact DNS records to publish. After `verify`, watch `status` with get. Inboxes can be created on the domain when `status` reads `VERIFIED`.
 - Allow and block lists exist per inbox, per direction (`receive`, `reply`, `send`). An entry containing `@` matches one address, anything else matches a whole domain. Delete an entry with the same direction, type, and value it was created with.
 - Pod create with `client_id` (your own tenant id) is idempotent: a retry returns the existing pod. Inboxes, threads, drafts, domains, lists, webhooks, API keys, and metrics all exist under pod routes. Delete a pod once it is empty.
 - The full `api_key` value is returned only once, at creation. An inbox key acts only on its inbox, a pod key only inside its pod.
 - Agent sign-up returns `api_key`, `inbox_id`, and `organization_id`, and emails a 6-digit code to the human. `agent verify`, authenticated with the new key, lifts the pre-verification limits.
 - `organizations get` returns the organization's effective limits, add-ons and grants included, next to its current counts. These are the values enforcement uses.
-- CLI output is JSON by default. `--format` takes `pretty`, `yaml`, or `explore`, `--transform` filters with GJSON syntax, and `--debug` logs each HTTP request and response.
+- CLI output is a table in a terminal and JSON when piped. `--format` takes `json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`, `--query` filters with JMESPath, and `--debug` logs each HTTP request and response.
+
+## Requirements
+
+- Agent sign-up is for first-time users only. The owner's verification address must be outside `@agentmail.to`.
 
 ## Not supported
 
 - A lost API key value cannot be read again. Delete the key and create a replacement.
-- Agent sign-up is for first-time users only.
-- Webhook update does not merge `event_types`. The list sent replaces the subscription in full, so include every type wanted after the change.
 - The metrics queries appear in TypeScript and Python only on this page. No CLI command is documented for them.
+
+## Good to know
+
+- Webhook update does not merge `event_types`. The list sent replaces the subscription in full, so include every type wanted after the change.
 
 ## Errors
 
 | Error | HTTP status | Cause | Fix |
 | --- | --- | --- | --- |
-| Key missing or invalid | 401 | No usable key: `AGENTMAIL_API_KEY` unset and no explicit key on the call, or the value is wrong. | Export a valid `AGENTMAIL_API_KEY`, or pass `--api-key` (CLI), `apiKey` (TypeScript), `api_key` (Python). |
+| Key missing | 401 | No key was sent: `AGENTMAIL_API_KEY` unset and no explicit key on the call. | Export `AGENTMAIL_API_KEY`, run `agentmail auth login` (CLI), or pass `apiKey` (TypeScript), `api_key` (Python). |
+| `Forbidden` | 403 | The key is invalid, revoked, or lacks permission. | Use a valid, complete key that holds the permission the call needs. |
 | `username` taken on inbox create | 403 | The requested `username` is already in use. | The response carries up to three available alternatives in `suggestions`. Use one, or omit `username` for a generated address. |
 | Every call returns `404` | 404 | The base URL already contains `/v0`, which doubles into requests to `/v0/v0/...`. | Set the base URL to the bare host, `https://api.agentmail.to`. |
 
@@ -1323,7 +1374,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 agentmail inboxes list
 ```
 
-Success prints JSON with an `inboxes` array, one entry per inbox with its `inbox_id` and address in `email`. A `401` means the key is missing or invalid, a `404` means the base URL is wrong.
+Success prints JSON with an `inboxes` array, one entry per inbox with its `inbox_id` and address in `email`. A `401` means no key was sent. A `403` `Forbidden` means the key is invalid, revoked, or lacks permission. A `404` means the base URL is wrong.
 
 ## Related
 
@@ -1334,7 +1385,7 @@ Success prints JSON with an `inboxes` array, one entry per inbox with its `inbox
 - `/core/conversations` - threads and label patterns.
 - `/core/inbound-control` - how allow and block list entries match and interact.
 - `/advanced/webhooks` - event catalog, payload shapes, and delivery contract.
-- `/advanced/websockets` - the SDK WebSocket clients that stream the same events.
+- `/advanced/websockets` - the SDK WebSocket clients that stream events.
 - `/advanced/custom-domains` - DNS records, verification statuses, and troubleshooting.
 - `/advanced/multi-tenant` - pod provisioning and offboarding flow.
 - `/advanced/plans-and-usage` - metrics parameters, scopes, and permissions.
