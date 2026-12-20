@@ -223,7 +223,9 @@ Developer and Startup customers can buy extra capacity on top of their plan, one
 
 A Developer organization with 15 inboxes and one extra domain pays $20 + $5 + $2 = $27 per month. Send add-ons also raise the daily and five-minute limits.
 
-Organization admins manage add-ons under **Settings** → **Billing** in the [Console](https://console.agentmail.to). Increases are prorated for the rest of the billing period. Reductions take effect at renewal.
+Organization admins manage add-ons under **Settings** → **Billing** in the [Console](https://console.agentmail.to). Increases are prorated for the rest of the billing period. Reductions take effect at renewal. Each plan has a ceiling on how many extra inboxes it sells; past it, the next plan is the cheaper option and the Console says so.
+
+Admins on a monthly Developer or Startup plan can also turn on **automatic inbox add-ons** in the same Billing page. The switch is off by default. With it on, an inbox create that would exceed your limit buys one more inbox add-on instead of failing with `limit_exceeded`, up to the plan's ceiling. Unused inbox capacity is consumed first, the prorated charge lands on your next renewal invoice, and turning the switch off keeps the slots you already bought. A create that fails after the purchase leaves the slot available, so retry with the same `client_id`. Annual plans do not offer the switch.
 
 When add-ons are not enough, choose the upgrade path based on what is about to run out:
 
@@ -573,7 +575,8 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 - Send quotas are counted per organization, across all inboxes. Each recipient counts as one send: a message with three addresses across `to`, `cc`, and `bcc` consumes three sends. Replies are outbound sends.
 - Safe retries: reuse `client_id` on creates that accept it. Retry an identical send with the same `Idempotency-Key` within the [replay window](/advanced/errors).
 - Developer and Startup add-ons (monthly / yearly): inbox $1 / $9.60, custom domain $2 / $19.20, 1,000 monthly sends $2 / $19.20, seat $5 / $48. Extra sends raise the daily and five-minute limits.
-- Organization admins manage add-ons in Console **Settings** → **Billing**. Increases are prorated. Decreases apply at renewal.
+- Organization admins manage add-ons in Console **Settings** → **Billing**. Increases are prorated. Decreases apply at renewal. Each plan caps how many extra inboxes it sells; the Console names the next plan past the cap.
+- Automatic inbox add-ons: an opt-in switch on the same Billing page, off by default, monthly Developer and Startup only. When on, an inbox create past the limit buys one more inbox add-on instead of returning `limit_exceeded`, up to the plan's cap. Existing capacity is used first, the prorated charge goes on the next renewal invoice, turning it off keeps purchased slots, and a failed create leaves the slot available for a retry with the same `client_id`.
 - Developer with 15 inboxes and one extra domain costs $20 + $5 + $2 = $27 per month.
 - Enterprise capacity and pricing depend on your agreement. Options include unlimited inboxes, bulk discounts, white-labeling, EU hosting, bring-your-own-cloud deployment, dedicated IPs, OIDC and SAML SSO, an SLA, and Slack support. Confirm with `support@agentmail.cc`.
 - `GET https://api.agentmail.to/billing/catalog` is unauthenticated (the path works with or without the `/v0` prefix), lists every self-serve plan and add-on, uses `null` when no separate cap is listed and prices add-ons in cents. Check `sellable` and eligible `plans`.
@@ -596,6 +599,7 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 ## Not supported
 
 - The Free plan cannot buy add-ons.
+- Automatic inbox add-ons are not available on annual plans or on the Free plan.
 - The enterprise usage-based model is not a self-serve selection.
 - The usage query does not truncate oversized windows the way the event query does. A window over 1000 buckets is rejected with `validation_error`. With the default `period` of 600 the cap is just under seven days.
 - Add-ons are not a substitute for a negotiated delivery policy when the required sending pattern exceeds the Startup plan's limits.
