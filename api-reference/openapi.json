@@ -708,7 +708,7 @@
           {
             "name": "senders",
             "in": "query",
-            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -720,7 +720,7 @@
           {
             "name": "recipients",
             "in": "query",
-            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -732,7 +732,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -1250,7 +1250,7 @@
           {
             "name": "from",
             "in": "query",
-            "description": "Filter to messages whose sender has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to messages whose sender has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -1262,7 +1262,7 @@
           {
             "name": "to",
             "in": "query",
-            "description": "Filter to messages with a recipient (to, cc, or bcc) that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to messages with a recipient (to, cc, or bcc) that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -1274,7 +1274,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to messages whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to messages whose subject has a word starting with this value, ignoring case. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -8788,7 +8788,7 @@
           {
             "name": "senders",
             "in": "query",
-            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -8800,7 +8800,7 @@
           {
             "name": "recipients",
             "in": "query",
-            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -8812,7 +8812,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -15469,7 +15469,7 @@
           {
             "name": "senders",
             "in": "query",
-            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -15481,7 +15481,7 @@
           {
             "name": "recipients",
             "in": "query",
-            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -15493,7 +15493,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
+            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs 2 to 24 characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -28906,7 +28906,7 @@
           },
           "app_connect": {
             "type": "boolean",
-            "description": "Sign in to apps as an inbox: connect an app, authorize an inbox, and mint the\nsign-in keys. Leaving it out of a bearer key's `permissions` denies it, whatever else the\nkey holds."
+            "description": "Sign in to apps as an inbox: connect an app, authorize an inbox, and mint the\nsign-in keys. A bearer key created with a `permissions` object that leaves this out\ndoesn't get it, whatever else the key holds. A public key registered without it takes the\nregistering key's value. Leaving it out of an update doesn't revoke it: send\n`app_connect: false`."
           },
           "app_share_owner": {
             "type": "boolean",
@@ -28984,7 +28984,7 @@
             "type": "boolean"
           }
         },
-        "description": "Granular permissions for the API key. When ommitted all permissions are granted. Otherwise, only permissions set to true are granted.",
+        "description": "Granular permissions for the API key. A key created without them gets every permission of\nthe key that creates it. A key created with them gets only the ones set to `true`. When you\nupdate a key that has them, leaving one out doesn't revoke it: set it to `false`. When you\nupdate a key that has none, it keeps only the ones you set to `true`.",
         "title": "ApiKeyPermissions"
       },
       "apiKeys_CreatedAt": {
