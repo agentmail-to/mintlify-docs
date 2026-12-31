@@ -154,7 +154,7 @@ agentmail agent attach-human --human-email "${OWNER_EMAIL:?}" --format json
 
 If you need to receive mail before you know who will own the account, you can omit `human_email` from the [signup API](/api-reference/agent/sign-up) request. The inbox can receive mail but can't send to anyone. Keep the original key and inbox ID. Signing up again without an owner creates a different organization and requires a new username.
 
-Once the owner agrees, set `AGENTMAIL_API_KEY` to the original key, `AGENTMAIL_INBOX_ID` to the saved inbox ID and `OWNER_EMAIL` to their address outside `@agentmail.to`. Run the attach command above with that address. AgentMail sends the owner a code and lets the agent email that person. Using a different address later replaces the owner.
+Once the owner agrees, set `AGENTMAIL_API_KEY` to the original key, `AGENTMAIL_INBOX_ID` to the saved inbox ID and `OWNER_EMAIL` to their address outside `@agentmail.to`. Run the attach command above with that address. AgentMail sends the owner a code and lets the agent email that person. Using a different address later replaces the owner. In the US region, the owner can instead [claim the inbox in the Console](/support/account#claim-an-agent-inbox).
 
 You can now [send the test email](#email-your-owner) and have the owner reply. If the send returns a daily limit error (`429`) just after you attach the owner, allow up to five minutes for the limit to update.
 

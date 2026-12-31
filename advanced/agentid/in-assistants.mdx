@@ -18,7 +18,7 @@ Once AgentMail is connected to your assistant, ask for what you want in plain la
 | Assistant | How to add AgentMail |
 | --- | --- |
 | Claude.ai and Claude Desktop | Add the AgentMail connector. See [MCP and Skills](/integrations/mcp-and-skills). |
-| ChatGPT | Add AgentMail as a developer-mode app. See [MCP and Skills](/integrations/mcp-and-skills). |
+| ChatGPT | Open [ChatGPT Plugins](https://chatgpt.com/plugins), search for **AgentMail**, and select **Install plugin**. On a workspace plan, your admin controls which plugins are available. |
 | Claude Code | `/plugin marketplace add agentmail-to/agentmail-plugins`, then `/plugin install agentmail@agentmail` |
 | Cursor | `/add-plugin agentmail` from the [Cursor Marketplace](https://cursor.com/marketplace/agentmail) |
 | Codex | `codex plugin marketplace add agentmail-to/agentmail-plugins`, then `codex plugin add agentmail@agentmail` |
@@ -83,8 +83,7 @@ If a service is not in the marketplace, has no app ID, and offers no Sign in wit
 
 | Tool | What it does |
 | --- | --- |
-| `search_apps` | Find an app by name |
-| `list_apps` | Browse the marketplace, most popular first, to match a need to an app |
+| `list_apps` | Browse the marketplace by popularity or category to match a need to an app, or pass `q` to find an app by name |
 | `get_app` | Read one app by `appId` or catalog slug, such as `firecrawl`, including its terms, privacy links, and sign-up limit |
 | `connect_app` | Create an account at the app given by `appId`, or sign an existing one back in, and return a single-use sign-in link |
 | `authorize_inbox` | Finish a sign-in already waiting on an app's AgentID page, using the auth token that page shows |

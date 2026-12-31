@@ -66,8 +66,8 @@ print(client.auth.me())
 
 <Accordion title="Troubleshooting">
 
-- **`401 Unauthorized`.** The API key is missing or invalid. Export a valid key and send it as `Authorization: Bearer $AGENTMAIL_API_KEY`.
-- **`404 Not Found`.** The request URL is incorrect, usually a doubled `/v0`: the CLI and SDKs add the prefix themselves, so `AGENTMAIL_BASE_URL` must be the bare host `https://api.agentmail.to`.
+- **`401 Unauthorized` or `403 Forbidden`.** The API key is missing or invalid. Export a valid key and send it as `Authorization: Bearer $AGENTMAIL_API_KEY`.
+- **`404 Not Found`.** The request URL is incorrect, usually a doubled `/v0`: the CLI and the API examples here add the prefix themselves, so `AGENTMAIL_BASE_URL` must be the bare host `https://api.agentmail.to`. The SDKs don't read this variable.
 
 </Accordion>
 
@@ -83,6 +83,8 @@ You can set these fields when creating an inbox:
 | --- | --- | --- |
 | `username` | Optional | The local part of the address (`<username>@agentmail.to`). Omit it and AgentMail generates one. |
 | `display_name` | Optional | A human-readable label shown on the inbox and as the "from" name on messages it sends. |
+
+The call also takes `domain`, `client_id`, `metadata`, `signature`, `status` and `deactivate_at`, all optional. See [Create Inbox](/api-reference/inboxes/create).
 
 <CodeGroup>
 
@@ -115,10 +117,10 @@ Without a `username`, AgentMail generates one on the `agentmail.to` domain:
 
 ```json Sample response
 {
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "faircost773@agentmail.to",
   "email": "faircost773@agentmail.to",
+  "aliases": [],
   "display_name": "Support agent",
   "created_at": "2026-08-23T09:26:01Z",
   "updated_at": "2026-08-23T09:26:01Z"
@@ -212,7 +214,7 @@ The send returns the new message's `message_id` and the `thread_id` of the conve
 In your agent's inbox, the message you sent carries the `sent` label when you list messages.
 
 <Note>
-Mail from an `@agentmail.to` address carries a short "Sent via AgentMail" footer on the Free and Agent plans, so you'll see one on this email. A [custom domain](/advanced/custom-domains) or a paid plan sends without it.
+Mail sent on the Free and Agent plans carries a short "Sent via AgentMail" footer, so you'll see one on this email. A [paid plan](/advanced/plans-and-usage) sends without it.
 </Note>
 
 <Accordion title="Troubleshooting">
@@ -265,7 +267,7 @@ Messages come back newest first. Look for the `received` label and your external
     {
       "inbox_id": "faircost773@agentmail.to",
       "thread_id": "3368f82c-77e7-4cb1-8071-bbf3597c8af2",
-      "message_id": "<010001a02e0497eb-fa6483d8-4007-4a83-b2e9-f2f363e1e07e-000000@email.amazonses.com>",
+      "message_id": "<CAF3x9Lq2mP7@mail.gmail.com>",
       "labels": ["received", "unread"],
       "timestamp": "2026-08-23T09:47:28Z",
       "from": "You <you@example.com>",
@@ -311,7 +313,7 @@ print(message.text)
 {
   "inbox_id": "faircost773@agentmail.to",
   "thread_id": "3368f82c-77e7-4cb1-8071-bbf3597c8af2",
-  "message_id": "<010001a02e0497eb-fa6483d8-4007-4a83-b2e9-f2f363e1e07e-000000@email.amazonses.com>",
+  "message_id": "<CAF3x9Lq2mP7@mail.gmail.com>",
   "labels": ["received", "unread"],
   "from": "You <you@example.com>",
   "to": ["faircost773@agentmail.to"],
@@ -542,12 +544,12 @@ Install: `npm install -g agentmail-cli` (CLI), `npm install agentmail` (TypeScri
 
 Imports: `import { AgentMailClient } from "agentmail"` in TypeScript. `from agentmail import AgentMail` and `from agentmail.inboxes import CreateInboxRequest` in Python. Both clients read `AGENTMAIL_API_KEY` when constructed with no arguments.
 
-Full mapping for every operation: `/integrations/sdks-and-cli`.
+More operations: `/integrations/sdks-and-cli`.
 
 ## Facts
 
-- The API base URL is `https://api.agentmail.to`. `AGENTMAIL_BASE_URL` must be the bare host because the CLI and SDKs prepend `/v0` themselves.
-- `POST /v0/inboxes` takes two optional fields. `username` sets the local part of `<username>@agentmail.to` and is generated when omitted. `display_name` labels the inbox and appears as the "from" name on mail the inbox sends.
+- The API base URL is `https://api.agentmail.to`. `AGENTMAIL_BASE_URL` must be the bare host because the CLI and the requests on this page add `/v0` themselves. The SDKs don't read this variable. For the EU region, see `/advanced/eu-region`.
+- Every field on `POST /v0/inboxes` is optional. `username` sets the local part of `<username>@agentmail.to` and is generated when omitted. `display_name` labels the inbox and appears as the "from" name on mail the inbox sends. The call also takes `domain`, `client_id`, `metadata`, `signature`, `status` and `deactivate_at`. See `/api-reference/inboxes/create`.
 - Inbox usernames are first come, first served.
 - `POST /v0/inboxes/<inbox_id>/messages/send` and `POST /v0/inboxes/<inbox_id>/messages/<message_id>/reply` accept `text` and/or `html`, and both respond with `message_id` and `thread_id`.
 - A reply gets a new `message_id` and keeps the `thread_id` of the message it answers.
@@ -555,7 +557,7 @@ Full mapping for every operation: `/integrations/sdks-and-cli`.
 - `GET /v0/inboxes/<inbox_id>/messages` returns message summaries newest first. The `preview` is optional. Full bodies come from `GET /v0/inboxes/<inbox_id>/messages/<message_id>`.
 - Messages the inbox sent carry the `sent` label. Messages the inbox received carry the `received` label.
 - An inbox can receive mail from its own address. Use a separate account to test delivery to and from an external address. If a message is missing, wait a little and list again.
-- Mail from an `@agentmail.to` address carries a "Sent via AgentMail" footer on the Free and Agent plans. A custom domain or a paid plan sends without the footer.
+- Mail sent on the Free and Agent plans carries a "Sent via AgentMail" footer, on a custom domain too. A paid plan sends without the footer.
 - Agent signup returns `api_key`, `inbox_id` and `organization_id`. Store them durably. Repeating signup with the same human email rotates the key.
 - Use an address outside `@agentmail.to` for `--human-email`. The agent's inbox can still use `@agentmail.to`.
 - Until verification, send only to the attached owner. Without an owner the inbox is receive-only. After ten failed attempts, wait for the code to expire (24 hours from issue). Use `agentmail agent attach-human` with the same address after expiry to get a new code without rotating the key.
@@ -563,11 +565,11 @@ Full mapping for every operation: `/integrations/sdks-and-cli`.
 ## Not supported
 
 - There is no `body` field on send or reply. Use `text` and/or `html`.
-- The "Sent via AgentMail" footer cannot be removed on the Free and Agent plans while sending from an `@agentmail.to` address.
+- The "Sent via AgentMail" footer cannot be removed on the Free and Agent plans.
 
 ## Good to know
 
-- Leave `/v0` out of `AGENTMAIL_BASE_URL`. If the value already contains `/v0`, CLI and SDK requests hit `/v0/v0/...` and return `404 Not Found`.
+- Leave `/v0` out of `AGENTMAIL_BASE_URL`. If the value already contains `/v0`, CLI requests and the `curl` commands above hit `/v0/v0/...` and return `404 Not Found`.
 - Message summaries do not include full bodies. HTML-only mail may also lack a `preview`.
 - URL-encode the `<`, `>`, and `@` characters when you put a `message_id` in a hand-built URL. A raw `message_id` does not work unencoded. The SDKs and CLI encode it for you.
 
@@ -575,7 +577,7 @@ Full mapping for every operation: `/integrations/sdks-and-cli`.
 
 | Error | HTTP status | Cause | Fix |
 | --- | --- | --- | --- |
-| `401` | 401 | `AGENTMAIL_API_KEY` is missing or invalid. | Export a valid key and send `Authorization: Bearer $AGENTMAIL_API_KEY`. |
+| `401` or `403` `Forbidden` | 401, 403 | `AGENTMAIL_API_KEY` is missing or invalid. | Export a valid key and send `Authorization: Bearer $AGENTMAIL_API_KEY`. |
 | `404` | 404 | The request URL is incorrect, usually a doubled `/v0`. | Set `AGENTMAIL_BASE_URL` to the bare host `https://api.agentmail.to`. |
 | `resource_taken` | 403 | The requested inbox `username` is owned by a different organization. Response `name` is `IsTakenError`. | Retry inbox creation with one of the up to 3 available names in `suggestions`. |
 | `already_exists` | 403 | The requested inbox `username` is already owned by your own organization. | Reuse the existing inbox, or retry with a name from `suggestions`. |
@@ -588,13 +590,13 @@ curl "$AGENTMAIL_BASE_URL/v0/auth/me" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-A success response confirms the key and the base URL. A `401` means the key is wrong, a `404` means the URL is wrong. A new `message_id` with the original `thread_id` confirms that AgentMail accepted the reply in the same conversation. Check the external account to confirm receipt.
+A success response confirms the key and the base URL. A `401` or `403` means the key is missing or invalid. A `404` means the URL is wrong. A new `message_id` with the original `thread_id` confirms that AgentMail accepted the reply in the same conversation. Check the external account to confirm receipt.
 
 ## Related
 
 - `/core/receive` - list, read, filter incoming mail and handle attachments.
-- `/advanced/custom-domains` - send from your own domain and drop the "Sent via AgentMail" footer.
+- `/advanced/custom-domains` - send from your own domain.
 - `/core/conversations` - fetch a whole thread by `thread_id` for full conversation context.
-- `/integrations/sdks-and-cli` - installs plus every operation mapped across CLI, TypeScript, and Python.
+- `/integrations/sdks-and-cli` - installs plus the main operations mapped across CLI, TypeScript, and Python.
 
 </Visibility>

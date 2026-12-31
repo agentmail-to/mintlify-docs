@@ -21,7 +21,7 @@ AgentMail is an email API. Your code can create an inbox for each agent and get 
 - Create an inbox in one call, then [send](/core/send), [receive](/core/receive), and reply from it.
 - [Webhooks](/advanced/webhooks) and [WebSockets](/advanced/websockets) wake your agent the moment mail lands.
 - [Threads](/core/conversations) arrive assembled, quotes stripped, attachments [extracted to text](/core/receive).
-- AgentMail rejects viruses and hides mail labeled `spam`, `blocked`, or `unauthenticated` from default listings.
+- AgentMail drops mail that carries a virus and hides mail labeled `spam`, `blocked`, or `unauthenticated` from default listings.
 - Server-side [allow and block lists](/core/inbound-control) bound who an inbox can mail. [Drafts](/core/send) act as a human-approval gate.
 - AgentMail handles email authentication for `@agentmail.to`. For a [custom domain](/advanced/custom-domains), publish the DNS records AgentMail generates.
 
@@ -131,8 +131,8 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 - The inbox address appears in the From line of the agent's mail and can live on your own domain (see `/advanced/custom-domains`).
 - Mail addressed to the agent's inbox stays out of human mailboxes because the address belongs to the agent.
 - Allow and block lists decide who an inbox can send to and receive from (see `/core/inbound-control`).
-- AgentMail handles the SPF, DKIM, and DMARC authentication that keeps an inbox's mail deliverable (see `/advanced/deliverability`).
-- Inbound mail is screened before the agent sees anything. AgentMail rejects viruses and messages that fail an enforced DMARC check. It labels the mail it accepts (see `/core/receive`).
+- AgentMail handles SPF, DKIM, and DMARC authentication for `@agentmail.to` addresses. For a custom domain, you publish the DNS records AgentMail generates (see `/advanced/custom-domains`).
+- Inbound mail is screened before the agent sees anything. AgentMail silently drops messages that carry a virus or fail an enforced DMARC check, so the sender gets no bounce. It labels the mail it keeps (see `/core/receive`).
 - Labels such as `spam`, `blocked`, and `unauthenticated` are hidden from the agent's default view.
 - When a message lands, a webhook (`/advanced/webhooks`) or WebSocket (`/advanced/websockets`) event wakes the agent.
 - The agent reads the whole thread for context (`/core/conversations`), then sends its reply through the same API into the same conversation (`/core/send`).
@@ -141,12 +141,12 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 - Retry an identical send with the same `Idempotency-Key` within 24 hours of completion to get the original IDs without sending again (see `/core/send`).
 - Drafts double as a human-approval gate: the agent writes the draft, a human reviews and sends it (see `/core/send`).
 - Pods isolate tenants inside an organization, and API keys scope to the organization, one pod, or one inbox (see `/advanced/multi-tenant`).
-- Receiving email is free. Plans meter outbound sends (see `/advanced/plans-and-usage`).
+- Plans meter outbound sends and cap mail storage (see `/advanced/plans-and-usage`).
 
 ### Connect it to your agent
 
 - The Quickstart (`/quickstart`) covers getting a key, creating an inbox, and running the full send, receive, and reply loop from the CLI, curl, or the SDKs.
-- Integration setup pages exist under `/integrations/` for LangChain, OpenAI Agents SDK, Vercel AI SDK, Google ADK, Mastra, eve, LiveKit Agents, Sim, Replit, OpenClaw, Grok, Hermes, Claude Cowork, OpenAI Codex, Cursor, and Devin.
+- Integration setup pages exist under `/integrations/` for LangChain, Claude Agent SDK, HydraDB, OpenAI Agents SDK, Vercel AI SDK, Google ADK, Mastra, eve, LiveKit Agents, Sim, Replit, OpenClaw, Grok, Manus, Hermes, Claude Cowork, Claude Code, OpenAI Codex, opencode, Cursor, and Devin.
 - Any MCP-capable client can connect through MCP and Skills (see `/integrations/mcp-and-skills`).
 - The four surfaces: CLI and SDKs (`/integrations/sdks-and-cli`), MCP and Skills (`/integrations/mcp-and-skills`), the Console web dashboard at `https://console.agentmail.to`, and the HTTP API reference (`/api-reference/inboxes/list`).
 - Support: the AgentMail Discord at `https://discord.gg/hTYatWYWBc`, or email `support@agentmail.cc` for anything you would rather not post publicly.
@@ -157,7 +157,7 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 
 - AgentMail runs email flows for your agent. No person needs to watch an email client.
 - AgentMail handles email authentication for `@agentmail.to` addresses. For a custom domain, AgentMail generates the DNS records and you publish them.
-- AgentMail rejects a message that carries a virus at the gateway. The message does not reach the agent.
+- AgentMail drops a message that carries a virus. The message does not reach the agent, and the sender gets no bounce.
 - AgentMail keeps mail labeled `spam`, `blocked`, or `unauthenticated` out of the agent's default view.
 
 ## Related
