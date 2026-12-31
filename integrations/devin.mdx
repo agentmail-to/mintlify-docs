@@ -8,7 +8,7 @@ icon: "/images/logos/devin.svg"
 <Visibility for="humans">
 
 <img src="/images/banners/integration-devin.svg" alt="" noZoom />
-Ask Devin to list your AgentMail inboxes or create a new address and email you from it. AgentMail makes these actions available as tools. Add them once in Devin's MCP Marketplace and every session can use them.
+Ask Devin to list your AgentMail inboxes or create a new address and email you from it. AgentMail makes these actions available as tools. Add them once as a custom MCP server, and your sessions can use them.
 
 ## What you will need
 
@@ -18,20 +18,22 @@ Ask Devin to list your AgentMail inboxes or create a new address and email you f
 <Steps>
 
 <Step title="Add the AgentMail MCP server">
-In Devin, open **Settings > Connections > MCP servers** and click **Add a custom MCP**. Use **HTTP** transport, `https://mcp.agentmail.to/mcp`, and an `x-api-key` header with your API key, then **Install and enable**.
+In Devin, open [**Customize > MCPs**](https://app.devin.ai/customize?tab=mcps), click **+**, and choose **Add custom MCP**. Enter a name and use **HTTP** transport with the server URL `https://mcp.agentmail.to/mcp`. Set **Authentication** to **Authorization header**, then enter `x-api-key` as the key and your API key as the value. Click **Add**.
+
+This adds the server for you. To add it for everyone, an admin first switches **Myself** to the organization.
 
 <img src="/images/integrations/devin-add-custom-mcp.png" alt="Devin's Add a custom MCP form filled in for AgentMail" />
 </Step>
 
 <Step title="Test the tools">
-Click **Test tools**. Devin validates the connection and enables the AgentMail tools for every session.
+Click **Test tools**. Devin connects to the server and lists the AgentMail tools.
 
 <img src="/images/integrations/devin-test-tools.png" alt="Devin reporting MCP server validation successful with the AgentMail tool list" />
 </Step>
 
 </Steps>
 
-Any Devin session can now use the tools. For example:
+Your Devin sessions can now use the tools. For example:
 
 ```text
 Create an AgentMail inbox and send a hi email from it to you@example.com.
@@ -54,13 +56,13 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 
 # Connect Devin to AgentMail
 
-Create an `@agentmail.to` inbox and send a message from any Devin session. Add AgentMail's hosted server as a custom MCP in Devin's marketplace and send the AgentMail API key in a request header.
+Create an `@agentmail.to` inbox and send a message from your Devin sessions. Add AgentMail's hosted server to Devin as a custom MCP and send the AgentMail API key in a request header.
 
 ## Do this
 
 1. Generate an API key at `https://console.agentmail.to/dashboard/api-keys`.
 
-2. In Devin, open **Settings > Connections**, switch to the **MCP servers** tab, click **Add a custom MCP**, and configure:
+2. In Devin, open **Customize > MCPs** (`https://app.devin.ai/customize?tab=mcps`), click **+**, and choose **Add custom MCP**. Enter a name, then fill in the form. This JSON shows the value for each field:
 
 ```json
 {
@@ -71,11 +73,11 @@ Create an `@agentmail.to` inbox and send a message from any Devin session. Add A
 }
 ```
 
-3. Click **Install and enable**, confirm the security notice, then click **Test tools** on the server page. On success the AgentMail tools are listed, **Enable in sessions** is on, and every session can invoke them by natural-language instruction.
+3. Click **Add**. If Devin shows a security notice, confirm it. Then click **Test tools** on the server page. On success the AgentMail tools are listed, **Enable in sessions** is on, and your sessions can invoke them by natural-language instruction.
 
 ## Facts
 
-- Adding a custom MCP server requires Devin's **Manage MCP Servers** admin permission. Non-admins request one with **Suggest MCP Integration**.
+- Any member can add a custom MCP server for themselves. Adding one for the whole organization requires the **Manage MCP Servers** permission: switch **Myself** to the organization before you add it. Without that permission, ask an admin or use **Suggest MCP Integration**.
 - The AgentMail server URL is `https://mcp.agentmail.to/mcp`, transport `HTTP`, authentication `Authorization header` with key `x-api-key`.
 - The server also supports OAuth. Devin's OAuth callback URL is `https://api.devin.ai/mcp/oauth/callback`.
 - **Test tools** validates the connection in an isolated environment before any session uses it. Success reads "MCP server validation successful" with the tool list alongside.
@@ -85,9 +87,11 @@ Create an `@agentmail.to` inbox and send a message from any Devin session. Add A
 
 | Error | Cause | Fix |
 | --- | --- | --- |
-| Test tools fails, `401` | Wrong Server URL, or the `x-api-key` header value is missing or invalid | Set the URL to exactly `https://mcp.agentmail.to/mcp` and paste a valid API key |
+| Test tools fails, `401` | The `x-api-key` header is missing or empty | Enter `x-api-key` as the header key and paste your API key as the value |
+| Test tools fails, `404` | Wrong server URL | Set the URL to exactly `https://mcp.agentmail.to/mcp` |
+| Test tools lists no AgentMail tools | The API key is wrong or incomplete. The server lists only the tools the key allows | Paste the complete API key, including its `am_` prefix |
 | `403` `resource_taken` or `already_exists` on `create_inbox` | The requested username is taken | Retry with one of the up to 3 names in `suggestions`, or omit `username` |
-| `403` `limit_exceeded` on `create_inbox` | The plan's inbox cap is reached; this fires before the name check | Delete an inbox or raise the cap as the error's `fix` directs |
+| `403` `limit_exceeded` on `create_inbox` | The plan's inbox cap is reached. The username is checked first, so a taken name returns the error above | Delete an inbox or raise the cap as the error's `fix` directs |
 
 ## Verify
 

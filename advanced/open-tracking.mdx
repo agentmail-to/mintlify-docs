@@ -11,7 +11,7 @@ AgentMail adds a small image to the HTML of each email you choose to track. It r
 
 ## Set up the domain
 
-Before enabling tracking, confirm that it’s available to your organization and that your privacy policy and the recipient’s consent allow it.
+Open tracking is included on every plan. Before enabling it, confirm that your privacy policy and the recipient’s consent allow it.
 
 The image loads from your own domain. For example, if your address is `team@example.com`, AgentMail uses `link.example.com`. You’ll need access to the domain’s DNS settings to point that name to AgentMail.
 
@@ -21,7 +21,7 @@ The image loads from your own domain. For example, if your address is `team@exam
 
 ## Track an individual email
 
-For an expected email, include these fields in the [send request](/core/send). Plain text alone can’t load the image.
+For an expected email, include these fields in the [send request](/core/send). Plain text alone can’t load the image. `track_opens` works when you send, reply or forward, but not yet on drafts or scheduled sends.
 
 ```json
 {
@@ -129,7 +129,7 @@ func main() {
 
 The `opened` label marks the first open. Look for its time in `opened_at` (TypeScript `openedAt`). If tracking was on but the timestamp is missing, AgentMail hasn’t recorded an open.
 
-To get a notification, include `message.opened` in `event_types` when you create or update an [inbox HTTP webhook](/advanced/webhooks#scope-a-webhook-to-a-pod-or-inbox) or create an [inbox polling webhook](/advanced/webhook-polling). An HTTP webhook delivers the notification to your server. A polling webhook queues it until your application asks for it.
+To get a notification, include `message.opened` in `event_types` when you create or update an [HTTP webhook](/advanced/webhooks) or create a [polling webhook](/advanced/webhook-polling). Organization, pod and inbox webhooks can all receive it. An HTTP webhook delivers the notification to your server. A polling webhook queues it until your application asks for it.
 
 A mail app may fetch the image automatically before anyone reads the email. Someone can also read the email with images blocked. The timestamp tells you when the image was requested, so you can’t tell for sure whether a person read the message or which recipient opened it.
 

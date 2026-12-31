@@ -74,14 +74,14 @@ print(sent.message_id, sent.thread_id)
 | `text` | string | The plain-text body. |
 | `html` | string | The HTML body. Send both `text` and `html` when you can: clients that cannot render HTML fall back to the text version, and having both helps deliverability. |
 | `reply_to` | string or string[] | Address or list of addresses that replies should go to instead of the sending inbox. |
-| `attachments` | object[] | Files to attach. Each entry takes a `filename` plus exactly one source: `content` (the Base64-encoded file bytes) or `url` (a link AgentMail downloads at send time). |
+| `attachments` | object[] | Files to attach. Each entry takes exactly one source: `content` (the Base64-encoded file bytes) or `url` (a link AgentMail downloads at send time). `filename`, `content_type`, `content_disposition` (`attachment` or `inline`) and `content_id` are optional. |
 | `labels` | string[] | Your own labels to store on the sent message, so you can find or filter it later. AgentMail stores them lowercased and adds `sent` on top. In the CLI, pass them as a JSON array: `--labels '["orders"]'`. |
 | `headers` | object | Custom SMTP headers to set on the outgoing email, as a map of header name to string value. Immediate sends only (send, reply, reply-all, forward); drafts silently ignore it. |
 
 One message can reach up to 50 recipients across `to`, `cc`, and `bcc` combined. BCC recipients get the email, but their addresses never appear in what other recipients see. Only the sent copy in your inbox lists them, under `bcc`.
 
 <Note>
-Every value in the `headers` map must be a string. The only way to leave a custom header off a send is to omit it from the map. Sends from shared-domain inboxes (addresses on `agentmail.to`) always carry AgentMail's `List-Unsubscribe` headers, and the `headers` map cannot override or suppress them. To control unsubscribe headers yourself, send from a [verified custom domain](/advanced/custom-domains), which passes your own headers through.
+Every value in the `headers` map must be a string. The only way to leave a custom header off a send is to omit it from the map. Sends from shared-domain inboxes (addresses on `agentmail.to`) always carry AgentMail's `List-Unsubscribe` headers, and the `headers` map cannot override or suppress them. To control unsubscribe headers yourself, send from a [verified custom domain](/advanced/custom-domains), which passes your own headers through. AgentMail adds none there, so set your own on commercial mail.
 </Note>
 
 The send returns the new message's `message_id` and the `thread_id` of the conversation it starts.
@@ -91,10 +91,7 @@ The send returns the new message's `message_id` and the `thread_id` of the conve
 The sent copy appears in your inbox with the `sent` label plus any labels you passed. A `message_id` confirms that AgentMail accepted the send. For an end-to-end test, send to a separate address and check for the message there. An inbox can receive its own mail, but that doesn’t tell you whether mail reaches another address.
 
 <Note>
-Mail sent from a shared `@agentmail.to` address carries a "Sent via AgentMail" footer while your organization is on the Free plan or the Agent plan (the plan an agent lands on when it signs itself up). To send without it:
-
-- send from an inbox on a [verified custom domain](/advanced/custom-domains), on any plan
-- or move to a paid plan (Developer and above), which sends unbranded even from `@agentmail.to`
+Mail carries a "Sent via AgentMail" footer while your organization is on the Free plan or the Agent plan (the plan an agent lands on when it signs itself up), even when you send from your own domain. To send without it, move to a [paid plan](/advanced/plans-and-usage) (Developer and above).
 </Note>
 
 <Accordion title="Troubleshooting">
@@ -116,6 +113,8 @@ If the receipt is already online and you don't need to inspect it, add this fiel
 ```
 
 For a local file or one you need to check first, replace `url` with `content`. Encode the bytes with `base64.b64encode(path.read_bytes()).decode("ascii")` in Python (`path` is a `pathlib.Path`) or `readFileSync("receipt.pdf").toString("base64")` with `node:fs` in TypeScript. The CLI takes the same attachment object with `--attachments`.
+
+With `content`, the whole request can be up to 6 MB, including the message body. A larger request returns `413`. For larger files, use `url` and keep the files around 30 MB in total per message.
 
 ## Set the name recipients see
 
@@ -208,7 +207,7 @@ print(inbox.display_name)
 
 <Accordion title="Troubleshooting">
 - **A display name containing a rejected character fails with a `400 ValidationError`** whose `errors` array lists the offending characters.
-- **A taken `username` returns a `403`.** Usernames are first come, first served: the code is `resource_taken` if a different organization owns it, or `already_exists` if your own organization does. Both list up to three currently available variants in `suggestions`, so your agent can pick one and retry. At your plan's inbox cap, `403 limit_exceeded` fires before the collision check, so a duplicate name can surface as the limit error instead.
+- **A taken `username` returns a `403`.** Usernames are first come, first served: the code is `resource_taken` if a different organization owns it, or `already_exists` if your own organization does. Both list up to three currently available variants in `suggestions`, so your agent can pick one and retry. At your plan's inbox cap, a taken name still returns one of these codes, and a free name returns `403 limit_exceeded`.
 - **An empty update body returns a `400 ValidationError`**. Include at least one field, such as `display_name`.
 </Accordion>
 
@@ -449,8 +448,6 @@ AgentMail checks for due drafts every minute. Delivery can take longer. A `send_
 
 ```json Sample response
 {
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
-  "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
   "draft_id": "5e971da0-d608-4a72-90ad-0af2fed7740b",
   "subject": "Following up",
@@ -475,7 +472,7 @@ You can change your mind any time before the draft fires:
 
 - `scheduled` means it is queued for its `send_at` time.
 - `sending` means it is going out right now, so it can no longer be edited or canceled.
-- `failed` means the send attempt failed. Set a new `send_at` to retry it.
+- `failed` means the send attempt failed. Set a new `send_at` to retry it. A draft that comes due while your account is suspended fails too, and AgentMail doesn't retry it.
 
 The full lifecycle:
 
@@ -624,10 +621,10 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - One message reaches up to 50 recipients across `to`, `cc`, and `bcc` combined.
 - Body fields are `text` and `html`. Sending both helps deliverability, and clients that cannot render HTML fall back to `text`.
 - `reply_to` sets the address or list of addresses replies go to instead of the sending inbox.
-- For a file you don't need to inspect, pass `attachments: [{ "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }]` with a working URL accessible without custom headers or cookies. If the fetch fails, the send fails with `403 message_rejected` naming the source's status, and no email goes out. For local or inspected bytes use Base64 `content` instead. Use one source per file.
+- For a file you don't need to inspect, pass `attachments: [{ "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }]` with a working URL accessible without custom headers or cookies. If the fetch fails, the send fails with `403 message_rejected` naming the source's status, and no email goes out. For local or inspected bytes use Base64 `content` instead. Use one source per file. With `content`, the whole request can be up to 6 MB, or it returns `413`. With `url`, keep the files around 30 MB in total per message.
 - BCC addresses appear on the sent copy. Check that other recipients cannot see them.
 - `labels` stores custom labels on the sent message, and AgentMail adds `sent` on top. The sent copy appears in the inbox.
-- Mail from a shared `@agentmail.to` address on the Free or Agent plan carries a "Sent via AgentMail" footer. A verified custom domain (any plan) or a paid plan (Developer and above) sends without it.
+- Mail sent on the Free or Agent plan carries a "Sent via AgentMail" footer, on a custom domain too. A paid plan (Developer and above) sends without it.
 
 ### Reply to a message
 
@@ -636,8 +633,8 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - AgentMail adds the quote block and the `Re:` subject. The response is a new `message_id` and the same `thread_id`.
 - Replies thread because AgentMail sets the standard `In-Reply-To` and `References` SMTP headers on the outgoing email. Received messages expose those ids as the `in_reply_to` and `references` fields.
 - Reply-loop prevention, in order: never respond to your own outbound mail (skip `message.sent` webhook events, and skip incoming messages from your own inbox in both webhooks and polls); do not reply when a received message's `headers` map has `Auto-Submitted` with any value other than `no` (that header marks out-of-office notices and other machine-generated mail; `Auto-Submitted: no` explicitly marks human-originated mail and stays safe to answer); cap your own replies per `thread_id` so any loop that slips through is bounded.
-- `headers` is a map of custom SMTP headers on immediate sends: new messages, replies, reply-alls, and forwards. Every value must be a string. Drafts do not take it: a `headers` field on draft create is silently ignored, so mail that needs custom headers must go through an immediate send. Sends from shared-domain (`agentmail.to`) inboxes always carry AgentMail's `List-Unsubscribe` headers; custom-domain inboxes pass their own headers through.
-- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/reply-all` derives `to` as the original `To` line plus the sender (or the sender's `Reply-To` address), minus the replying inbox's own address, and keeps the original `Cc` line.
+- `headers` is a map of custom SMTP headers on immediate sends: new messages, replies, reply-alls, and forwards. Every value must be a string. Drafts do not take it: a `headers` field on draft create is silently ignored, so mail that needs custom headers must go through an immediate send. Sends from shared-domain (`agentmail.to`) inboxes always carry AgentMail's `List-Unsubscribe` headers; custom-domain inboxes pass their own headers through, and AgentMail adds none there, so set your own on commercial mail.
+- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/reply-all` derives `to` as the original `To` line plus the sender (or the sender's `Reply-To` address), minus every address of the replying inbox, [aliases](/core/inboxes#addresses-and-aliases) included, and keeps the original `Cc` line.
 - `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/forward` requires a recipient in `to`, `cc`, or `bcc`. The subject defaults to `Fwd:` plus the original (pass `subject` to override), the original's attachments ride along with any added in the request, and the returned `thread_id` is the source conversation's.
 - A `message_id` contains `<`, `>`, and `@`. URL-encode it in reply, reply-all, and forward paths built by hand. The SDKs and CLI encode it automatically.
 
@@ -647,14 +644,14 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - A scheduled draft must have a recipient unless it is a reply draft created with `in_reply_to`, which derives recipients from the source message.
 - A scheduled draft comes back with `draft_id`, `send_status` of `scheduled`, and the labels `draft` and `scheduled`. Listing drafts filtered by the `scheduled` label shows everything queued in an inbox.
 - Reschedule a draft with a new `send_at`, unschedule with `send_at` set to `null` (the draft stays editable), cancel by deleting the draft.
-- `send_status` values: `scheduled` (queued), `sending` (going out now), `failed` (set a new `send_at` to retry).
+- `send_status` values: `scheduled` (queued), `sending` (going out now), `failed` (set a new `send_at` to retry). A draft that comes due while the account is suspended fails and isn't retried.
 - A draft that sends successfully is deleted, so a draft that can still be fetched has not gone out.
 - `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/drafts/{draft_id}/send` starts sending a draft immediately, scheduled or not. Optional `add_labels` and `remove_labels` adjust the labels stored on the sent message. Returns `message_id` and `thread_id`.
 - The `Idempotency-Key` header works on every send: new messages, replies, reply-alls, forwards, and draft sends. A key is 1 to 256 characters from `A-Z a-z 0-9 - . _ ~`, one key per email.
 - A retry with the same key and the same request returns the original `message_id` and `thread_id` and sends nothing, for 24 hours after the send. After 24 hours, check your own records before resending.
 - When two simultaneous requests share a key, one sends and the other gets a `409`. Wait for completion before retrying the identical request.
 - The sender name recipients see is the inbox's `display_name`, up to 256 characters. Rejected characters: `( ) < > @ , ; : \ " [ ]` and control characters.
-- Set `display_name` on `POST https://api.agentmail.to/v0/inboxes` (`username` and `display_name` both optional, AgentMail generates an address when `username` is omitted) or on `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}`. An update needs at least one of `display_name`, `status`, `deactivate_at`, `signature` or `metadata`.
+- Set `display_name` on `POST https://api.agentmail.to/v0/inboxes` (`username` and `display_name` both optional, AgentMail generates an address when `username` is omitted) or on `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}`. An update needs at least one of `email`, `add_aliases`, `remove_aliases`, `display_name`, `status`, `deactivate_at`, `signature` or `metadata`.
 - A new `display_name` applies to messages sent after the change. Delivered mail keeps the name it went out with, and the inbox's `email` address stays the same.
 
 ## Not supported
@@ -681,7 +678,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `ValidationError` | 400 | A draft was scheduled with no recipients. The `errors` array says the scheduled draft must specify to, cc, or bcc. | Give the draft a recipient before setting `send_at`. |
 | `resource_taken` | 403 | The inbox `username` belongs to another organization. | Pick one of the up to 3 available variants in `suggestions` and retry. |
 | `already_exists` | 403 | The organization already owns that `username`. | Use the existing inbox or pick a variant from `suggestions`. |
-| `limit_exceeded` | 403 | The plan's inbox cap is reached. This check runs before the collision check, so a duplicate `username` can surface as this error. | Resolve the cap, then retry. |
+| `limit_exceeded` | 403 | The plan's inbox cap is reached. The `username` is checked first, so a taken name returns its own code. | Resolve the cap, then retry. |
 | `Message not found` | 404 | No message with that id is visible to the credential, most often the `message_id` belongs to a different inbox. | Reply from the inbox that holds the message. |
 | `Draft not found` | 404 | The draft already sent, by its schedule or an earlier call, and was deleted with the send. | Use the `message_id` and `thread_id` the send returned. |
 | `conflict` (`IdempotencyKeyConflictError`) | 409 | The same `Idempotency-Key` was used for a different request, or a simultaneous duplicate is still in flight. | Wait for an in-flight send or restore the original request. Give each new email a new key. |

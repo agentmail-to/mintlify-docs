@@ -3,7 +3,7 @@ title: "Manage an inbox"
 description: "Set a sender name and signature, or pause mail without losing your address."
 ---
 
-An AgentMail inbox holds the mail and settings for one address. Once you set a signature, AgentMail adds it across conversations so your application doesn’t need to include it in every message.
+An AgentMail inbox holds the mail and settings for one main address and any [aliases](#addresses-and-aliases). Once you set a signature, AgentMail adds it across conversations so your application doesn’t need to include it in every message.
 
 ## Signatures
 
@@ -122,13 +122,71 @@ Your application can use **metadata** to remember which team handles the inbox. 
 
 Updates merge the values you provide. Remove one field with `{"metadata":{"queue":null}}` or clear everything with `{"metadata":null}`.
 
+## Addresses and aliases
+
+An inbox sends from its main address, `email`, and also receives mail at its `aliases`. When you change the main address, the old one becomes an alias, so mail sent to it still arrives. The inbox keeps its messages, threads, drafts and API keys.
+
+`inbox_id` is the address the inbox was created with, and it never changes. Use it to identify the inbox in your code, and show people `email`. Requests also accept any address the inbox has now.
+
+Use an organization key, or a key for the pod that contains the inbox, with `inbox_update`. An inbox key gets `403`. The SDK examples need TypeScript 0.5.70 or Python 2.0.42 or later. This update changes the main address and adds an alias.
+
+<CodeGroup>
+
+```bash API
+# Bash + curl + jq
+set -euo pipefail
+inbox=$(jq -nr --arg id "$AGENTMAIL_INBOX_ID" '$id | @uri')
+body='{"email":"support@example.com",
+  "add_aliases":["help@example.com"]}'
+curl -fsS -X PATCH "https://api.agentmail.to/v0/inboxes/$inbox" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
+  -H "Content-Type: application/json" -d "$body" |
+  jq '{inbox_id, email, aliases}'
+```
+
+```typescript TypeScript
+// bun add agentmail@0.5.72
+import { AgentMailClient } from "agentmail";
+
+const inbox = process.env.AGENTMAIL_INBOX_ID;
+if (!inbox) throw new Error("Set AGENTMAIL_INBOX_ID");
+const client = new AgentMailClient();
+const updated = await client.inboxes.update(inbox, {
+  email: "support@example.com", addAliases: ["help@example.com"],
+});
+console.log(updated.inboxId, updated.email, updated.aliases);
+```
+
+```python Python
+# Python 3.12 with agentmail==2.0.44
+import os
+from agentmail import AgentMail
+
+inbox = os.environ["AGENTMAIL_INBOX_ID"]
+client = AgentMail()
+updated = client.inboxes.update(
+    inbox, email="support@example.com", add_aliases=["help@example.com"],
+)
+print(updated.inbox_id, updated.email, updated.aliases)
+```
+
+</CodeGroup>
+
+Check that `email` shows the new address and `aliases` includes the old one. To switch back, set `email` to that alias. To stop receiving mail at an alias, send it in `remove_aliases`. If any address in a request is refused, nothing is saved.
+
+Use addresses on `agentmail.to` or on your [verified domain](/advanced/custom-domains), without a `+`. An alias’s domain must also receive mail. An inbox can have up to 5 aliases, including its old main addresses. Adding an alias on `agentmail.to` needs a paid plan, but you can change the main address there on any plan. You can’t remove the main address or the one the inbox was created with.
+
+To move an inbox to a new domain, verify the domain first, then set `email` to an address on it. Keep the old domain connected so mail to the old address still arrives.
+
+An inbox [provisioned through SCIM](/advanced/scim) can’t change its main address, and the request returns `409`. Add an alias instead.
+
 ## Deactivating an inbox
 
 **Pausing an inbox stops both sending and receiving. Mail that arrives during the pause won’t be delivered later.** A scheduled draft due during the pause can fail. Check pending drafts before pausing. If you only want to stop automatic replies, stop the program that answers mail and leave the inbox active.
 
 To pause the inbox itself, send `PATCH` to the inbox URL with `{"status":"deactivated"}`. The first `GET` after a change can still show the previous status. If it does, wait briefly and read again before relying on the new state.
 
-A new send during a pause fails with `403 inbox_deactivated`. Check any scheduled draft’s `send_status` before deciding whether to reschedule.
+A new send during a pause fails with `403 inbox_deactivated`. The inbox also can't [sign in to apps with AgentID](/advanced/agentid/sign-in) until you reactivate it. Check any scheduled draft’s `send_status` before deciding whether to reschedule.
 
 A manual pause keeps existing mail and API keys. To remove access, revoke the worker’s credentials and retire [polling subscriptions](/advanced/webhook-polling#pause-or-retire-a-consumer) separately. A [SCIM suspension](/advanced/scim#review-removal-behavior) through a directory can also revoke inbox credentials.
 

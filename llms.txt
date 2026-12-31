@@ -41,7 +41,7 @@ Use the [Quickstart](https://docs.agentmail.to/quickstart.md) if you're creating
 - [Use labels](https://docs.agentmail.to/extras/labels-and-system-labels.md): Track message state with custom labels and understand system labels.
 - [Understand deliverability](https://docs.agentmail.to/extras/deliverability-fundamentals.md): Learn how email authentication, sender reputation, bounces, and inbound screening affect delivery.
 - [Review security and compliance](https://docs.agentmail.to/extras/security-compliance.md): Read about SOC 2 compliance and email protections.
-- [Manage your account lifecycle](https://docs.agentmail.to/extras/account-lifecycle.md): Delete data, exercise GDPR rights, or close an account.
+- [Manage your account lifecycle](https://docs.agentmail.to/extras/account-lifecycle.md): Claim an inbox, manage billing, delete data, or exercise GDPR rights.
 
 Build from an example:
 
@@ -70,6 +70,7 @@ Build from an example:
 - [Share a domain with Google Workspace](https://docs.agentmail.to/advanced/google-workspace.md): Keep Gmail handling existing addresses and route unrecognized addresses to AgentMail.
 - [Provision inboxes with SCIM](https://docs.agentmail.to/advanced/scim.md): Map Okta or Microsoft Entra users to inboxes and plan for deactivation.
 - [Stream with a stored credential](https://docs.agentmail.to/advanced/proxy-stream.md): Point a server SDK at the credential proxy and detect incomplete responses.
+- [Watch and take over a browser](https://docs.agentmail.to/advanced/browser-live-view.md): Open a cloud browser's live view so a person can act in it, and leave its dialogs to them.
 
 ## Support
 

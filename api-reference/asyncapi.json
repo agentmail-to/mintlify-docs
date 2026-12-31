@@ -324,7 +324,7 @@
       },
       "inboxes_InboxId": {
         "type": "string",
-        "description": "The ID of the inbox.",
+        "description": "The ID of the inbox: the address it was created with. It stays the same when the inbox's address\nchanges. Requests also accept any address the inbox has now.",
         "title": "InboxId"
       },
       "threads_ThreadId": {

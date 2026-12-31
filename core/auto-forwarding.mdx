@@ -13,7 +13,7 @@ AgentMail sends a copy of each eligible incoming message to the verified address
 
 Verification confirms the destination mailbox owner approves the request. You can add an unverified address to a list, but it won’t receive copies yet.
 
-Start with a verified AgentMail organization and an [API key](/advanced/permissions) with `pod_update` permission for verification. The examples use the US API. Include `Authorization: Bearer <your API key>` on requests and `Content-Type: application/json` on requests with a body.
+Start with a verified AgentMail organization and an [API key](/advanced/permissions) with `pod_update` permission for verification. Auto-forwarding runs only in the US region, so the examples use the US API. Rules saved in the EU region don't forward mail. Include `Authorization: Bearer <your API key>` on requests and `Content-Type: application/json` on requests with a body.
 
 1. Replace `archive@example.com` with your approved destination. Send `POST https://api.agentmail.to/v0/forwarding/verifications` with `{"destination":"archive@example.com"}`. This emails a code to that mailbox.
 2. Have the mailbox owner confirm the request. Submit the same `destination` and the received `code` together in a JSON object to `POST https://api.agentmail.to/v0/forwarding/verifications/confirm`. Keep the code out of logs.
@@ -218,7 +218,23 @@ func main() {
 
 </CodeGroup>
 
-Read the list again. The archive should appear in `destinations` and be absent from `unverified`. Check that the next expected message reaches it once.
+Read the list again. The archive should appear in `destinations` and be absent from `unverified`. A change can take up to a minute to apply. Check that the next expected message reaches it once.
+
+## What the destination receives
+
+Each copy comes from your inbox, with a display name like `Jane Doe via support@example.com`. `Reply-To` is the original sender, and the subject stays the same. The copy doesn't join the original conversation. AgentMail saves it in the inbox as a sent message and fires `message.sent`.
+
+AgentMail doesn't forward:
+
+- Mail the inbox sends, bounce notices and automatic replies.
+- Mail labeled `spam`, `blocked` or `unauthenticated`.
+- Mail from the destination, or mail that was already forwarded. This stops loops.
+
+When one email reaches several inboxes that forward to the same address, that address gets one copy.
+
+Copies carry `Auto-Submitted: auto-generated`. Some helpdesk tools hold or reject automated mail, so check the tool's settings first.
+
+AgentMail retries temporary failures. A copy refused by a deactivated inbox, a suspended account or a send limit is never sent.
 
 ## Stop forwarding or inherit a rule
 

@@ -14,8 +14,8 @@ An email can pass AgentMail's spam and virus checks and still ask your agent to 
 
 AgentMail screens every inbound message before your agent sees it, with nothing to configure:
 
-- Mail carrying a virus is rejected at the gateway and never stored, so no infected message reaches an inbox.
-- For forwarded mail, AgentMail checks [authentication results from trusted forwarders](/core/inbound-control#understand-how-inbound-mail-is-classified). If DMARC still fails under a `quarantine` or `reject` policy, AgentMail rejects the message.
+- Mail carrying a virus is dropped and never stored, so no infected message reaches an inbox. The sender gets no bounce.
+- For forwarded mail, AgentMail checks [authentication results from trusted forwarders](/core/inbound-control#understand-how-inbound-mail-is-classified). If DMARC still fails under a `quarantine` or `reject` policy, AgentMail drops the message the same way.
 - Mail that fails spam screening is stored with the `spam` label.
 - Mail from a sender barred by your [inbound rules](/core/inbound-control) is stored with the `blocked` label.
 - Mail that cannot be verified as coming from its claimed sender is stored with the `unauthenticated` label.
@@ -32,7 +32,9 @@ If your organization enables Agent Armor in Labs (US production), check `agent_a
 
 In Hold mode, Agent Armor delays webhook and WebSocket notifications. Both `clear` and `unavailable` can trigger `message.received`. For `review`, Agent Armor labels the message `agent-armor-held` and holds `message.received` until release. Subscribe to `message.security.review` in Hold instead of `message.security.completed`. **A worker with read access can still fetch held mail.** Check direct reads and search results too. If your workflow requires a clear verdict, pause when the result is missing, `pending`, or `unavailable`, and route `review` to a person.
 
-Keep release separate from message handling. An organization admin can release held mail in the console. API release requires read access to the message and an explicit `agent_armor_release` grant. Release removes the `agent-armor-held` label and sends `message.received` and `message.security.override` in either order. The original verdict stays on the message. If your organization has a content-access policy, use the console to release mail.
+Keep release separate from message handling. An organization admin can release held mail in the console. API release requires read access to the message and the `agent_armor_release` permission. A key created without a `permissions` object can release held mail too. Give the agent that handles mail a restricted key without release or key-management permissions.
+
+Release removes the `agent-armor-held` label and sends `message.received` and `message.security.override` in either order. The original verdict stays on the message.
 
 Messages labeled `spam`, `blocked`, `unauthenticated` or `trash` don't trigger these security events. To find held mail in those categories, list threads with `agent-armor-held` and the corresponding include flags and label permissions.
 
@@ -89,6 +91,10 @@ curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/lists/sen
 ```
 
 ```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
 await client.inboxes.lists.create("example@agentmail.to", "send", "allow", {
   entry: "trusted-partner.example.com",
   reason: "approved customer domain",
@@ -96,6 +102,10 @@ await client.inboxes.lists.create("example@agentmail.to", "send", "allow", {
 ```
 
 ```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
 client.inboxes.lists.create(
     inbox_id="example@agentmail.to",
     direction="send",
@@ -119,7 +129,6 @@ You get back the stored entry. Check `entry_type` when a rule does not behave as
 
 ```json Sample response
 {
-  "scope_key": "inbox#example@agentmail.to#send#allow",
   "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
@@ -302,8 +311,6 @@ The draft comes back with a `draft_id` and the `draft` label. The `draft_id` is 
 
 ```json Sample response
 {
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
-  "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
   "draft_id": "2b3c4d5e-6f7a-4b1c-8c2d-3e4f5a6b7c8d",
   "subject": "Contract proposal",
@@ -356,7 +363,6 @@ Each entry is a summary with the `inbox_id` that owns the draft, so approval cod
   "count": 1,
   "drafts": [
     {
-      "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
       "inbox_id": "example@agentmail.to",
       "draft_id": "2b3c4d5e-6f7a-4b1c-8c2d-3e4f5a6b7c8d",
       "labels": ["draft"],
@@ -517,7 +523,7 @@ Oversight is not all or nothing. Loosen it as an agent earns trust:
 - Start new agents with a human copied on everything and drafts for every send.
 - Graduate routine email to autonomous sending, and keep drafts for high-value communications.
 - Keep the escalation path at every stage. An agent should know when to stop and ask for help.
-- Combine controls: an allowlist for autonomous sending to known recipients, drafts for unknown recipients, and a `cc` on everything during the first week.
+- Combine controls: an allowlist for autonomous sending to known recipients, drafts for unknown recipients, and a `cc` on everything during the first week. The allowlist also applies when you send a draft, so keep drafts for unknown recipients in an inbox without one.
 
 ### Audit decisions and tune the policy
 
@@ -606,12 +612,12 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 ## Facts
 
-- Inbound screening runs on every message with nothing to configure. Mail carrying a virus is rejected at the gateway and never stored.
-- AgentMail checks [authentication results from trusted forwarders](/core/inbound-control#understand-how-inbound-mail-is-classified). If DMARC still fails under a `quarantine` or `reject` policy, the gateway rejects the message without storing it.
+- Inbound screening runs on every message with nothing to configure. Mail carrying a virus is dropped and never stored. The sender gets no bounce.
+- AgentMail checks [authentication results from trusted forwarders](/core/inbound-control#understand-how-inbound-mail-is-classified). If DMARC still fails under a `quarantine` or `reject` policy, AgentMail drops the message the same way.
 - Inbound mail that fails spam screening is stored with the `spam` label. Mail from a sender barred by inbound rules is stored with the `blocked` label. Mail whose claimed sender cannot be verified is stored with the `unauthenticated` label.
 - Listings hide `spam`, `blocked`, and `unauthenticated` by default. Pair include flags with matching permissions, for example `include_spam` and `label_spam_read`.
 - Agent Armor (Labs, US production) checks for prompt injection. In Monitor, `message.received` can precede the verdict. Hold delays webhook and WebSocket notifications. Both `clear` and `unavailable` can trigger `message.received`. Held mail carries `agent-armor-held`. Subscribe to `message.security.review` in Hold and `message.security.completed` in Monitor. Hold withholds `message.received` for a review verdict until release. Direct reads and searches can still expose it. Check `agent_armor` before passing mail to the model. If a clear verdict is required, pause on missing, `pending` or `unavailable` results and route `review` to a person. A `clear` verdict grants no authority.
-- Reserve release for an organization admin in the console or a separate key with read access and explicit `agent_armor_release`. Release removes the label, retains the verdict and sends `message.received` and `message.security.override` in either order. Use the console if the organization has a content-access policy.
+- Reserve release for an organization admin in the console or a separate key with read access and `agent_armor_release`. A key created without a `permissions` object can release held mail too. Give the agent that handles mail a restricted key without release or key-management permissions. Release removes the label, retains the verdict and sends `message.received` and `message.security.override` in either order.
 - Mail labeled `spam`, `blocked`, `unauthenticated` or `trash` does not trigger these security events. List threads with `agent-armor-held` and the matching include flags and label permissions.
 - `extracted_text` on a reply holds only the sender's new content, with quoted history stripped out.
 - Labels AgentMail records for inbound messages include `received`, `unread`, `spam`, `unauthenticated`, `blocked`, and `trash`.
@@ -622,7 +628,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - `add_labels` on `PATCH /v0/inboxes/{inbox_id}/messages/{message_id}` accepts any string, for example `needs-human-review`. `remove_labels` takes a label off. The update response returns the message's new label state.
 - A label update reaches filtered listings about one second later. A list made in the same instant can miss the newest flag.
 - A send allowlist entry containing `@` matches that one address. Any other entry is a domain and matches every address on it. Check `entry_type` in the response when a rule misbehaves.
-- Once an inbox's send allowlist has any entry, a send that includes a non-matching recipient fails with `403` `message_rejected`, naming each blocked address, and no email goes out. AgentMail enforces this, not application code.
+- Once an inbox's send allowlist has any entry, a send that includes a non-matching recipient fails with `403` `message_rejected`, naming each blocked address, and no email goes out. AgentMail enforces this, not application code. It applies to draft sends too, so keep drafts for unknown recipients in an inbox without an allowlist.
 - List entries also exist at pod and organization scope and apply to every inbox inside. The most specific matching entry wins.
 - `reason` on a list entry is an optional note of up to 1,024 characters, stored on the entry.
 - When AgentMail can extract text from an attachment file, the attachment download call returns a `text_url` serving that text as a plain file.

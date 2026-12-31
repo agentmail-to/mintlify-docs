@@ -220,7 +220,7 @@ With this filter in place, the agent can read and answer mail in inboxes that al
 
 - **Installing `google-adk` without the `mcp` extra.** `from google.adk.tools.mcp_tool import McpToolset` then fails with `ImportError: cannot import name 'McpToolset'`. Install with `pip install "google-adk[mcp]==2.16.1"`, which adds the MCP client at a version ADK works with.
 - **An invalid Gemini key.** The run stops at your first message with a `400 INVALID_ARGUMENT` error saying `API key not valid`, before any email tool runs. `AGENTMAIL_API_KEY` covers only the email tools. The Gemini calls read their own variable, `GOOGLE_API_KEY` in Python and `GEMINI_API_KEY` in TypeScript.
-- **A missing or invalid `AGENTMAIL_API_KEY`.** The Python example reads the key when it loads `agent.py`. If the variable is missing, Python raises `KeyError` before connecting. If a tool returns `Forbidden (HTTP 403)`, check the key in `.env` and its permissions.
+- **A missing or invalid `AGENTMAIL_API_KEY`.** The Python example reads the key when it loads `agent.py`. If the variable is missing, Python raises `KeyError` before connecting. A wrong or incomplete key still connects, but the server lists only the tools your key allows, so the agent has no email tools. Check that `.env` holds the complete key, including its `am_` prefix. If a tool returns `Forbidden (HTTP 403)`, check the key's permissions.
 - **A free-tier Gemini key running dry mid-flow.** One agent turn spends a model call per tool step, so a small daily quota goes fast. The run then fails with `429 RESOURCE_EXHAUSTED` naming the exhausted limit and a retry delay, and a busy free-tier pool can answer `503 UNAVAILABLE` even before the quota runs out. Wait out the delay in the error, or point the agent at a model your key still has quota for.
 - **Running `adk run` from the wrong folder.** The agent argument is a path resolved from your current folder, so `adk run email_agent` fails with `Directory 'email_agent' does not exist` anywhere but the parent folder. Run it there, or pass the full path to the agent.
 
@@ -334,7 +334,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 
 ## Good to know
 
-- Starting the agent or discovering tools does not confirm that the key can run them. Check access by asking the agent to list your inboxes.
+- Starting the agent does not confirm the key. A wrong or incomplete key still connects, but the server lists only the tools the key allows, so the agent has no email tools. Check access by asking the agent to list your inboxes.
 - `adk run email_agent` does not resolve the agent from anywhere. The argument is a path resolved from the current folder.
 
 ## Errors

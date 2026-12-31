@@ -55,11 +55,19 @@ curl -X POST "https://api.agentmail.to/v0/domains" \
 ```
 
 ```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
 const domain = await client.domains.create({ domain: "example.com" });
 console.log(domain.domainId, domain.status);
 ```
 
 ```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
 domain = client.domains.create(domain="example.com")
 print(domain.domain_id, domain.status)
 ```
@@ -68,7 +76,8 @@ print(domain.domain_id, domain.status)
 
 | Param | Type | What it means |
 | --- | --- | --- |
-| `domain` | string | The domain or subdomain to register, like `example.com` or `mail.example.com`. Needs at least one dot. |
+| `domain` | string | The domain or subdomain to register, like `example.com` or `agents.example.com`. Needs at least one dot. Don't register `mail.example.com` together with `example.com`, which uses that host for bounces. |
+| `client_id` | string | Your own ID for the domain. Creating again with the same `client_id` returns the existing domain instead of a duplicate. |
 | `feedback_enabled` | boolean | Deliver bounce and complaint notifications to your inboxes as emails, so your agent learns when an address is dead or a recipient marked its mail as spam. Defaults to `true`. Set `false` to stop the notification emails. |
 | `inbound_enabled` | boolean | Receive mail on this domain. Defaults to `true`. Set `false` for send-only. |
 | `allow_conflicting_provider` | boolean | Allow registration alongside Google Workspace. Defaults to `false`. Only checked when receiving is enabled. This flag leaves DNS and routing unchanged. |
@@ -89,7 +98,7 @@ The response lists the DNS records in `records`. The DKIM key below is shortened
   "records": [
     {
       "type": "TXT",
-      "name": "agentmail._domainkey",
+      "name": "<selector>._domainkey",
       "value": "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GN...",
       "status": "MISSING"
     },
@@ -116,7 +125,7 @@ The response lists the DNS records in `records`. The DKIM key below is shortened
     {
       "type": "TXT",
       "name": "_dmarc",
-      "value": "v=DMARC1; p=reject; rua=mailto:dmarc@example.com",
+      "value": "v=DMARC1; p=reject; rua=mailto:dmarc@agentmail.to",
       "status": "MISSING"
     }
   ],
@@ -195,7 +204,7 @@ with open("example.com.zone", "wb") as f:
 
 </CodeGroup>
 
-Review how your provider handles existing records before importing. Add records manually if the import would overwrite records you need.
+Review how your provider handles existing records before importing. Porkbun's import, for example, replaces all of them. Add records manually if the import would overwrite records you need.
 
 </Step>
 <Step title="Verify the domain">
@@ -231,14 +240,14 @@ print(domain.status, domain.records)
 
 </CodeGroup>
 
-Instead of polling the get, you can subscribe to the `domain.verified` [webhook event](/advanced/webhooks) and start creating inboxes when it fires.
+AgentMail also checks unverified domains on its own, so the status can change without another verify call. Instead of polling the get, you can subscribe to the `domain.verified` [webhook event](/advanced/webhooks) and start creating inboxes when it fires.
 
 The domain's `status` tells you where you are.
 
 | Status | Meaning | Next action |
 | --- | --- | --- |
 | `NOT_STARTED` | Verification has not been requested. | Call verify. |
-| `PENDING` | Required records have not been found yet. | Publish the records, then wait for DNS propagation. |
+| `PENDING` | Required records have not been found yet. | Publish the records, then wait for DNS propagation. It can take from a few minutes to 48 hours. |
 | `INVALID` | At least one record was found but is misconfigured. | Find the record whose `status` is `INVALID` and fix its value (for MX records, the priority too). |
 | `FAILED` | Verification failed. | Check `reason`, correct any errors and call verify again. |
 | `VERIFYING` | Records are correct and authorization is in progress. | Get the domain again until the status changes. |
@@ -258,7 +267,7 @@ Check `reason` on the domain and on each invalid record. For `duplicate_records`
   "records": [
     {
       "type": "TXT",
-      "name": "agentmail._domainkey",
+      "name": "<selector>._domainkey",
       "value": "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GN...",
       "status": "VALID"
     },
@@ -285,7 +294,7 @@ Check `reason` on the domain and on each invalid record. For `duplicate_records`
     {
       "type": "TXT",
       "name": "_dmarc",
-      "value": "v=DMARC1; p=reject; rua=mailto:dmarc@example.com",
+      "value": "v=DMARC1; p=reject; rua=mailto:dmarc@agentmail.to",
       "status": "MISSING"
     }
   ],
@@ -346,6 +355,7 @@ For a pod-owned domain, create the inbox in that pod with `POST /v0/pods/{pod_id
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "support@example.com",
   "email": "support@example.com",
+  "aliases": [],
   "display_name": "Support",
   "created_at": "2026-08-25T10:12:04Z",
   "updated_at": "2026-08-25T10:12:04Z"
@@ -380,14 +390,14 @@ The new inbox's address is in `email`. Use its `inbox_id` to [send](/core/send) 
 **A domain will not verify.** When a domain sits in `PENDING` or `INVALID` longer than propagation explains, compare every returned record's name, type, value, and MX priority against what your provider actually serves. These are the usual causes:
 
 - **Records added at the wrong provider.** Records only count at the provider that controls the domain's active nameservers. Records added in a registrar panel are ignored when the nameservers point elsewhere (a domain bought at Namecheap but served by Cloudflare, for example).
-- **The domain got appended twice.** Many editors add your domain to the host automatically, so entering `agentmail._domainkey.example.com` creates `agentmail._domainkey.example.com.example.com`. Enter the relative host exactly as returned.
-- **Extra quotes or spaces in TXT values.** Some providers wrap TXT values in quotes for you, so pasting a pre-quoted value double-quotes it. Paste values exactly as returned and let the provider handle quoting.
+- **The domain got appended twice.** Many editors add your domain to the host automatically, so entering `<selector>._domainkey.example.com` creates `<selector>._domainkey.example.com.example.com`. Enter the relative host exactly as returned.
+- **Extra quotes or spaces in TXT values.** Some providers wrap TXT values in quotes for you, so pasting a pre-quoted value double-quotes it. Paste values exactly as returned and let the provider handle quoting. Route 53 is the exception: type the quotes yourself.
 - **Conflicting records.** Check for an old DKIM key at the same selector. Keep other services' selectors intact.
 - **More than one MX on the `mail` host.** The bounce return path host must carry exactly one MX record.
 - **Cached answers.** Check the authoritative nameservers first. Once the new records resolve, call verify again.
 - **Status reads `FAILED`.** For `ses_dkim_failed`, check the selector. For `ses_mail_from_failed`, check the `mail` MX and SPF. Request verification again after correcting the records.
 
-Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
+Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. The one exception is `include:agentmail.to` or `include:spf.agentmail.to`, which older guides had you add. Remove it: neither name publishes an SPF record, so checks against that policy end in `permerror`. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
 
 Check how your provider expects names and values.
 
@@ -399,9 +409,9 @@ Open [DNS > Records](https://developers.cloudflare.com/dns/manage-dns-records/ho
 In the DNS settings, enter the relative name, such as `mail` for `mail.example.com`. Follow GoDaddy's instructions to [add an MX record](https://www.godaddy.com/help/add-an-mx-record-19234) or [add a TXT record](https://www.godaddy.com/help/add-a-txt-record-19232).
 </Accordion>
 <Accordion title="Route 53">
-In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT agentmail._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
+In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), type double quotes around every TXT value, SPF and DMARC included. Put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT <selector>._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
 
-For MX, enter the priority and target together, like `10 inbound-smtp.us-east-1.amazonaws.com`. You can also [import a zone file](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-creating-importing.html).
+For MX, enter the priority and target together, like `10 inbound-smtp.us-east-1.amazonaws.com`. When the returned name is `@`, leave **Record name** blank. You can also [import a zone file](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-creating-importing.html).
 </Accordion>
 <Accordion title="Namecheap">
 When Namecheap hosts your DNS, open **Advanced DNS**. Enter relative hosts for [TXT records](https://www.namecheap.com/support/knowledgebase/article.aspx/317/2237/how-do-i-add-txtspfdkimdmarc-records-for-my-domain). For [MX records](https://www.namecheap.com/support/knowledgebase/article.aspx/434/2237/how-can-i-set-up-mx-records-required-for-mail-service/), review **Mail Settings** before changing the existing configuration.
@@ -441,7 +451,7 @@ If `dig +short` prints nothing, retry without `+short` to check the response cod
 
 For `support@agents.example.com`, register `agents.example.com` and leave `subdomains_enabled` off. In the `example.com` zone, the receiving MX host is `agents`, the MAIL FROM host is `mail.agents`, and the DMARC host is `_dmarc.agents`. Use the returned selector at `<selector>._domainkey.agents`. Leave the root MX alone.
 
-To use many subdomains, enable `subdomains_enabled` on the registered parent with the [update call](#domain-settings). Publish the returned wildcard MX (`*.example.com` for `example.com`). Once the parent is `VERIFIED`, pass the full subdomain to `POST /v0/inboxes`, for example `{ "username": "agent", "domain": "bot.example.com" }`. These inboxes use the parent's DKIM configuration. Find them in the inbox list. Only registered domains appear in the domain list.
+To use many subdomains, enable `subdomains_enabled` on the registered parent with the [update call](#domain-settings). Publish the returned wildcard MX (`*.example.com` for `example.com`). Once the parent is `VERIFIED`, pass the full subdomain to `POST /v0/inboxes`, for example `{ "username": "agent", "domain": "bot.example.com" }`. These inboxes use the parent's DKIM configuration and share its sending reputation. Find them in the inbox list. Only registered domains appear in the domain list. To keep a subdomain's reputation separate, register it as its own domain.
 
 <Accordion title="Troubleshooting">
 
@@ -489,7 +499,7 @@ print(domain.status, domain.records)
 
 Enabling `inbound_enabled` or `subdomains_enabled` on a verified domain returns it to `PENDING` until the new receiving or wildcard MX verifies. Publish the new records from the update response. Enabling `tracking_enabled` leaves `status` unchanged and starts `tracking_status` at `PENDING`. Check `tracking_reason` if tracking stalls. Wait for `tracking_status` to reach `VERIFIED` before using `track_opens`. Changing `feedback_enabled` needs no DNS change.
 
-When a domain should stop existing, delete it. The delete is permanent. Inboxes on the domain immediately stop sending and receiving, but you keep access to their stored data, so past threads and messages remain readable.
+When a domain should stop existing, delete it. The delete is permanent. You can't delete a domain while an inbox has its main address or an alias on it. The request returns `409` with code `cannot_delete`. Delete those inboxes or remove the aliases first.
 
 <CodeGroup>
 
@@ -522,7 +532,7 @@ Deleting frees a slot under your plan's domain cap, and the name can be register
 
 ## List registered domains
 
-List the registered domains in your organization, newest first. All three parameters are optional: `limit` and `page_token` page the results (pass the previous response's `next_page_token` to resume), and `ascending` flips to oldest first.
+List the registered domains in your organization, newest first. All parameters are optional: `limit` and `page_token` page the results (pass the previous response's `next_page_token` to resume), and `ascending` flips to oldest first. When you list a pod's domains, set `include_organization` to `true` to include the organization domains that all pods share.
 
 <CodeGroup>
 
@@ -669,35 +679,35 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 ### Register a custom domain
 
-- `POST /v0/domains` takes `domain` (required), `feedback_enabled` (bounce and complaint emails, default true), `inbound_enabled` (default true), `allow_conflicting_provider`, `subdomains_enabled` and `tracking_enabled` (last three default false).
+- `POST /v0/domains` takes `domain` (required), `client_id` (your own ID for the domain, makes the create safe to repeat), `feedback_enabled` (bounce and complaint emails, default true), `inbound_enabled` (default true), `allow_conflicting_provider`, `subdomains_enabled` and `tracking_enabled` (last three default false).
 - Use the exact regional targets in `records`. The receiving MX (`@` for the apex) uses `inbound-smtp`. For US domains the example priority is 10. The `mail` MX uses `feedback-smtp`.
 - AgentMail uses 1024-bit RSA keys for new domains. Older domains can still have a 2048-bit key or three DKIM CNAMEs. Keep working records in place. [RFC 8301](https://www.rfc-editor.org/rfc/rfc8301#section-3.2) sets a 1024-bit minimum and recommends at least 2048 bits. Contact [support@agentmail.cc](mailto:support@agentmail.cc) if your organization requires 2048 bits.
 - The DKIM record carries only the public half of the signing key. AgentMail holds the private key and signs outgoing mail with it.
-- Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
+- Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. The one exception is `include:agentmail.to` or `include:spf.agentmail.to`, which older guides had you add. Remove it: neither name publishes an SPF record, so checks against that policy end in `permerror`. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
 
 ### Register a subdomain
 
 - For a single subdomain, register `agents.example.com` with `subdomains_enabled` off. In the `example.com` zone, use `agents`, `mail.agents`, `_dmarc.agents` and `<selector>._domainkey.agents`. Avoid appending the zone twice.
 - For multiple subdomains enable `subdomains_enabled` on the parent and publish the required wildcard MX (`*.agents` for `agents.example.com` in that zone). An existing A record needs an explicit MX at that name. Use another name for a CNAME. With tracking enabled, `link` and its descendants are reserved.
-- The `mail` host (bounce return path) must carry exactly one `MX` record.
-- Domain `status` values and next action: `NOT_STARTED` (call verify), `PENDING` (required records not found yet, wait for propagation), `INVALID` (a record was found but is misconfigured, fix the value and MX priority of each record whose own `status` is `INVALID`), `FAILED` (check reason, correct errors and verify again), `VERIFYING` (records correct, get again until it changes), `VERIFIED` (create inboxes).
+- The `mail` host (bounce return path) must carry exactly one `MX` record. Don't register `mail.example.com` together with `example.com`, which uses that host for bounces.
+- Domain `status` values and next action: `NOT_STARTED` (call verify), `PENDING` (required records not found yet, wait for propagation, from a few minutes to 48 hours), `INVALID` (a record was found but is misconfigured, fix the value and MX priority of each record whose own `status` is `INVALID`), `FAILED` (check reason, correct errors and verify again), `VERIFYING` (records correct, get again until it changes), `VERIFIED` (create inboxes).
 - Per-record `status` values: `MISSING` (not found in DNS), `INVALID` (found with the wrong value), `VALID`.
-- `POST /v0/domains/{domain_id}/verify` starts verification without returning a result. Watch for `domain.verified` or get the domain again. Inspect `reason` for details. Check for cached DNS answers before editing a record again.
+- `POST /v0/domains/{domain_id}/verify` starts verification without returning a result. AgentMail also checks unverified domains on its own. Watch for `domain.verified` or get the domain again. Inspect `reason` for details. Check for cached DNS answers before editing a record again.
 - If a required record disappears, the domain can lose verification and block new inbox creation. Catch drift by getting the domain periodically and alerting when any record's `status` leaves `VALID`.
 - For pod-owned domains use `/v0/pods/{pod_id}/domains` and create inboxes with `POST /v0/pods/{pod_id}/inboxes`. The setup-link route is organization-level only.
 
 ### Domain settings
 
 - `PATCH /v0/domains/{domain_id}` takes at least one of `feedback_enabled`, `inbound_enabled`, `subdomains_enabled` and `tracking_enabled`. Omitted fields stay unchanged. Enabling `inbound_enabled` or `subdomains_enabled` on a verified domain returns it to `PENDING` until the new receiving or wildcard MX verifies. Publish the new records from the update response. Enabling `tracking_enabled` leaves `status` unchanged and starts `tracking_status` at `PENDING`. Check `tracking_reason` if tracking stalls. Wait for `tracking_status` to reach `VERIFIED` before using `track_opens`. Changing `feedback_enabled` needs no DNS change. Add any listed tracking CAA alongside existing CAA records.
-- `DELETE /v0/domains/{domain_id}` is permanent, stops the domain's inboxes sending and receiving immediately, keeps stored threads and messages readable, frees a slot under the plan's domain cap, and lets the name be registered again.
-- `GET /v0/domains` lists registered domains newest first. Optional `limit`, `page_token` (pass the previous response's `next_page_token`), and `ascending` (flips to oldest first). Entries carry settings and timestamps, get a single domain for `status` and per-record results.
-- Once the parent is verified, pass the full name to `POST /v0/inboxes`, e.g. `{ "username": "agent", "domain": "bot.example.com" }`. These inboxes use the parent's DKIM configuration. Only registered domains appear in `GET /v0/domains`.
+- `DELETE /v0/domains/{domain_id}` is permanent, frees a slot under the plan's domain cap, and lets the name be registered again. It returns `409` `cannot_delete` while an inbox has its main address or an alias on the domain. Delete those inboxes or remove the aliases first.
+- `GET /v0/domains` lists registered domains newest first. Optional `limit`, `page_token` (pass the previous response's `next_page_token`), and `ascending` (flips to oldest first). In pod scope, `include_organization=true` adds the organization domains that all pods share. Entries carry settings and timestamps, get a single domain for `status` and per-record results.
+- Once the parent is verified, pass the full name to `POST /v0/inboxes`, e.g. `{ "username": "agent", "domain": "bot.example.com" }`. These inboxes use the parent's DKIM configuration and share its sending reputation. Only registered domains appear in `GET /v0/domains`. To keep a subdomain's reputation separate, register it as its own domain.
 - Check MX for each name separately. Lower numbers are preferred. If `dig +short` prints nothing, retry without `+short` to check the response code. When a name exists with no MX, [SMTP](https://www.rfc-editor.org/rfc/rfc5321#section-5) can fall back to its A or AAAA records. A [null MX](https://www.rfc-editor.org/rfc/rfc7505) (`0 .`) explicitly declines mail.
 
 ### Customize DMARC policy
 
 - Keep a single DMARC policy at `_dmarc`. Preserve an existing policy and make sure it includes a `rua=mailto:` address for aggregate reports. AgentMail requires that address for verification. Check all your senders before tightening the policy. `p=reject` asks for rejection, `p=quarantine` for suspicious treatment and `p=none` for no special handling. Receivers decide.
-- In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT agentmail._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
+- In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), type double quotes around every TXT value, SPF and DMARC included. Put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT <selector>._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
 - If verification still fails, email `support@agentmail.cc` with the domain name and a screenshot of the DNS records.
 
 ## Requirements
@@ -714,7 +724,7 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - The verify call returns no verification result. Read progress with `GET /v0/domains/{domain_id}` or the `domain.verified` webhook event.
 - SPF, DKIM and DMARC TXT records do not route incoming messages.
 - Copy DNS record values from the returned `records` array, not from documentation samples. The DKIM value is generated per domain, and only the returned `records` array is the source of truth.
-- Don't import a zone file if it would overwrite existing records.
+- Don't import a zone file if it would overwrite existing records. Porkbun's import replaces all of them.
 
 ## Errors
 
@@ -725,6 +735,7 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `resource_taken` | 403 | a different organization registered the domain | pick a different name |
 | `limit_exceeded` | 403 | the plan's domain cap is reached | the error names the plan that raises the cap, deleting a domain frees a slot |
 | `unprocessable` | 422 | reserved name or conflicting provider | pick another name or follow the shared Google Workspace setup |
+| `cannot_delete` | 409 | domain delete while an inbox has its main address or an alias on the domain | delete those inboxes or remove the aliases first |
 | `domain_not_verified` | 403 | inbox create before the domain reaches `VERIFIED` | finish verification, the error names the domain |
 | `not_found` (message `Domain not found`) | 404 | inbox create on a domain not registered under your organization, or outside the key's scope | check the registration and the key's scope |
 | `422` | 422 | inbox create on an unregistered subdomain without `subdomains_enabled`, or a zone file request for a domain that predates zone file support | enable subdomains with `PATCH /v0/domains/{domain_id}`, or publish the `records` array by hand |

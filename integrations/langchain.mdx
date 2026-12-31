@@ -11,6 +11,8 @@ icon: "/images/logos/langchain.svg"
 <img src="/images/banners/integration-langchain.svg" alt="" noZoom />
 Your agent can find an email even if you don't remember the exact wording. AgentMail gives it an inbox, and `langchain-agentmail` turns each message into a document you can search. The package also gives the agent tools to send mail and reply when a new message arrives.
 
+This page uses Python. In TypeScript, install `agentmail-toolkit` and import `AgentMailToolkit` from `agentmail-toolkit/langchain`.
+
 The same tools work in LangGraph. LangChain's `create_agent` builds a LangGraph graph, and you can use the individual `langchain-core` tools in a larger graph too.
 
 ## 0. Get API keys
@@ -65,9 +67,9 @@ Each tool wraps one AgentMail operation:
 | Tool | What it does |
 | --- | --- |
 | `agentmail_list_inboxes` | List the inboxes the agent owns, with each `inbox_id`. |
-| `agentmail_create_inbox` | Create an inbox with a chosen or generated username. |
-| `agentmail_list_threads` | List conversations across the agent's inboxes, with label and time filters. |
-| `agentmail_get_thread` | Read every message in one conversation. |
+| `agentmail_create_inbox` | Create an inbox with a generated username. |
+| `agentmail_list_threads` | List conversations across the agent's inboxes, with a label filter. |
+| `agentmail_get_thread` | Read one conversation, up to its 100 newest messages. |
 | `agentmail_list_messages` | List one inbox's messages with previews. |
 | `agentmail_get_message` | Read one message's full plain-text body. |
 | `agentmail_send_message` | Send a new email, with optional attachments. |
@@ -125,9 +127,9 @@ from agent import agent
 result = agent.invoke({
     "messages": [(
         "user",
-        "Create an inbox with the display name 'Support agent', then send an "
-        "email from it to you@example.com with the subject 'Hello from my agent' "
-        "and a one-line introduction. Reply with the inbox address once the email is out.",
+        "Create an inbox, then send an email from it to you@example.com "
+        "with the subject 'Hello from my agent' and a one-line introduction. "
+        "Reply with the inbox address once the email is out.",
     )]
 })
 print(result["messages"][-1].content)
@@ -143,7 +145,7 @@ Save the inbox address. Steps 3 and 4 use it.
 This prompt lets AgentMail generate the username.
 
 <Accordion title="Troubleshooting">
-- **`403` on the create when you ask for a specific username.** The name is taken, and the error lists up to three available alternatives in `suggestions`. The tool hands the whole error text to the model, so the agent can pick one and retry within the same run.
+- **`TypeError` on the create when you ask for a username or display name.** `agentmail_create_inbox` can't set either one in this version of the package. Leave them out of the prompt, or create the inbox with the [Python SDK](/integrations/sdks-and-cli) and give the agent its address.
 </Accordion>
 
 ## 3. Test searching the inbox
@@ -171,11 +173,11 @@ Hello from my agent | Hello! This is a message sent from my agent.
 Sent via Ag
 ```
 
-The trailing fragment is AgentMail's plain-text signature. It lives inside the body, so the 60-character slice cuts through it.
+The trailing fragment is the "Sent via AgentMail" footer, which the Free and Agent plans add to every email. It lives inside the body, so the 60-character slice cuts through it. Paid plans don't add it.
 
 The loader fetches the full body of every message it loads, so set `limit` on large inboxes.
 
-A document's `page_content` is the plain-text body, with quoted history stripped. Its `metadata` carries `inbox_id`, `message_id`, `thread_id`, `from`, `to`, `subject`, `labels`, `timestamp`, and attachment details. That is everything a search hit needs to become an action: pass its `message_id` to `agentmail_reply_to_message` to answer the message you found, or its `thread_id` to `agentmail_get_thread` to read the whole conversation.
+A document's `page_content` is the plain-text body, with quoted history stripped. Its `metadata` carries `inbox_id`, `message_id`, `thread_id`, `from`, `to`, `subject`, `labels`, `timestamp`, and attachment details. That is everything a search hit needs to become an action: pass its `message_id` to `agentmail_reply_to_message` to answer the message you found, or its `thread_id` to `agentmail_get_thread` to read the conversation.
 
 For keyword matching without an embedding model, `AgentMailRetriever(inbox_id="<inbox_id>", k=5).invoke("invoice")` scans recent messages in-process.
 
@@ -286,6 +288,7 @@ Limited to these three tools, the agent can only read conversations and send rep
 
 - **Missing `AGENTMAIL_API_KEY`.** `AgentMailToolkit.from_api_key()` and every tool constructed without an explicit key read the environment variable, and raise `ValueError: AgentMail API key not found` when it is unset. Export the key before building the agent.
 - **Judging a run by its final message.** An AgentMail API error can reach the model as text, so an agent can report success after a failed operation. When the outcome looks wrong, inspect the `ToolMessage` entries in `result["messages"]` to see each tool's actual response.
+- **`AttributeError` from a list tool.** `agentmail_list_threads` and `agentmail_list_messages` can't filter by time in this version of the package. Filter by label instead.
 - **Verifying a re-serialized body.** `verify_signature` needs the exact raw bytes of the request body. Parse the JSON only after verification, the way `webhook_app.py` does. If re-encoding changes even a space, the receiver returns `400`.
 
 </Accordion>
@@ -363,12 +366,14 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - `agentmail_create_draft` supports scheduled delivery via `send_at`. `agentmail_get_attachment` returns an expiring download URL. `agentmail_reply_to_message` supports reply-all.
 - `AgentMailLoader` yields one `Document` per message. `page_content` is the plain-text body with quoted history stripped. `metadata` carries `inbox_id`, `message_id`, `thread_id`, `from`, `to`, `subject`, `labels`, `timestamp`, and attachment details.
 - `AgentMailLoader` fetches the full body of every message it loads. Set `limit` on large inboxes.
-- Sent messages carry AgentMail's plain-text signature inside the body text.
+- On the Free and Agent plans, sent messages end with a "Sent via AgentMail" footer inside the body text. Paid plans don't add it.
 - `parse_event` returns typed models for `message.received`, `message.sent`, `message.delivered`, `message.bounced`, `message.complained`, `message.rejected`, and `domain.verified`.
 - Only `webhooks.create` and `webhooks.get` by ID return the signing `secret` (`whsec_`). `webhooks.list` leaves it out. Store it privately as `AGENTMAIL_WEBHOOK_SECRET`. Never print the secret or the raw delivery.
 - Webhook URLs must be reachable from the public internet over HTTPS.
 - A delivery passes `verify_signature` only when signed with the webhook's secret over the exact raw request body.
-- Creating an inbox with a taken username returns a `403` listing up to 3 available alternatives in `suggestions`. The full error text goes to the model, so the agent can pick one and retry in the same run.
+- `agentmail_create_inbox` can't set a username or display name in this version of the package. To choose them, create the inbox with the core SDK and give the agent its address.
+- `agentmail_list_threads` and `agentmail_list_messages` can't filter by time in this version of the package. Filter by label instead.
+- `agentmail_get_thread` returns up to the 100 newest messages of a conversation.
 - A reply-only agent needs three tools: `agentmail_list_threads`, `agentmail_get_thread`, `agentmail_reply_to_message`. Filter `toolkit.get_tools()` by `tool.name` before passing the list to `create_agent`.
 
 <span id="not-supported" />
@@ -389,7 +394,8 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 | --- | --- | --- | --- |
 | `ValueError: AgentMail API key not found` | none, Python exception | `AGENTMAIL_API_KEY` unset when the toolkit or a tool is built without an explicit key | Export `AGENTMAIL_API_KEY` before building the agent |
 | `InvalidSignatureError` | return `400` | Wrong `AGENTMAIL_WEBHOOK_SECRET`, or the bytes changed before verification | Verify the raw request body with the secret from `webhooks.create` or `webhooks.get` |
-| `403` from `agentmail_create_inbox` | 403 | Requested inbox username is taken | Use one of the up to 3 names in `suggestions`, or omit the username so AgentMail generates one |
+| `TypeError: InboxesClient.create() got an unexpected keyword argument` | none, tool result text | The model passed a username, domain, display name or client ID to `agentmail_create_inbox` | Leave them out of the prompt, or create the inbox with the core SDK |
+| `AttributeError: 'str' object has no attribute 'tzinfo'` | none, tool result text | The model passed `before` or `after` to a list tool | Ask for a label filter or a limit instead |
 
 ## Verify
 
@@ -408,6 +414,7 @@ Success prints the 14 `agentmail_*` tool names. `ValueError: AgentMail API key n
 - /advanced/webhooks - hosting, delivery retries, and deduplication for inbound events
 - /core/send - attachments, HTML bodies, and the operations behind the send tools
 - /integrations/mcp-and-skills - hosted MCP server as an alternative to this package
+- `agentmail-toolkit/langchain` (npm) - AgentMail tools for LangChain in TypeScript
 - /advanced/safety - boundaries for agents steered by untrusted email
 
 </Visibility>

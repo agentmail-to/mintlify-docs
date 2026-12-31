@@ -19,11 +19,17 @@ Choose where you want to use Grok.
   <Tile href="#grok-build" title="Grok Build (CLI)">
     Register the AgentMail MCP server with an API key.
   </Tile>
+  <Tile href="#grok-bot" title="Grok Bot">
+    Add the AgentMail app and sign in.
+  </Tile>
+  <Tile href="#grok-api" title="Grok API">
+    Pass the AgentMail tools to a model in your own code.
+  </Tile>
 </Columns>
 
 ## Grok app
 
-Add AgentMail as a custom connector. You need a Grok account and an [AgentMail account](https://console.agentmail.to).
+Add AgentMail as a custom connector. You need a Grok account and an [AgentMail account](https://console.agentmail.to). On a Grok Business or Enterprise plan, a [team admin must add the connector](https://docs.grok.com/grok/connector-management) first.
 
 <Steps>
 
@@ -59,6 +65,8 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 
 ## Grok Build
 
+These steps are for Grok Build in the terminal. For the desktop app, formerly Cursor, see [Cursor](/integrations/cursor).
+
 [Grok Build](https://docs.x.ai/build/overview) authenticates with an API key. [Generate one](https://console.agentmail.to/dashboard/api-keys), then register the MCP server:
 
 ```bash
@@ -88,6 +96,43 @@ Then ask a `grok` session to use it:
 Create an AgentMail inbox and send a hi email from it to you@example.com.
 ```
 
+## Grok Bot
+
+[Grok Bot](https://docs.grok.com/grok-bot/overview) connects to AgentMail as an app. You sign in through the browser, so you don't need an API key. Check [which plans include Grok Bot](https://docs.grok.com/grok-bot/get-started) first.
+
+1. In Grok Bot, open **Connect apps**, search for `AgentMail`, and add it.
+2. When Grok Bot asks you to **Authorize** or **Authenticate**, sign in to AgentMail and click **Allow**. The sign-in page can show Cursor as the app, because Grok Bot uses Cursor's plugins.
+3. In a chat, paste the same test prompt.
+
+To use an API key instead, choose **Add a custom connector** in the desktop app. Set the type to **Remote HTTPS** and the server URL to `https://mcp.agentmail.to/mcp`. Under **HTTP headers**, add `x-api-key` with your API key as the value, then choose **Add plugin**.
+
+## Grok API
+
+In your own code, add AgentMail to the `tools` of a Grok API request as a [remote MCP server](https://docs.grok.com/developers/tools/remote-mcp). This example uses the OpenAI Python SDK (`pip install openai`). Set `XAI_API_KEY` and `AGENTMAIL_API_KEY` before you run it:
+
+```python
+import os
+from openai import OpenAI
+
+client = OpenAI(api_key=os.environ["XAI_API_KEY"], base_url="https://api.grok.com/v1")
+
+response = client.responses.create(
+    model="grok-4.7",
+    input="List my AgentMail inboxes.",
+    tools=[
+        {
+            "type": "mcp",
+            "server_label": "agentmail",
+            "server_url": "https://mcp.agentmail.to/mcp",
+            "headers": {"x-api-key": os.environ["AGENTMAIL_API_KEY"]},
+        }
+    ],
+)
+print(response.output_text)
+```
+
+The request includes your AgentMail key, so use a key with only the [permissions](/advanced/permissions) the task needs.
+
 ## Next Steps
 
 <CardGroup cols={2}>
@@ -105,7 +150,7 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 
 # Connect AgentMail to Grok
 
-Give Grok an email inbox of its own through the hosted AgentMail MCP server at `https://mcp.agentmail.to/mcp`, from the Grok app (custom connector, OAuth) or Grok Build (CLI, API key).
+Give Grok an email inbox of its own through the hosted AgentMail MCP server at `https://mcp.agentmail.to/mcp`, from the Grok app (custom connector, OAuth), Grok Build (CLI, API key), Grok Bot (app, OAuth) or the Grok API (remote MCP tool, API key).
 
 ## Do this
 
@@ -133,14 +178,26 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 ## SDK
 
 - Grok app: **Plugins > Connectors > New Connector > Custom**, name `AgentMail`, server URL `https://mcp.agentmail.to/mcp`. The app authenticates over OAuth (Sign in and Allow); no API key.
-- Grok Build: `grok mcp add --transport http agentmail https://mcp.agentmail.to/mcp --header "Authorization: Bearer $AGENTMAIL_API_KEY"`. Or write `~/.grok/config.toml` under `[mcp_servers.agentmail]` and start a new session. Keep the file out of version control if it contains the key.
+- Grok Build: `grok mcp add --transport http agentmail https://mcp.agentmail.to/mcp --header "Authorization: Bearer $AGENTMAIL_API_KEY"`. Or write `~/.grok/config.toml` under `[mcp_servers.agentmail]` and start a new session. Keep the file out of version control if it contains the key. For the Grok Build desktop app, formerly Cursor, see [Cursor](/integrations/cursor).
+- Grok Bot: open **Connect apps**, search `AgentMail`, add it, then authorize in the browser (OAuth). To use an API key, choose **Add a custom connector** in the desktop app: type **Remote HTTPS**, server URL `https://mcp.agentmail.to/mcp`, HTTP header `x-api-key`.
+- Grok API: add this object to the `tools` array of a `https://api.grok.com/v1/responses` request:
+
+```json
+{
+  "type": "mcp",
+  "server_label": "agentmail",
+  "server_url": "https://mcp.agentmail.to/mcp",
+  "headers": { "x-api-key": "<API_KEY>" }
+}
+```
 
 ## Facts
 
-- Hosted MCP server URL for both surfaces: `https://mcp.agentmail.to/mcp`. Full tool catalog and OAuth details: [MCP and Skills](/integrations/mcp-and-skills).
-- The Grok app custom connector takes only a name and server URL, then authenticates over OAuth. No API key.
+- Hosted MCP server URL for every surface: `https://mcp.agentmail.to/mcp`. Full tool catalog and OAuth details: [MCP and Skills](/integrations/mcp-and-skills).
+- The Grok app custom connector takes only a name and server URL, then authenticates over OAuth. No API key. On a Grok Business or Enterprise plan, a team admin must add the connector first.
+- Grok Build puts the server name in front of each tool name: `agentmail__create_inbox`. Grok Bot shows the plain name: `create_inbox`.
 - Grok Build passes the API key as an `Authorization: Bearer` header. An `x-api-key` header starts an OAuth sign-in instead.
-- A running `grok` session does not pick up manual `~/.grok/config.toml` edits. Start a new session.
+- A running `grok` session does not pick up manual `~/.grok/config.toml` edits by itself. Start a new session, or run `/mcps` and press `r` to refresh.
 - `grok mcp doctor agentmail` runs a live handshake with the server.
 - Creating an inbox without a username lets AgentMail generate an available one. A taken username makes `create_inbox` return `403` with up to 3 available variants in `suggestions`.
 
@@ -162,7 +219,7 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 grok mcp doctor agentmail
 ```
 
-A live handshake succeeds, and the prompt "Create an AgentMail inbox and send a hi email from it to you@example.com" makes the agent call `create_inbox` and `send_message` and report the new `@agentmail.to` address.
+A live handshake succeeds, and the prompt "Create an AgentMail inbox and send a hi email from it to you@example.com" makes the agent call `agentmail__create_inbox` and `agentmail__send_message` and report the new `@agentmail.to` address.
 
 ## Related
 

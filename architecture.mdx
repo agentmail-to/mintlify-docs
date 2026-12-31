@@ -73,11 +73,11 @@ curl "https://api.agentmail.to/v0/auth/me" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-The response's `scope_type` (`organization`, `pod`, or `inbox`) and `scope_id` identify the scope. The response doesn't list permissions.
+The response's `scope_type` (`organization`, `pod`, or `inbox`) and `scope_id` identify the scope. `permissions` lists what the key can do.
 
 <span id="agent-armor" />
 
-Set `permissions` when you create a worker key. Only actions you set to `true` are included, and a child key can't exceed its parent's grants. A registered public key inherits the registering key's permissions by default. A new bearer key without a permissions object has broad access, including `app_connect`, with exceptions. For example, you must explicitly grant [`agent_armor_release`](/advanced/permissions#agent-armor). To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
+Set `permissions` when you create a worker key. Only actions you set to `true` are included, and a child key can't exceed its parent's grants. A registered public key inherits the registering key's permissions by default. A new bearer key without a permissions object has broad access, including `app_connect` and [`agent_armor_release`](/advanced/permissions#agent-armor). To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`. If a separate reviewer must release held mail, leave out `agent_armor_release` and the key-management permissions too.
 
 ## Next Steps
 
@@ -115,7 +115,8 @@ A pod-scoped key to a Default Pod (whose `pod_id` always equals the `organizatio
   "scope_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
-  "api_key_id": "3c4d5e6f-7a8b-4c3d-9e4f-5a6b7c8d9e0f"
+  "api_key_id": "3c4d5e6f-7a8b-4c3d-9e4f-5a6b7c8d9e0f",
+  "permissions": ["inbox_read", "message_read"]
 }
 ```
 
@@ -125,10 +126,11 @@ A pod-scoped key to a Default Pod (whose `pod_id` always equals the `organizatio
 - `pod_id`: present for pod- and inbox-scoped keys.
 - `inbox_id`: present for inbox-scoped keys.
 - `api_key_id`: present when authentication used an API key, absent for JWT and proxy credentials.
+- `permissions`: what the key can do after scope and policy restrictions. An empty list means it has no permissions.
 
 ## Facts
 
-- The resource kinds: organization, pod, inbox, draft, message, thread, label, domain, webhook, list, API key. Every resource has exactly one place in the hierarchy.
+- The main resource kinds: organization, pod, inbox, draft, message, thread, label, domain, webhook, list, API key. Features such as [Calendar](/calendar/overview) and stored credentials add their own. Every resource has exactly one place in the hierarchy.
 - A draft belongs to an inbox and has its own `draft_id`. [Sending the draft](/api-reference/inboxes/drafts/send) returns a `message_id` and a `thread_id`.
 - An organization is the account. Every resource belongs to an organization, and every API key is tied to exactly one organization.
 - A pod is a compartment inside the organization. Use a separate pod and scoped key for each tenant.
@@ -147,8 +149,8 @@ A pod-scoped key to a Default Pod (whose `pod_id` always equals the `organizatio
 ### Keys and scopes
 
 - Keep the provisioning key on your server. Set `permissions` on worker keys. Only `true` entries are granted within scope and within the parent's permissions. For inbox details and mail (including threads), use `inbox_read` and `message_read`.
-- The key identifies the organization for these requests. `GET /v0/auth/me` doesn't list grants. A registered public key inherits the registering key's permissions by default. A bearer key without `permissions` has broad access, including `app_connect`. `agent_armor_release` requires an explicit grant. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
-- A pod-scoped key selects one pod, and requests with a pod-scoped key omit the `/pods/{pod_id}` path segment: `GET /v0/inboxes` lists the pod's inboxes.
+- The key identifies the organization for these requests. `GET /v0/auth/me` lists what the key can do in `permissions`. A registered public key inherits the registering key's permissions by default. A bearer key without `permissions` has broad access, including `app_connect` and `agent_armor_release`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`. If a separate reviewer must release held mail, leave out `agent_armor_release` and the key-management permissions too.
+- A pod-scoped key selects one pod, so you can omit the `/pods/{pod_id}` path segment for its inboxes, threads and drafts: `GET /v0/inboxes` lists the pod's inboxes. Keep the segment for pod settings such as [auto-forwarding](/core/auto-forwarding), [smart labels](/core/smart-labels) and [SCIM](/advanced/scim).
 - With an inbox key, read that inbox's details at `GET /v0/inboxes/{inbox_id}`.
 - With an organization key, list a specific pod's inboxes at `GET /v0/pods/{pod_id}/inboxes`.
 

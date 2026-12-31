@@ -113,6 +113,8 @@ For a message containing “Tuesday works” above the original question, expect
 
 ## Decide when to read more
 
-Open the [thread](/core/conversations) to confirm the date and time before booking. Even extracted text can retain a quote or omit an answer written inline.
+Open the [thread](/core/conversations) to confirm the date and time before booking. Even extracted text can retain a quote or omit an answer written inline. When someone writes below or between the quoted lines, read `text`. For forwarded mail, read `text` or `html`, because extraction can drop the forwarded content.
+
+Extraction also removes unsubscribe footers, confidentiality notices and legal disclaimers, together with everything below the first such line. It keeps bounce notices whole, so you can see which message failed.
 
 For an HTML-only reply, check `extracted_html` and sanitize it before displaying it. Treat message content as untrusted input. If an answer is in an attachment, [read the file](/core/receive#download-an-attachment-from-a-message) separately.

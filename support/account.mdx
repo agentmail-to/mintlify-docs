@@ -13,7 +13,9 @@ Sign in at [Claim an inbox](https://console.agentmail.to/claim). If the agent su
 2. Choose **Continue** and check the address before selecting **Claim inbox**.
 3. Open the organization switcher and confirm the original address appears in the claimed organization’s inbox list.
 
-If Console rejects a restricted key, check that you used the signup key. An inbox or pod key won’t work. If the attached owner already verified the agent, sign in with that email and check the organization switcher. Avoid signing up again because that can replace the key your agent uses.
+If Console rejects a restricted key, check that you used the signup key. An inbox or pod key won’t work. If the attached owner already verified the agent, sign up in Console with that email. In the US region, the inbox moves into the new account. If you already have that account, sign in and check the organization switcher. Don’t repeat the agent’s own signup because that can replace the key your agent uses.
+
+If the claim itself fails, check that your Console email is verified. If Console says you already have an AgentMail account, create an API key in your organization and have the agent create a new inbox with it. If you’ve claimed as many inboxes as allowed, [contact support](/support/help#contact-support).
 
 New accounts can still have temporary recipient limits after a claim. Check the organization’s current limits before resuming approved work.
 
@@ -24,5 +26,7 @@ If you installed AgentMail through a marketplace such as Vercel, manage billing 
 - **Upgrade or downgrade.** Choose **Change plan**, select the plan and check the amount and effective date before confirming.
 - **Cancel.** Choose **Manage billing** > **Cancel plan**. Review the end date and lower limits. Continue through **Schedule cancellation** and check that the scheduled change appears.
 - **Change cards or find receipts.** Under **Manage billing**, choose **Payment methods and invoices**.
+
+If a payment fails, your plan stays active while Stripe retries the charge. If the retries run out, the organization moves to Free until you pay the open invoice. After a plan change, sends can keep hitting the old limits for up to about five minutes.
 
 If a payment went through but the plan hasn’t changed, reload Billing and check for a payment confirmation prompt. Compare the organization on the invoice with the one that owns the inbox. [Get help](/support/help#contact-support) with the invoice reference, leaving out payment details.

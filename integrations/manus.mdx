@@ -19,7 +19,7 @@ A [Manus](https://manus.im) task can start an email conversation and pick it up 
 <Steps>
 
 <Step title="Find the AgentMail plugin">
-In Manus, open **Plugins** from the sidebar and search `AgentMail`.
+In Manus, open **Plugins** from the sidebar, or go to [Explore connectors](https://manus.im/app?openConnectors=true), and search `AgentMail`. Manus's docs call this screen **Connectors**.
 
 <img src="/images/integrations/manus-plugins.png" alt="The AgentMail connector in Manus's plugin directory" />
 </Step>
@@ -31,7 +31,7 @@ Open the **AgentMail** connector and click **Connect**.
 </Step>
 
 <Step title="Sign in and allow">
-Sign in to AgentMail, pick your organization, and click **Allow**.
+Sign in to AgentMail and click **Allow**. If you belong to more than one organization, pick one first.
 
 <img src="/images/integrations/manus-allow.png" alt="AgentMail authorization screen for Manus" />
 </Step>
@@ -69,9 +69,9 @@ The AgentMail connector in Manus's plugin directory gives its tasks `@agentmail.
 
 ## Do this
 
-1. In Manus, open **Plugins** from the sidebar and search `AgentMail`.
+1. In Manus, open **Plugins** from the sidebar, or go to `https://manus.im/app?openConnectors=true`, and search `AgentMail`. Manus's docs call this screen **Connectors**.
 2. Open the **AgentMail** connector and click **Connect**.
-3. Sign in to AgentMail, pick your organization, and click **Allow**.
+3. Sign in to AgentMail and click **Allow**. If you belong to more than one organization, pick one first.
 4. In a new task, prompt:
 
 ```text
@@ -81,7 +81,7 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 ## Facts
 
 - AgentMail is a first-party connector in Manus's plugin directory (Plugins > search AgentMail), authored by AgentMail, connector type MCP.
-- Authentication is an AgentMail browser sign-in with an organization picker and an OAuth Allow. No API key.
+- Authentication is an AgentMail browser sign-in and an OAuth Allow, with an organization picker if you belong to more than one. No API key.
 - The connector card ships example prompts, including creating an inbox, listing inboxes, replying with attachments, and scheduling drafts.
 - Full tool catalog and OAuth details: [MCP and Skills](/integrations/mcp-and-skills).
 - Creating an inbox without a username lets AgentMail generate an available one. A taken username makes `create_inbox` return `403` with up to 3 available variants in `suggestions`.

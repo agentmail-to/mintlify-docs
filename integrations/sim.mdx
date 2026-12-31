@@ -15,18 +15,19 @@ Your [Sim](https://sim.ai) workflow can send a message from an AgentMail inbox a
 
 You need an AgentMail API key and a Sim workspace. Generate the key from the [AgentMail Console](https://console.agentmail.to/dashboard/api-keys), or follow the [Quickstart](/quickstart) if this is your first AgentMail project.
 
-Store the key once in Sim so it stays out of your saved workflows. Go to **Settings > Secrets** and add two entries:
+Save the key once in Sim so it stays out of your workflows. In the workspace sidebar, open **Integrations** and choose **AgentMail**. Click **Add API key**, paste the key, and confirm.
+
+Then go to **Settings > Secrets** and add an entry for your inbox:
 
 | Key | Value |
 | --- | --- |
-| `AGENTMAIL_API_KEY` | Your AgentMail API key |
 | `AGENTMAIL_INBOX_ID` | The `inboxId` of the inbox your workflow acts on. You create one in step 2 if you do not have one yet. |
 
-Any block field can reference these with double curly braces, like `{{AGENTMAIL_API_KEY}}`. Sim resolves the value at run time and masks it in the run logs.
+Any block field can reference a secret with double curly braces, like `{{AGENTMAIL_INBOX_ID}}`. Sim resolves the value at run time and masks it in the run logs.
 
 ## 1. Add the AgentMail block
 
-Open a workflow and drag an **AgentMail** block onto the canvas. Set its **API Key** field to `{{AGENTMAIL_API_KEY}}` and pick an **Operation**. The block's remaining fields change to match the operation you picked.
+Open a workflow and drag an **AgentMail** block onto the canvas. Pick an **Operation**, then select your saved key in **AgentMail Credential**. The block's remaining fields change to match the operation you picked.
 
 Rename the block before you reference it anywhere. Sim names new blocks automatically, and downstream blocks read an output through a connection tag that starts with the block's name: a block named `SendEmail` reads as `<SendEmail.threadId>`. Type `<` in any field to pick from the outputs of earlier blocks instead of typing tags by hand.
 
@@ -37,7 +38,7 @@ The workflow needs an inbox to send from. If your organization already has one, 
 | Field | Value |
 | --- | --- |
 | Operation | Create Inbox |
-| API Key | `{{AGENTMAIL_API_KEY}}` |
+| AgentMail Credential | Your saved API key |
 | Username | The part of the address before the `@`. Leave it empty and AgentMail generates one. |
 | Display Name | The "from" name recipients see, like `Support agent`. Optional. |
 
@@ -48,7 +49,7 @@ Now send an email to an address you already check. Add an AgentMail block named 
 | Field | Value |
 | --- | --- |
 | Operation | Send Message |
-| API Key | `{{AGENTMAIL_API_KEY}}` |
+| AgentMail Credential | Your saved API key |
 | Inbox ID | `{{AGENTMAIL_INBOX_ID}}` |
 | To | `you@example.com`, your usual email account |
 | Subject | `Hello from my agent` |
@@ -57,8 +58,8 @@ Now send an email to an address you already check. Add an AgentMail block named 
 To, CC, and BCC each take a comma-separated string when there is more than one recipient. The output exposes the sent message's `messageId` and the `threadId` of the conversation it starts. Later blocks read them as `<SendEmail.messageId>` and `<SendEmail.threadId>` to follow up in the same thread.
 
 <Accordion title="Troubleshooting">
-- **The create run fails with a `403`.** The username you picked is taken, and the error lists up to three available alternatives in `suggestions`. Open the failed block in the run's logs, pick one, and run again.
-- **The create run fails with `limit_exceeded`.** Your organization is at its plan's inbox limit, so every username fails this way.
+- **The create run fails with `Inbox is taken` or `Inbox already exists`.** Another organization, or your own, already uses the username you picked. Pick another one, or leave **Username** empty, and run again. Sim shows only the error's message, not the alternatives AgentMail suggests.
+- **The create run fails with `Inbox limit exceeded`.** Your organization is at its plan's inbox limit, so every free username fails this way.
 </Accordion>
 
 ## 3. Test receiving emails
@@ -70,13 +71,13 @@ Add an AgentMail block named `FetchEmails` and run it. Your email should be the 
 | Field | Value |
 | --- | --- |
 | Operation | List Messages |
-| API Key | `{{AGENTMAIL_API_KEY}}` |
+| AgentMail Credential | Your saved API key |
 | Inbox ID | `{{AGENTMAIL_INBOX_ID}}` |
 | Limit | `10` |
 
 Each item can include a short `preview` of the body and the `messageId` you need to read the rest. To process full bodies, loop over the list:
 
-1. Add a **Loop** block set to **ForEach**, with **Collection** set to `<FetchEmails.messages>`.
+1. Add a **Loop** block set to **For Each**, with **Collection Items** set to `<FetchEmails.messages>`.
 2. Inside the loop, add an AgentMail block with Operation set to Get Message, the same Inbox ID, and Message ID set to `<loop.currentItem.messageId>`.
 
 Get Message returns the available `text` or `html`, which is what you feed an Agent block. When the list is empty, the loop body is skipped and the workflow continues. To run all of this on a timer, for a morning digest for example, swap the Start trigger for a **Schedule** trigger and deploy the workflow. The schedule only runs once the workflow is deployed.
@@ -94,8 +95,8 @@ flowchart LR
 
 In Sim:
 
-1. Add the **Webhook** trigger as the workflow's entry point.
-2. Turn on **Require Authentication** and set a token, so callers must present it to start the workflow.
+1. Add the **Webhook** trigger as the workflow's entry point and rename it to `Webhook`, so later blocks can read its fields as `<webhook.message.subject>`.
+2. Keep **Require Authentication** on and copy the **Authentication Token**. Callers must present it to start the workflow.
 3. Deploy the workflow. The webhook URL only accepts requests once the workflow is deployed.
 4. Copy the webhook URL Sim generated.
 
@@ -113,11 +114,10 @@ webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   }')
 ```
 
-If you left Require Authentication off, drop `headers`. Omit `inbox_ids` and the workflow runs for received mail across all your inboxes. One webhook watches at most 10 inboxes.
+If you turned Require Authentication off, drop `headers`. Omit `inbox_ids` and the workflow runs for received mail across all your inboxes. One webhook can list at most 10 inboxes and pods combined.
 
 ```json Sample response
 {
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "webhook_id": "ep_1a2b3c4d5e6f7a8b9c0d1e2f3a4",
   "url": "<your Sim webhook URL>",
   "event_types": ["message.received"],
@@ -137,7 +137,7 @@ Send an email to the inbox from your everyday account. The run appears in Sim's 
 
 ## 5. Operations reference
 
-The walkthrough used five operations. The block covers the full AgentMail surface across messages, threads, inboxes, and drafts. Every operation authenticates with the API Key field, so `{{AGENTMAIL_API_KEY}}` works everywhere. The full parameter tables for every operation are in Sim's [AgentMail block reference](https://docs.sim.ai/integrations/agentmail).
+The walkthrough used five operations. The block covers messages, threads, inboxes, and drafts. Every operation authenticates with the **AgentMail Credential** field, so your saved key works everywhere. The full parameter tables for every operation are in Sim's [AgentMail block reference](https://docs.sim.ai/integrations/agentmail).
 
 ### Messages
 
@@ -148,16 +148,16 @@ The walkthrough used five operations. The block covers the full AgentMail surfac
 | Forward Message | Pass a message on to new recipients, with optional text prepended. |
 | List Messages | Page through an inbox's messages. Items may include a body preview. |
 | Get Message | Read the available text or HTML. |
-| Update Message | Add or remove labels on one message, to mark it processed or route it. |
+| Update Message Labels | Add or remove labels on one message, to mark it processed or route it. |
 
 ### Threads
 
 | Operation | Use it for |
 | --- | --- |
 | List Threads | Page through conversations, filtered by labels or a time window. |
-| Get Thread | Read a whole conversation with every message included, the context for a good reply. |
+| Get Thread | Read a conversation with its messages, the context for a good reply. A long conversation returns only its newest messages. |
 | Update Thread Labels | Label a conversation after triage so later runs can filter on it. |
-| Delete Thread | Move a conversation to trash, or delete it permanently with `permanent`. |
+| Delete Thread | Permanently delete a conversation and all its messages, whichever **Permanent Delete** option you pick. To move it to trash instead, add the `trash` label with Update Thread Labels. |
 
 ### Inboxes
 
@@ -197,17 +197,17 @@ The walkthrough used five operations. The block covers the full AgentMail surfac
 
 # Build a Sim workflow on the AgentMail block
 
-Start a Sim workflow when mail arrives, then read the message and reply from the same inbox. Sim's built-in AgentMail block takes an API key and an operation. A webhook from AgentMail triggers the workflow.
+Start a Sim workflow when mail arrives, then read the message and reply from the same inbox. Sim's built-in AgentMail block takes a saved API key and an operation. A webhook from AgentMail triggers the workflow.
 
 ## Do this
 
-1. In Sim, open Settings, then Secrets, and add `AGENTMAIL_API_KEY` (your key from the AgentMail Console) and `AGENTMAIL_INBOX_ID` (the `inboxId` the workflow acts on). Any block field references a secret with double curly braces, like `{{AGENTMAIL_API_KEY}}`.
-2. Drag an AgentMail block onto the canvas, rename it before referencing it anywhere, set its API Key field to `{{AGENTMAIL_API_KEY}}`, and pick an Operation. The remaining fields change to match the operation.
+1. In Sim's workspace sidebar, open Integrations, choose AgentMail, click Add API key, and paste your key from the AgentMail Console. Then open Settings, then Secrets, and add `AGENTMAIL_INBOX_ID` (the `inboxId` the workflow acts on). Any block field references a secret with double curly braces, like `{{AGENTMAIL_INBOX_ID}}`.
+2. Drag an AgentMail block onto the canvas, rename it before referencing it anywhere, pick an Operation, and select the saved key in AgentMail Credential. The remaining fields change to match the operation.
 3. If you need an inbox, add a block named `CreateInbox` with Operation `Create Inbox`, leave Username empty so AgentMail generates one, click Run, then store the output's `inboxId` in the `AGENTMAIL_INBOX_ID` secret.
 4. To send, add a block named `SendEmail` with Operation `Send Message`, Inbox ID `{{AGENTMAIL_INBOX_ID}}`, To, Subject, and Text filled, and click Run. Later blocks read `<SendEmail.messageId>` and `<SendEmail.threadId>` to follow up in the same thread.
-5. To read, add a block named `FetchEmails` with Operation `List Messages`, the same Inbox ID, and Limit `10`. For full bodies, add a Loop block set to ForEach with Collection `<FetchEmails.messages>`, and inside it an AgentMail block with Operation `Get Message` and Message ID `<loop.currentItem.messageId>`.
+5. To read, add a block named `FetchEmails` with Operation `List Messages`, the same Inbox ID, and Limit `10`. For full bodies, add a Loop block set to For Each with Collection Items `<FetchEmails.messages>`, and inside it an AgentMail block with Operation `Get Message` and Message ID `<loop.currentItem.messageId>`.
 
-To run the workflow when email arrives, add a Webhook trigger as the entry point, turn on Require Authentication and set a token, deploy the workflow, copy the webhook URL Sim generates, then register it with AgentMail:
+To run the workflow when email arrives, add a Webhook trigger as the entry point, rename it to `Webhook`, keep Require Authentication on, copy its Authentication Token, deploy the workflow, copy the webhook URL Sim generates, then register it with AgentMail:
 
 ```bash
 webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
@@ -223,20 +223,20 @@ webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
 
 ## Facts
 
-- Secrets are referenced with double curly braces, like `{{AGENTMAIL_API_KEY}}`. Sim resolves the value at run time and masks it in the run logs.
+- Secrets are referenced with double curly braces, like `{{AGENTMAIL_INBOX_ID}}`. Sim resolves the value at run time and masks it in the run logs.
 - Downstream blocks read an earlier block's output through a connection tag that starts with the block's name, like `<SendEmail.threadId>`. Type `<` in any field to pick from earlier outputs.
-- Every operation authenticates with the block's API Key field.
-- Message operations: `Send Message`, `Reply to Message` (set `replyAll` to include everyone on the original), `Forward Message`, `List Messages`, `Get Message`, `Update Message` (add or remove labels).
-- Thread operations: `List Threads` (filter by labels or a time window), `Get Thread`, `Update Thread Labels`, `Delete Thread` (trash, or permanently with `permanent`).
+- Every operation authenticates with the saved key selected in the block's AgentMail Credential field.
+- Message operations: `Send Message`, `Reply to Message` (set `replyAll` to include everyone on the original), `Forward Message`, `List Messages`, `Get Message`, `Update Message Labels` (add or remove labels).
+- Thread operations: `List Threads` (filter by labels or a time window), `Get Thread` (a long conversation returns only its newest messages), `Update Thread Labels`, `Delete Thread` (permanent, whichever `permanent` value you set; to move a thread to trash, add the `trash` label instead).
 - Inbox operations: `Create Inbox`, `List Inboxes`, `Get Inbox`, `Update Inbox` (display name), `Delete Inbox`.
 - Draft operations: `Create Draft` (set `sendAt` to schedule the send), `List Drafts`, `Get Draft` (check `sendStatus`), `Update Draft`, `Send Draft`, `Delete Draft`.
 - To, CC, and BCC each take a comma-separated string when there is more than one recipient.
 - `List Messages` returns messages newest first. Each item has a `messageId` and may have a `preview`. `Get Message` returns the available `text` or `html`.
 - `Create Inbox` output shows the new inbox's `inboxId` and its `email` address. An empty Username lets AgentMail generate one, and Display Name is optional.
 - A sent email typically arrives in about two seconds.
-- Webhook registration endpoint: `POST https://api.agentmail.to/v0/webhooks` with `Authorization: Bearer` auth. AgentMail sends the registration's `headers` map with every delivery. Omit `inbox_ids` and the workflow runs for received mail across all inboxes. One webhook watches at most 10 inboxes.
+- Webhook registration endpoint: `POST https://api.agentmail.to/v0/webhooks` with `Authorization: Bearer` auth. AgentMail sends the registration's `headers` map with every delivery. Omit `inbox_ids` and the workflow runs for received mail across all inboxes. One webhook can list at most 10 inboxes and pods combined.
 - Save `webhook_id` to manage the subscription. Only create and get by ID return the signing `secret`. List responses leave it out. The Sim trigger token is a write-only custom header value. Verify Svix signatures on the raw body and keep credentials and mail out of logs.
-- The event includes the message and thread. Subject and text are optional. Check `html` for HTML-only mail or use `Get Message` if the body is absent. Blocks after the trigger read fields by name: `<webhook.message.subject>`, `<webhook.message.text>`, `<webhook.message.inbox_id>`, `<webhook.message.message_id>`.
+- The event includes the message and thread. Subject and text are optional. Check `html` for HTML-only mail or use `Get Message` if the body is absent. Blocks after a trigger named `Webhook` read fields by name: `<webhook.message.subject>`, `<webhook.message.text>`, `<webhook.message.inbox_id>`, `<webhook.message.message_id>`.
 - A `Reply to Message` block with Inbox ID `<webhook.message.inbox_id>` and Message ID `<webhook.message.message_id>` answers in the original thread.
 - Full parameter tables for every operation: Sim's AgentMail block reference at `https://docs.sim.ai/integrations/agentmail`.
 
@@ -249,15 +249,15 @@ webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
 
 ## Good to know
 
-- An empty `List Messages` result does not fail the workflow. The ForEach loop body is skipped and the run continues.
+- An empty `List Messages` result does not fail the workflow. The For Each loop body is skipped and the run continues.
 - If Require Authentication is off on the Sim trigger, drop the `headers` map from the registration call.
 
 ## Errors
 
 | Error | HTTP status | Cause | Fix |
 | --- | --- | --- | --- |
-| 403 on `Create Inbox` with `suggestions` | 403 | Chosen username is taken | Open the failed block in the run's logs, pick one of the up to three alternatives, run again |
-| `limit_exceeded` | 403 | Organization at its plan's inbox limit, whatever username you picked | Free an inbox or raise the plan's limit |
+| `Inbox is taken` or `Inbox already exists` on `Create Inbox` | 403 | Another organization, or your own, already uses the username | Pick another username or leave Username empty, then run again. Sim shows only the error's message, not the alternatives in `suggestions` |
+| `Inbox limit exceeded` (`limit_exceeded`) | 403 | Organization at its plan's inbox limit, even when the username is free | Free an inbox or raise the plan's limit |
 
 ## Verify
 

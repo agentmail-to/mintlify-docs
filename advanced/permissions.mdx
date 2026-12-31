@@ -140,13 +140,13 @@ Test the key in an isolated environment. Confirm that it can read a test message
 
 ## How permissions carry over
 
-A bearer key is the secret you send in the `Authorization` header. A key created without a `permissions` object has broad access, including `app_connect`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`. Reserve `agent_armor_release` for a separate reviewer and grant it explicitly.
+A bearer key is the secret you send in the `Authorization` header. A key created without a `permissions` object has broad access, including `app_connect`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`. If a separate reviewer must release held mail, leave out `agent_armor_release` and the key-management permissions too.
 
 If your application [registers a public key](/advanced/agentid/public-key-authentication) to sign requests instead, omitting `permissions` gives it the registering key's permissions.
 
 ## Agent verification
 
-For an organization created through [agent signup](/agent-onboarding), verify the owner before creating keys, changing list entries or pods, connecting apps or reading blocked mail. A new key doesn't bypass verification. Inspect the error's `code` and `fix` before changing permissions.
+For an organization created through [agent signup](/agent-onboarding), verify the owner before creating keys, storing credentials, changing list entries or pods, connecting apps or reading blocked mail. A new key doesn't bypass verification. Inspect the error's `code` and `fix` before changing permissions.
 
 ## Inboxes and pods
 
@@ -184,7 +184,9 @@ A key without access to a message’s category can get a missing result even for
 
 ## Agent Armor
 
-Releasing [held mail](/advanced/agent-armor#hold-mode) requires read access to the message and an explicit `agent_armor_release` grant. A key can grant only permissions it holds. Issue the reviewer key from a key that already has `agent_armor_release`. Otherwise the create fails with `403` "Requested permissions exceed those of the authenticated API key". An organization admin can review in Console. Where content policy disallows API release, use Console.
+Releasing [held mail](/advanced/agent-armor#hold-mode) requires read access to the message and the `agent_armor_release` permission. A key created without a `permissions` object can release held mail too. Give the agent that handles mail a restricted key without release or key-management permissions.
+
+A key can grant only permissions it holds. Issue the reviewer key from a key that already has `agent_armor_release`. Otherwise the create fails with `403` "Requested permissions exceed those of the authenticated API key". An organization admin can review in Console.
 
 ## Drafts
 

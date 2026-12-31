@@ -9,11 +9,18 @@ The HydraDB connector copies messages from an AgentMail inbox into a searchable 
 
 Before importing mail, confirm you can share it with HydraDB. Check database access and retention. Include this separate copy in deletion requests and [expiry reviews](/advanced/message-expiry).
 
-Start with a [US test inbox](/quickstart) and a separate test database. The connector uses `api.agentmail.to` by default. Pick a synthetic message with a distinctive phrase such as “January review moved to Tuesday.” Save its message and thread IDs.
+Start with a [US test inbox](/quickstart) and a separate test database. The connector uses `api.agentmail.to` by default. For an EU inbox, set `AGENTMAIL_BASE_URL` to `https://api.agentmail.eu/v0`, including `/v0`. Pick a synthetic message with a distinctive phrase such as “January review moved to Tuesday.” Save its message and thread IDs.
 
-1. Install `hydradb-agentmail-plugin==0.1.0` in a separate Python environment. It supplies the `agentmail-sync` command. Its Python module is named `agentmail`, which can conflict with the AgentMail Python SDK.
+1. Install Node.js 22 or later. Then install the connector and the HydraDB TypeScript SDK, which it uses to send messages to HydraDB:
+
+   ```bash
+   pip install "hydradb-agentmail-plugin>=0.2.1"
+   npm install --prefix "$HOME/.hydradb/python-plugins" --save-exact @hydradb/sdk@2.1.11
+   ```
+
+   The connector supplies the `agentmail-sync` command. Its Python module is named `hydradb_agentmail`, so you can install it next to the AgentMail Python SDK. Before version 0.2.0, the module was named `agentmail`. If your code uses the old name, change the import.
 2. Supply `AGENTMAIL_API_KEY` through your secret store. Use a [key limited to that inbox](/advanced/permissions) with message read access. Set `HYDRADB_API_KEY` and `HYDRADB_DATABASE` for the destination database.
-3. **Specify the inbox address.** Without an address or `AGENTMAIL_INBOX_ID`, the connector can enumerate accessible inboxes. Run `agentmail-sync test@example.com` with your own test address.
+3. **Specify the inbox address.** Without an address or `AGENTMAIL_INBOX_ID`, the connector syncs every inbox the key can access. Run `agentmail-sync test@example.com` with your own test address.
 
 ## Check recall
 
@@ -21,4 +28,26 @@ The command reports how many messages it synced. To check that your agent can fi
 
 Compare the returned IDs with the test message and thread. A match can include attachment names or shortened text, so check the original before relying on the content.
 
-Before scheduling imports, repeat the sync with the same test data and check for duplicates.
+Each message keeps the same ID in HydraDB, so a repeated sync updates it instead of adding a copy. Before scheduling imports, repeat the sync with the same test data and check for duplicates.
+
+## Sync from your own code
+
+In Python, `sync()` does the same as the command:
+
+```python
+import os
+
+from hydradb_agentmail import AgentMailConfig, HydraDBConfig, sync
+
+count = sync(
+    AgentMailConfig(api_key=os.environ["AGENTMAIL_API_KEY"]),
+    HydraDBConfig(
+        api_key=os.environ["HYDRADB_API_KEY"],
+        database=os.environ["HYDRADB_DATABASE"],
+    ),
+    inbox_id="test@example.com",  # leave out to sync every inbox the key can access
+)
+print(f"Synced {count} messages")
+```
+
+To add each email as it arrives, handle [`message.received`](/advanced/webhooks). Pass `event["message"]` to `message_to_item`, then store the result with `ingest_items(config, [item])`. Both functions are in the same module, and `config` is a `HydraDBConfig`. Events for large emails leave out the body, so get the message first when `text` and `extracted_text` are missing.

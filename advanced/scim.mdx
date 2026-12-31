@@ -7,7 +7,7 @@ When you assign a user to AgentMail in your directory, the directory can create 
 
 ## Connect the directory
 
-Confirm that your organization can create inboxes through SCIM. Organizations with an inbox limit can be restricted to managing existing inboxes.
+Confirm that your organization has no inbox limit. With a limit, your directory can read and update inboxes through SCIM but can't create them.
 
 **Check how your directory removes users before enabling automatic changes.** Deactivation can revoke inbox credentials and interrupt mail. A delete request permanently removes the inbox.
 
@@ -110,4 +110,7 @@ For a `409` conflict, check both the address and directory ID. Neither `userName
 
 Setting `active` to false suspends the inbox. Inbound mail can be lost and inbox credentials revoked. Check organization and pod access separately. After reactivation, issue replacement credentials and verify delivery with expected test mail.
 
-Treat `DELETE /Users/{id}` as permanent removal. Never use it to pause an agent.
+Treat `DELETE /Users/{id}` as permanent removal. It also retires the address, so no later inbox can use it. Never use it to pause an agent.
+
+- **Okta.** Okta never sends `DELETE`. A deactivated user's inbox stays suspended and keeps counting toward usage until you [delete it](/api-reference/inboxes/delete).
+- **Microsoft Entra.** Unassigning or deleting a user suspends the inbox. Thirty days after the user is deleted, Entra sends `DELETE` and the inbox is removed for good.

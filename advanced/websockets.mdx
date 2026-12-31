@@ -285,7 +285,7 @@ The fields you will reach for:
 - `event_id` identifies this event. Store it and skip duplicate frames.
 - `labels` shows the classification. The restricted receive variants carry `spam`, `blocked`, or `unauthenticated` alongside `received`.
 
-For received mail, the SDKs expose typed fields: match with `isinstance` in Python and narrow on `event.type` and `event.eventType` in TypeScript, as in the subscribe example. If you prefer callbacks to iterating in Python, register them with `socket.on` using the `EventType` enum from `agentmail.core.events` (open, message, error, close) and run `socket.start_listening()`. In TypeScript, `socket.on` takes the same four events as strings, and `socket.close()` ends the connection.
+For received mail, the SDKs expose typed fields: match with `isinstance` in Python and narrow on `event.type` and `event.eventType` in TypeScript, as in the subscribe example. If you prefer callbacks to iterating in Python, register them with `socket.on` using the `EventType` enum from `agentmail.core.events` (open, message, error, close) and run `socket.start_listening()`. In TypeScript, `socket.on` takes the same four events as strings, and `socket.close()` ends the connection. Subscribe right after `connect()`, not in an `open` handler. The socket is already open by then, so a handler you add afterward runs only on later reconnects.
 
 ## Disconnection and recovery
 
@@ -369,9 +369,9 @@ Three limits shape how you spread work across connections:
 
 - One connection holds up to 100 subscriptions, and each entry in `inbox_ids` or `pod_ids` counts as one (a bare subscribe of the key's whole scope counts as one too).
 - An organization can hold up to 1,000 concurrent connections.
-- Every connection has a 24-hour TTL.
+- A connection lasts at most two hours, and closes sooner after 10 minutes without traffic.
 
-Keep one connection per agent process when its subscription set fits within 100 entries. Group inboxes by pod, or subscribe to the key's whole scope, when that reduces entries without exposing events the process should not receive. Spread larger workloads across a bounded connection pool, leave headroom below the 1,000-connection organization limit, and recreate each connection before its 24-hour lifetime ends. Every replacement connection must repeat the subscribe confirmation and the reconciliation step.
+Keep one connection per agent process when its subscription set fits within 100 entries. Group inboxes by pod, or subscribe to the key's whole scope, when that reduces entries without exposing events the process should not receive. Spread larger workloads across a bounded connection pool, leave headroom below the 1,000-connection organization limit, and recreate each connection before its two-hour lifetime ends. Every replacement connection must repeat the subscribe confirmation and the reconciliation step.
 
 <Accordion title="Troubleshooting">
 
@@ -430,7 +430,7 @@ Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python).
 | Receive | `socket.on("message", handler)`, narrow on `event.type` then `event.eventType` | `for event in socket:` with `isinstance` checks, or `socket.on(...)` plus `socket.start_listening()` using `EventType` from `agentmail.core.events` |
 | Close | `socket.close()` | leave the `with` block |
 
-TypeScript `connect()` resolves once the socket is open, so frames can be sent immediately. Install details: `/integrations/sdks-and-cli`.
+TypeScript `connect()` resolves once the socket is open, so frames can be sent immediately. Subscribe right after it, not in an `open` handler. A handler you add afterward runs only on later reconnects. Install details: `/integrations/sdks-and-cli`.
 
 ## Facts
 
@@ -476,7 +476,7 @@ The SDK includes `audit_log.created` in its shared filter type but leaves it out
 - The `message.opened` payload describes the first recorded open per message. Set `track_opens` on an HTML message and send it from a custom domain with tracking enabled.
 - One connection holds up to 100 subscriptions. Each entry in `inbox_ids` or `pod_ids` counts as one, and a bare whole-scope subscribe counts as one.
 - An organization holds up to 1,000 concurrent connections. A connection past that limit fails the handshake.
-- Every connection has a 24-hour TTL. Recreate each connection before its lifetime ends, resubscribe, wait for `subscribed`, and reconcile.
+- A connection lasts at most two hours, and closes sooner after 10 minutes without traffic. Recreate each connection before its lifetime ends, resubscribe, wait for `subscribed`, and reconcile.
 - Events that fire while disconnected are never replayed. A subscription is valid only on the connection it was made on.
 - An unsubscribe frame names the same `inbox_ids` or `pod_ids` as the subscribe. A frame with neither removes the whole-scope subscription a bare subscribe created. The server confirms with an `unsubscribed` frame echoing the removed scope.
 - Closing the connection ends every subscription on it. A raw unsubscribe can be undone by automatic resubscription in the TypeScript SDK (0.5.58). Open a new socket with only the desired scopes to drop one permanently.
@@ -493,7 +493,7 @@ The SDK includes `audit_log.created` in its shared filter type but leaves it out
 ## Good to know
 
 - A frame whose `type` is neither `subscribe` nor `unsubscribe` gets `{"message": "Forbidden"}` back instead of an `error` frame.
-- The server drops subscriptions when the connection closes. The TypeScript SDK can resubscribe on a new connection. Each connection lasts at most 24 hours.
+- The server drops subscriptions when the connection closes. The TypeScript SDK can resubscribe on a new connection. Each connection lasts at most two hours.
 
 ## Errors
 

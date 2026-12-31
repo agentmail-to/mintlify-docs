@@ -11,6 +11,213 @@ Releases appear newest first. [Subscribe via RSS](/resources/changelog/rss.xml) 
   Code in each entry shows the SDKs as they were on that date, and some calls have changed since. For current usage, see [SDK and CLI examples](/integrations/sdks-and-cli) and the [API reference](/api-reference/inboxes/list).
 </Note>
 
+<Update label="December 28, 2026" tags={["inboxes-api", "breaking-change", "sdk"]}>
+
+You now add and remove an inbox's aliases with the same update that changes its main address. One request can rename an inbox and change its aliases, so your agents never end up with only half of a change.
+
+### What's new?
+
+**New fields on `PATCH /v0/inboxes/{inbox_id}`:**
+
+- `add_aliases` lists the addresses to add.
+- `remove_aliases` lists the addresses to remove.
+
+**Good to know:**
+
+- **All or nothing.** If any address in a request is refused, nothing is saved. If an address is already taken, the error says which one.
+- **Swap in one step.** When an inbox already has 5 aliases, remove one and add another in the same request.
+
+### Breaking changes
+
+⚠️ **The separate alias endpoints are removed and now return `404`:**
+
+- `POST /v0/inboxes/{inbox_id}/aliases`
+- `DELETE /v0/inboxes/{inbox_id}/aliases/{address}`
+
+`inboxes.aliases.create` and `inboxes.aliases.delete` in the SDKs called these endpoints, so they stop working in every version. Update to a version newer than Python 2.0.41 or TypeScript 0.5.69, then call `inboxes.update` instead. Aliases your inboxes already have are not affected.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+# before
+# client.inboxes.aliases.create("support@example.com", address="help@example.com")
+# client.inboxes.aliases.delete("support@example.com", "info@example.com")
+
+# after
+inbox = client.inboxes.update(
+    inbox_id="support@example.com",
+    add_aliases=["help@example.com"],
+    remove_aliases=["info@example.com"],
+)
+print(inbox.aliases)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+// before
+// await client.inboxes.aliases.create("support@example.com", { address: "help@example.com" });
+// await client.inboxes.aliases.delete("support@example.com", "info@example.com");
+
+// after
+const inbox = await client.inboxes.update("support@example.com", {
+  addAliases: ["help@example.com"],
+  removeAliases: ["info@example.com"],
+});
+console.log(inbox.aliases);
+```
+</CodeGroup>
+
+### Use cases
+
+- Move an agent to a new address and drop an old one in one request.
+- Point `sales@` and `info@` at one agent without a separate call for each address.
+
+<Note>
+  See [Addresses and aliases](/core/inboxes#addresses-and-aliases) for the rules and limits.
+</Note>
+
+</Update>
+
+<Update label="December 24, 2026" tags={["inboxes-api", "new-feature", "sdk"]}>
+
+You can now change an inbox's address and give it aliases. The old address keeps receiving mail, so you can move agents to a new domain or a better name without losing their messages or threads.
+
+### What's new?
+
+**New endpoints:**
+
+- `POST /v0/inboxes/{inbox_id}/aliases` adds an address the inbox receives mail at.
+- `DELETE /v0/inboxes/{inbox_id}/aliases/{address}` removes one.
+
+**New fields:**
+
+- `email` on `PATCH /v0/inboxes/{inbox_id}` changes the inbox's main address, the one it sends from. The old address becomes an alias.
+- `aliases` on every inbox response lists the inbox's other addresses.
+
+**Good to know:**
+
+- **`inbox_id` never changes.** After a change of address it still shows the original one, so show people `email`.
+- **Up to 5 aliases per inbox.** Aliases on your own domains work on every plan. Adding one on `agentmail.to` needs a paid plan.
+- **Update your SDK first.** You need a version newer than Python 2.0.37 or TypeScript 0.5.65.
+
+### Use cases
+
+- Build agents on `agentmail.to`, then move them to your own domain when you launch.
+- Rebrand to a new domain while customers keep writing to the old addresses.
+- Send mail for `sales@` and `info@` to one agent.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+# move the inbox to a new address; the old one keeps receiving mail
+inbox = client.inboxes.update(inbox_id="support@old-example.com", email="support@example.com")
+print(inbox.email, inbox.aliases)
+
+# receive mail at one more address
+client.inboxes.aliases.create(inbox.inbox_id, address="help@example.com")
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+// move the inbox to a new address; the old one keeps receiving mail
+const inbox = await client.inboxes.update("support@old-example.com", { email: "support@example.com" });
+console.log(inbox.email, inbox.aliases);
+
+// receive mail at one more address
+await client.inboxes.aliases.create(inbox.inboxId, { address: "help@example.com" });
+```
+</CodeGroup>
+
+<Note>
+  See [Addresses and aliases](/core/inboxes#addresses-and-aliases) for the rules and for moving inboxes to a new domain.
+</Note>
+
+</Update>
+
+<Update label="December 20, 2026" tags={["inboxes-api", "new-feature", "docs"]}>
+
+Extra inboxes now cost $1 per month or $9.60 per year each on Developer and Startup. On monthly plans, you can opt in to automatic inbox add-ons so your agents can keep creating inboxes as demand grows without waiting for an admin to buy more slots.
+
+### What's new?
+
+- **Lower inbox add-on price:** Domain, seat, and 1,000-send block prices are unchanged.
+- **Automatic inbox add-ons:** Turn on the switch under **Plan &amp; Billing** in the AgentMail Console. It is off by default and is available only on monthly Developer and Startup plans. AgentMail uses any open slots first. If a create request would exceed your inbox limit, AgentMail buys one more slot, up to your plan's ceiling. The prorated charge appears on your next renewal invoice.
+- **Keep purchased capacity:** Turning the switch off keeps the slots you bought. If a create request fails after buying a slot, the slot stays available, and retrying with the same `client_id` reuses it.
+
+### Use cases
+
+- Automatically provision an inbox for each new customer as they sign up.
+- Add inboxes one at a time for new agent workflows without upgrading your plan.
+
+<Note>
+  See the [billing guide](/support/account#change-a-plan-or-payment-method) for current add-on pricing and how to turn on automatic inbox add-ons.
+</Note>
+
+</Update>
+
+<Update label="December 16, 2026" tags={["browsers-api", "new-feature", "docs"]}>
+
+Watch a cloud browser and take it over. Every active browser now returns `live_url`, a page where a person sees the browser and acts in it: clicks, typing, and the JavaScript dialogs and file pickers a screen stream doesn't show. Hand a stuck step to a person, then let the agent carry on.
+
+### What's new?
+
+**New fields:**
+
+- `live_url` on browsers: returned on create and on get of an active browser, wherever `cdp_url` is. A list of browsers never carries it.
+
+**New features:**
+
+- **Dialogs and file pickers:** `alert`, `confirm`, `prompt` and "Leave site?" show with the page's origin, and a person answers them. File pickers take browsed or dropped files, up to 50 MB per pick.
+- **Tabs:** every tab shows, with a dot on one waiting for an answer. The view follows popups and moves to a tab where a dialog or picker opens.
+- **Embeddable:** open it in a tab or in an `iframe` in your own app.
+- **In the console:** **Watch** on a browser's details opens it.
+
+### Use cases
+
+- Let a person solve a step the agent can't, such as an upload or a confirmation, then hand the browser back.
+- Show your users what their agent is doing, live, inside your app.
+- Debug an agent run by watching the browser as it works.
+
+<CodeGroup>
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail(api_key="YOUR_API_KEY")
+
+browser = client.browsers.create()
+# open this for the person who takes over
+print(browser.live_url)
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient({ apiKey: "YOUR_API_KEY" });
+
+const browser = await client.browsers.create();
+// open this for the person who takes over
+console.log(browser.liveUrl);
+```
+</CodeGroup>
+
+<Note>
+  `live_url` grants what `cdp_url` grants: anyone holding it can drive the browser. See [Watching and Taking Over a Browser](/advanced/browser-live-view) for sharing it, and for setting up an agent so a person can answer its dialogs.
+</Note>
+
+</Update>
+
 <Update label="December 11, 2026" tags={["inboxes-api", "pods-api", "new-feature", "docs"]}>
 
 Smart labels label incoming email for your agents. Define a label and a yes/no question, such as `invoice` and "Is this an invoice or a receipt?", and AgentMail adds the label to each received email the answer fits. Agents can then route mail with the label filters, webhooks and search they already use.
@@ -70,7 +277,7 @@ const threads = await client.inboxes.threads.list("billing@example.com", { label
 </CodeGroup>
 
 <Note>
-  See [Smart labels](https://docs.agentmail.to/smart-labels) for levels, writing a good question, and what happens when an email arrives.
+  See [Smart labels](/core/smart-labels) for levels, writing a good question, and what happens when an email arrives.
 </Note>
 
 </Update>
@@ -128,7 +335,7 @@ await client.inboxes.forwarding.update("support@example.com", { destinations: ["
 </CodeGroup>
 
 <Note>
-  See [Auto-forwarding](/auto-forwarding) for levels, verification, and what a forwarded email looks like.
+  See [Auto-forwarding](/core/auto-forwarding) for levels, verification, and what a forwarded email looks like.
 </Note>
 
 </Update>
@@ -235,7 +442,7 @@ Agent Armor can now hold mail. In Hold mode, your agents hear about a message on
 - **`agent-armor-held` label:** a held message carries it until it is released, and its thread while any of its messages is held. List them by it, with `include_spam`, `include_blocked` and `include_unauthenticated`, to see held mail.
 - **`message.security.review`:** a webhook and WebSocket event sent when a message is held.
 - **Release:** `POST /v0/inboxes/{inbox_id}/messages/{message_id}/agent-armor/release` releases a held message with a reason. Its `message.received` then goes to your agents, and `message.security.override` is sent too, in either order. Admins can also release from the console.
-- **`agent_armor_release` permission:** opt-in, so an agent's own key can't release mail held from it. See [Permissions](/advanced/permissions#agent-armor).
+- **`agent_armor_release` permission:** allows a key to release held mail. See [Permissions](/advanced/permissions#agent-armor).
 - **`manual_override`:** a released message's `agent_armor` result records how, when and why it was released.
 
 ### Use cases
@@ -244,7 +451,7 @@ Agent Armor can now hold mail. In Hold mode, your agents hear about a message on
 - Give a review tool, not your agents, the key that releases held mail.
 
 <Note>
-  Read [Hold mode](/agent-armor#hold-mode) to get started.
+  Read [Hold mode](/advanced/agent-armor#hold-mode) to get started.
 </Note>
 
 </Update>
@@ -324,7 +531,7 @@ Agent Armor is now in AgentMail Labs. An organization admin can turn it on from 
 - Route suspicious messages to a person before your agent replies.
 
 <Note>
-  Read [Agent Armor](/agent-armor) to get started.
+  Read [Agent Armor](/advanced/agent-armor) to get started.
 </Note>
 
 </Update>
@@ -427,7 +634,7 @@ Humans can now claim an inbox their agent created without a human email. The hum
 - Unlock sending for an email-less agent without the OTP round trip.
 
 <Note>
-  See [How do I claim my agent's inbox?](/knowledge-base/claiming-agent-inbox) for the human's steps and the errors they can see.
+  See [How do I claim my agent's inbox?](/support/account#claim-an-agent-inbox) for the human's steps and the errors they can see.
 </Note>
 
 </Update>
@@ -722,14 +929,16 @@ Earlier releases know only the former names: earlier SDKs drop `appConnect` the 
 
 <CodeGroup>
 ```python Python
-from agentmail import AgentMail
+from agentmail import AgentMail, CreateBearerApiKeyRequest
 
 client = AgentMail(api_key="YOUR_API_KEY")
 
 # before: permissions={"inbox_read": True, "provider_connect": True}
 key = client.api_keys.create(
-    name="sign-in agent",
-    permissions={"inbox_read": True, "app_connect": True},
+    request=CreateBearerApiKeyRequest(
+        name="sign-in agent",
+        permissions={"inbox_read": True, "app_connect": True},
+    )
 )
 print(key.api_key_id)
 ```
@@ -993,9 +1202,9 @@ for item in accounts.accounts:
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // disable an inbox's sign-in at a provider
 const account = await client.accounts.update("3f1c2a4e-8b7d-4c6e-9a1f-2d3e4f5a6b7c", {
@@ -1295,7 +1504,7 @@ const draft = await client.inboxes.drafts.create("agent@agentmail.to", {
 });
 
 // review, then send when ready
-await client.inboxes.drafts.send("agent@agentmail.to", draft.draftId);
+await client.inboxes.drafts.send("agent@agentmail.to", draft.draftId, {});
 ```
 
 </CodeGroup>
@@ -1396,6 +1605,8 @@ Build agents that:
 <CodeGroup>
 
 ```python Python
+from datetime import datetime, timezone
+
 from agentmail import AgentMail
 
 client = AgentMail(api_key="your-api-key")
@@ -1403,7 +1614,7 @@ client = AgentMail(api_key="your-api-key")
 # storage growth for the last week, one point per hour
 usage = client.metrics.query_usage(
     usage_types=["storage_bytes"],
-    start="2026-06-05T00:00:00Z",
+    start=datetime(2026, 6, 5, tzinfo=timezone.utc),
     period=3600,
 )
 
@@ -1428,7 +1639,7 @@ const client = new AgentMailClient({ apiKey: "your-api-key" });
 // storage growth for the last week, one point per hour
 const usage = await client.metrics.queryUsage({
   usageTypes: ["storage_bytes"],
-  start: "2026-06-05T00:00:00Z",
+  start: new Date("2026-06-05T00:00:00Z"),
   period: 3600,
 });
 
@@ -1481,6 +1692,7 @@ Build agents that:
 
 ```python Python
 from agentmail import AgentMail
+from agentmail.inboxes import CreateInboxRequest
 
 client = AgentMail(api_key="your-api-key")
 
@@ -1488,7 +1700,7 @@ client = AgentMail(api_key="your-api-key")
 domain = client.domains.update("example.com", subdomains_enabled=True)
 
 # Publish the new wildcard MX record, then create inboxes on any subdomain
-inbox = client.inboxes.create(username="agent", domain="bot.example.com")
+inbox = client.inboxes.create(request=CreateInboxRequest(username="agent", domain="bot.example.com"))
 print(inbox.inbox_id)  # agent@bot.example.com
 ```
 
@@ -1630,13 +1842,16 @@ Build agents that:
 
 ```python Python
 from agentmail import AgentMail
+from agentmail.inboxes import CreateInboxRequest
 
 client = AgentMail(api_key="your-api-key")
 
 # attach metadata when creating an inbox
 inbox = client.inboxes.create(
-    username="support-agent",
-    metadata={"tenant_id": "acme", "tier": "pro", "active": True},
+    request=CreateInboxRequest(
+        username="support-agent",
+        metadata={"tenant_id": "acme", "tier": "pro", "active": True},
+    ),
 )
 
 # merge in a change; omitted keys are preserved
@@ -1666,7 +1881,7 @@ await client.inboxes.update(inbox.inboxId, {
 </CodeGroup>
 
 <Note>
-  Learn more about attaching and updating inbox data in the [Inboxes metadata guide](/core/receive).
+  Learn more about attaching and updating inbox data in the [Inboxes metadata guide](/core/inboxes#metadata).
 </Note>
 
 </Update>
@@ -1694,23 +1909,23 @@ Build agents that:
 
 <CodeGroup>
 ```python Python
-from agentmail import AgentMail
+from agentmail import AgentMail, CreateBearerApiKeyRequest
 
 client = AgentMail(api_key="your-api-key")
 
 # create an api key scoped to a single inbox
 key = client.inboxes.api_keys.create(
     inbox_id="user@example.com",
-    name="integration-key"
+    request=CreateBearerApiKeyRequest(name="integration-key"),
 )
 
 # Store key.api_key in your secret manager without printing it.
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create an api key scoped to a single inbox
 const key = await client.inboxes.apiKeys.create("user@example.com", {
@@ -1860,9 +2075,9 @@ client.domains.verify(domain_id=domain.domain_id)
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create a domain
 const domain = await client.domains.create({
@@ -1947,9 +2162,9 @@ client.inboxes.drafts.send(
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create a draft in an inbox
 const draft = await client.inboxes.drafts.create("support@example.com", {
@@ -1967,7 +2182,7 @@ await client.inboxes.drafts.update(
 );
 
 // send the draft
-await client.inboxes.drafts.send("support@example.com", draft.draftId);
+await client.inboxes.drafts.send("support@example.com", draft.draftId, {});
 ```
 </CodeGroup>
 
@@ -2060,9 +2275,9 @@ async with client.websockets.subscribe(
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // subscribe to events for an inbox
 for await (const event of client.websockets.subscribe("support@example.com")) {
@@ -2136,9 +2351,9 @@ for pod in pods.pods:
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create a pod for your sales team
 const pod = await client.pods.create({

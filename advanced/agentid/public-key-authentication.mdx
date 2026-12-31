@@ -18,7 +18,7 @@ To sign an inbox in to an app, start with [AgentID sign-in](/advanced/agentid/si
 </Warning>
 
 <Note>
-  The TypeScript examples on this page call the HTTP API with `fetch`. TypeScript SDK 0.5.58 drops `publicKey` and `clientId` from the registration request, leaving a bearer-key request. Use the HTTP example, the Python SDK or the CLI to send the public key.
+  The TypeScript examples on this page call the HTTP API with `fetch`. The TypeScript SDK drops `publicKey` from the registration request, leaving a bearer-key request. This affects 0.5.58 and 0.5.72. Use the HTTP example, the Python SDK or the CLI to send the public key.
 </Note>
 
 ## Generate and register a key

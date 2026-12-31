@@ -23,6 +23,12 @@ flowchart LR
 
 If messages land in spam, check the authentication results in a received message. Review [bounces and complaints](/advanced/deliverability#monitoring-bounce-and-complaint-rates) for the same period and confirm that the recipients asked for this mail.
 
+Then check the message itself.
+
+- **Send `text` along with `html`.** Filters can distrust mail that comes only as HTML.
+- **Write as you would to one person.** Avoid subjects in all caps, rows of exclamation marks and phrases like "act now".
+- **Limit links and images.** Leave images out of a first message, and leave [open tracking](/advanced/open-tracking) off for it, because tracking adds a small image.
+
 ## How SPF, DKIM, and DMARC work
 
 Anyone can write an address into an email's `From` header. Receivers use DNS to check the domains behind the message.
@@ -35,7 +41,7 @@ Anyone can write an address into an email's `From` header. Receivers use DNS to 
 
 **[SPF](https://www.rfc-editor.org/rfc/rfc7208)** usually checks the domain in SMTP `MAIL FROM`. When that address is empty, the receiver uses the HELO identity. For AgentMail, publish the SPF TXT record on the returned host, such as `mail.example.com`. Leave the root SPF record alone. Two SPF policies at the same name cause `permerror`.
 
-**[DKIM](https://www.rfc-editor.org/rfc/rfc6376)** uses the signing domain (`d=`) and selector (`s=`) in the `DKIM-Signature` header. With `d=example.com` and `s=agentmail`, the receiver looks up `agentmail._domainkey.example.com`. A valid signature covers the signed content. An intermediary can add an unsigned header without breaking it.
+**[DKIM](https://www.rfc-editor.org/rfc/rfc6376)** uses the signing domain (`d=`) and selector (`s=`) in the `DKIM-Signature` header. With `d=example.com` and `s=selector`, the receiver looks up `selector._domainkey.example.com`. A valid signature covers the signed content. An intermediary can add an unsigned header without breaking it.
 
 **[DMARC](https://www.rfc-editor.org/rfc/rfc9989)** passes if either SPF or DKIM passes with an identity aligned with the visible `From` domain. Relaxed alignment allows the same organizational domain, so `mail.example.com` can align with `example.com`. Strict alignment requires an exact match. Both checks can pass for `other.example` and still fail DMARC for `example.com`.
 
@@ -53,7 +59,7 @@ Receivers make their own delivery decisions. The `rua` tag gives them a destinat
 
 Authentication alone doesn't guarantee inbox placement. [Gmail's sender guidelines](https://support.google.com/a/answer/81126) cover domain and IP reputation, spam reports and sending patterns. Check [Postmaster Tools](https://postmaster.google.com) for Gmail's view of your domain.
 
-AgentMail doesn't support cold outreach, including automated sales sequences to people who haven't asked to hear from you. Send replies to support requests, confirmations for orders people placed, or updates they signed up for. Honor opt-outs immediately.
+AgentMail doesn't support cold outreach, including automated sales sequences to people who haven't asked to hear from you. Send replies to support requests, confirmations for orders people placed, or updates they signed up for. Honor opt-outs immediately. Where the law requires it, tell recipients that a message comes from an AI agent. Section 8 of the [Terms](https://www.agentmail.to/legal/terms) asks for this too.
 
 ## Why sends bounce
 
@@ -62,12 +68,12 @@ A bounce reports a delivery problem. Check the kind of failure before you act.
 - **Permanent bounces** can mean the mailbox doesn't exist or the recipient's server refuses the message. Check the reason before correcting the address or content.
 - **Transient bounces** are temporary conditions: a full mailbox, a receiving server that is briefly down, or greylisting, where a server turns away a first-time sender and accepts the retry. AgentMail retries transient bounces automatically and treats a message that keeps failing as permanently bounced.
 
-The `message.bounced` event reports the provider's classification in its `bounce` object, a `type` and `sub_type` plus the affected recipients, so a handler can tell the two apart. The scope of the bounces tells you what broke:
+The `message.bounced` event reports the provider's classification in its `bounce` object, a `type` (`Permanent`, `Transient` or `Undetermined`) and `sub_type` plus the affected recipients, so a handler can tell them apart. The scope of the bounces tells you what broke:
 
 - For one recipient, check the address and the reason the receiving server gave.
 - Bounces across many recipients or receiving domains are a sending problem. Check the domain's authentication and recent sending pattern before sending more.
 
-After a hard bounce, a spam complaint, or an unsubscribe, AgentMail stops future sends to that address automatically. These automatic suppression entries are read-only, so correct the cause rather than trying to clear them, and email [support@agentmail.cc](mailto:support@agentmail.cc) if an entry genuinely needs review.
+After a hard bounce, a spam complaint, or an unsubscribe, AgentMail stops future sends to that address automatically. These automatic suppression entries are read-only, so correct the cause first. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email [support@agentmail.cc](mailto:support@agentmail.cc).
 
 ## What a spam complaint means
 
@@ -90,7 +96,7 @@ Check `status` and `reason` on the domain and any invalid records. [Custom domai
 
 Check both routing and authentication when an expected message is missing. A sender can pass authentication and still send harmful content.
 
-- **Dropped before delivery and never stored:** mail carrying a virus, and mail that fails DMARC under `quarantine` or `reject` without a trusted ARC result. The sender gets no bounce. Their server can even report a successful delivery, because AgentMail's servers accepted the message before rejecting it during verification.
+- **Dropped before delivery and never stored:** mail carrying a virus, and mail that fails DMARC under `quarantine` or `reject` without a trusted ARC result. The sender gets no bounce. Their server can even report a successful delivery, because AgentMail's servers accept the message before checking it.
 - **Delivered with the `unauthenticated` label:** mail that fails DMARC under `p=none`, or for which none of SPF, DKIM and DMARC passes under a non-enforcing policy. Some legitimate senders have no SPF or DKIM set up, so this mail is kept but flagged. Subscribe to the `message.received.unauthenticated` event to watch it arrive.
 - **Authenticated:** other messages pass this check. Spam filters and inbox rules still apply.
 

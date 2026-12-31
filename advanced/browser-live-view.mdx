@@ -1,0 +1,152 @@
+---
+title: "Watch and take over a browser"
+description: "Open live_url to see a cloud browser and act in it, including its dialogs and file pickers."
+---
+
+Every active browser has a live view: a page that shows the browser and lets a person act in it. They can click, scroll, type and paste. They can also answer what a screen stream can't show: JavaScript dialogs (`alert`, `confirm`, `prompt` and "Leave site?") and file pickers.
+
+You get `live_url` wherever you get `cdp_url`: when you create a browser, and when you get an active one. Open it in a browser tab, or embed it in your own app in an `iframe`.
+
+<Warning>
+  `live_url` grants what `cdp_url` grants. The link contains the browser's CDP URL, so anyone who holds it can drive the browser and run code in its pages. Share it only with people you would give `cdp_url`, and treat an embedded live view the same way.
+</Warning>
+
+## Get the link
+
+<CodeGroup>
+
+```bash API
+curl -fsS "https://api.agentmail.to/v0/browsers/${BROWSER_ID:?}" \
+  -H "Authorization: Bearer $AGENTMAIL_API_KEY"
+```
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
+const browser = await client.browsers.create();
+// open this for the person who takes over
+console.log(browser.liveUrl);
+```
+
+```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
+browser = client.browsers.create()
+# open this for the person who takes over
+print(browser.live_url)
+```
+
+</CodeGroup>
+
+```json
+{
+  "browser_id": "9ad71169-02b1-49af-9146-2ad21fc36ff5",
+  "status": "active",
+  "cdp_url": "wss://browser.agentmail.to/9ad71169-02b1-49af-9146-2ad21fc36ff5?token=...",
+  "live_url": "https://live.agentmail.to/#cdp=wss%3A%2F%2Fbrowser.agentmail.to%2F...&owner=...",
+  "...": "..."
+}
+```
+
+- Open the link as returned. Everything after `#` stays in the browser that opens it, so no server, log or `Referer` header sees it.
+- You need the same permissions as for `cdp_url`: `browser_create`, and every permission the browser's own key holds.
+- A list of browsers never includes the link.
+- The link stops working when the browser stops or expires. Stopping a browser closes any live view of it.
+- The live view is free.
+
+In the Console, open a browser's details and select **Watch**.
+
+## What a person can do in it
+
+| Part | What it does |
+| --- | --- |
+| Screen | Shows the active tab, scaled to fit. The live view never resizes the browser. |
+| Tabs | Shows every tab, with a dot on one that waits for an answer. The view follows a tab the page opens. It also moves to a tab where a dialog or file picker opens. |
+| Input | Sends the mouse, wheel, keys and paste to the active tab. The address bar opens `http` and `https` addresses. |
+| Dialogs | Shows the page's origin and message. A `prompt` gets a text field. |
+| File pickers | Lets the person browse or drop files, up to 50 MB per pick. It follows the input's `accept` and `multiple`. |
+
+The live view can't handle two kinds of file picker:
+
+- Folder pickers (`webkitdirectory`). The live view says so, and the person can only cancel.
+- `showOpenFilePicker()`, which has no `<input>` to fill.
+
+Uploaded files reach the page through a `change` event whose `isTrusted` is `false`. A few sites check it.
+
+## Taking over from an agent
+
+The live view doesn't lock the agent out, so the agent and the person can both act at once. Have the agent pause while a person takes over, for example by waiting for a signal from your app.
+
+The live view never answers a dialog or file picker on its own. When several people, or a person and the agent, can answer the same dialog, the first answer wins. The dialog then closes for everyone else.
+
+## A dialog that opened before the live view
+
+Chrome reports a dialog to a connection only if that connection was already listening for page events when the dialog opened. A live view you open after a dialog can't see it or answer it, and the page stays frozen. The live view shows:
+
+> This page is blocked by a dialog that opened before you connected. Only the agent can answer it.
+
+The message clears once the dialog closes. The agent can answer the dialog only if its own connection was listening when the dialog opened. The same applies to a second live view: a dialog that opened after the first one connected but before the second shows only in the first.
+
+## Dialogs and file pickers in your agent
+
+A dialog blocks its page until someone answers it. If your agent never turns on page events, the dialog stays open until the browser stops or expires, and you're billed for the browser until then. Nobody else can answer it.
+
+### Raw CDP
+
+Turn on page events for each page with `Page.enable` before anything can open a dialog. Chrome then sends `Page.javascriptDialogOpening`, and your agent answers with `Page.handleJavaScriptDialog`:
+
+```json
+{ "id": 1, "method": "Page.enable", "sessionId": "<page session>" }
+{ "id": 2, "method": "Page.handleJavaScriptDialog", "params": { "accept": true }, "sessionId": "<page session>" }
+```
+
+To set files on an input, use Playwright's `setInputFiles`. Raw `DOM.setFileInputFiles` takes only files that are already in the browser's downloads folder.
+
+### Playwright
+
+Playwright turns on page events for every page. It also dismisses every dialog at once unless you register a `dialog` listener. To leave dialogs to a person in the live view, register a listener that does nothing on every page, including popups:
+
+<CodeGroup>
+
+```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+import { chromium } from "playwright";
+
+const client = new AgentMailClient();
+const { cdpUrl } = await client.browsers.create();
+if (!cdpUrl) throw new Error("The browser has no CDP URL");
+
+const browser = await chromium.connectOverCDP(cdpUrl);
+const [context] = browser.contexts();
+// leave every dialog to the person in the live view
+for (const page of context.pages()) page.on("dialog", () => {});
+context.on("page", (page) => page.on("dialog", () => {}));
+```
+
+```python Python
+from agentmail import AgentMail
+from playwright.sync_api import sync_playwright
+
+client = AgentMail()
+cdp_url = client.browsers.create().cdp_url
+
+with sync_playwright() as p:
+    browser = p.chromium.connect_over_cdp(cdp_url)
+    context = browser.contexts[0]
+    # leave every dialog to the person in the live view
+    for page in context.pages:
+        page.on("dialog", lambda dialog: None)
+    context.on("page", lambda page: page.on("dialog", lambda dialog: None))
+```
+
+</CodeGroup>
+
+- Don't add a `filechooser` listener unless you want the agent, not the person, to take the file picker.
+- Upload files from the agent with `setInputFiles`.
+- After a person cancels a "Leave site?" dialog, Playwright keeps waiting for the cancelled navigation. Its actions on that page time out.
+
+For every field and error, see [Create browser](/api-reference/browsers/create) in the API reference.

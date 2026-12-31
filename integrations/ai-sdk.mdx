@@ -62,7 +62,7 @@ The example uses `openai.chat("gpt-4o")` for Chat Completions. The provider defa
 
 `new AgentMailToolkit()` reads `AGENTMAIL_API_KEY` from the environment. To pass a configured client, use `import { AgentMailClient } from "agentmail"` and then `new AgentMailToolkit(new AgentMailClient({ apiKey: "..." }))`.
 
-The hosted MCP server described in [MCP and Skills](/integrations/mcp-and-skills) is an alternative to the toolkit if you prefer to connect that way.
+The hosted MCP server described in [MCP and Skills](/integrations/mcp-and-skills) is an alternative to the toolkit if you prefer to connect that way. For LangChain in TypeScript, import the same toolkit from `agentmail-toolkit/langchain`.
 
 ## 2. Test sending emails
 
@@ -123,7 +123,7 @@ To answer, the agent chains `list_threads`, `get_thread`, and `reply_to_message`
 
 ## Scope the agent's tools
 
-`getTools()` with no arguments returns the full toolkit. Pass an array of names to hand over only what the job calls for:
+`getTools()` with no arguments returns the full toolkit, more than 50 tools in version 0.18.0. A smaller set keeps the model focused and leaves out tools like `delete_inbox`. Pass an array of names to hand over only what the job calls for:
 
 ```typescript
 const tools = new AgentMailToolkit().getTools([
@@ -253,7 +253,7 @@ export async function runEmailAgent(prompt: string) {
 }
 ```
 
-`openai.chat("gpt-4o")` and `stopWhen: stepCountIs(10)` are both load-bearing. See Not supported.
+`stopWhen: stepCountIs(10)` is load-bearing. See Facts.
 
 ## SDK
 
@@ -261,7 +261,7 @@ Install: `npm install agentmail@0.5.58 agentmail-toolkit@0.18.0 ai@6.0.347 @ai-s
 
 - Build the toolkit: `new AgentMailToolkit()` reads `AGENTMAIL_API_KEY` from the environment.
 - To pass a client, use `import { AgentMailClient } from "agentmail"` and then `new AgentMailToolkit(new AgentMailClient({ apiKey: "..." }))`.
-- Get every tool, keyed by tool name: `new AgentMailToolkit().getTools()`. The object goes straight into `tools:`.
+- Get every tool, keyed by tool name: `new AgentMailToolkit().getTools()`. The object goes straight into `tools:`. Version 0.18.0 has more than 50 tools, including `delete_inbox`, so pass only the ones the job needs.
 - Get a subset: `new AgentMailToolkit().getTools(["list_threads", "get_thread", "reply_to_message"])`.
 - The same `tools` object works in `streamText`.
 - Verify webhook deliveries with `svix` (`npm install svix@2.11.2`): `new Webhook(process.env.AGENTMAIL_WEBHOOK_SECRET).verify(rawBody, headers)` with headers `svix-id`, `svix-timestamp`, `svix-signature`.
@@ -325,5 +325,6 @@ Success prints the tool names, including `create_inbox`, `send_message`, `list_t
 - /advanced/safety - keep untrusted email content from steering the agent
 - /integrations/marketplaces - AgentMail credentials provisioned through the Vercel Marketplace
 - /integrations/mcp-and-skills - hosted MCP server alternative to the toolkit
+- `agentmail-toolkit/langchain` - the same tools for LangChain in TypeScript
 
 </Visibility>

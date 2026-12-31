@@ -15,7 +15,7 @@ Add the official AgentMail connector in the Claude desktop or web app and sign i
 
 ## What you will need
 
-- A Claude account.
+- A Claude account on a [plan that includes Cowork](https://claude.com/docs/cowork/surfaces).
 - An AgentMail account. [Sign up here](https://console.agentmail.to).
 
 <Steps>
@@ -27,7 +27,7 @@ Click your name in the bottom-left, then **Settings**.
 </Step>
 
 <Step title="Add the AgentMail connector">
-Under **Customize**, open **Connectors** and search `AgentMail`. Click **+** on the verified listing.
+Under **Customize**, open **Connectors** and search `AgentMail`. Click **+** on the verified listing. If the listing opens its own page, select **Connect to Claude** or **Add** there.
 
 <img src="/images/integrations/cowork-connect.png" alt="AgentMail in the Claude connector directory" />
 </Step>
@@ -39,7 +39,7 @@ Sign in to AgentMail and click **Allow** to grant Claude access.
 </Step>
 
 <Step title="Send a test email">
-In a **Cowork** chat, paste:
+Start a new chat. If the message box shows **Chat** and **Cowork**, select **Cowork**. Then paste:
 
 ```text
 Create an AgentMail inbox and send a hi email from it to you@example.com.
@@ -51,6 +51,13 @@ If Cowork asks for approval, check the recipient and approve the tool call. Cowo
 </Step>
 
 </Steps>
+
+<Accordion title="Troubleshooting">
+
+- **Claude says it can't access AgentMail.** Under **Customize**, open **Connectors** and check that AgentMail is connected. Then start a new chat.
+- **New AgentMail tools are missing.** Disconnect the connector and connect it again. Claude then reloads the tool list.
+
+</Accordion>
 
 ## Next Steps
 
@@ -73,11 +80,11 @@ The AgentMail connector gives Claude Cowork email inboxes it can send, receive, 
 
 ## Do this
 
-1. Get Claude Desktop with the Cowork tab and an AgentMail account from `https://console.agentmail.to`. No environment variable or key is needed.
-2. Open Customize in the Claude Desktop sidebar, go to Connectors, and search for `AgentMail`.
+1. Open the Claude desktop or web app on a plan that includes Cowork. Get an AgentMail account from `https://console.agentmail.to`. No environment variable or key is needed.
+2. Open Customize in the sidebar, go to Connectors, and search for `AgentMail`.
 3. On the verified AgentMail card ("Email inboxes for AI agents"), select the plus button.
 4. A browser tab opens the AgentMail sign-in. Sign in and click Allow to grant Claude access. The connector then shows a connected checkmark.
-5. Switch the composer to Cowork and prompt:
+5. Start a new chat. If the message box shows Chat and Cowork, select Cowork. Then prompt:
 
 ```text
 Create an AgentMail inbox and send a hi email from it to you@example.com.
@@ -111,6 +118,8 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 
 | Error | Status | Cause | Fix |
 | --- | --- | --- | --- |
+| Claude says it can't access AgentMail | - | The connector isn't added or isn't connected. | Connect AgentMail in Customize > Connectors, then start a new session. |
+| New AgentMail tools are missing | - | Claude still has the old tool list. | Disconnect the connector, connect it again, then start a new session. |
 | `resource_taken` | 403 | The requested inbox username belongs to another organization. | Retry with one of the up to 3 alternatives in `suggestions`. |
 | `already_exists` | 403 | An inbox with the requested username already exists in the organization. | Retry with a username from `suggestions`, or use the existing inbox. |
 

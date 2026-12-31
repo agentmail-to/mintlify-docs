@@ -25,11 +25,20 @@ claude mcp add --transport http agentmail https://mcp.agentmail.to/mcp \
   --header "x-api-key: $AGENTMAIL_API_KEY"
 ```
 
-To sign in with OAuth instead, drop the header. Claude Code opens the AgentMail sign-in on first use:
+To sign in with OAuth instead, drop the header:
 
 ```bash
 claude mcp add --transport http agentmail https://mcp.agentmail.to/mcp
 ```
+
+To get the AgentMail skills too, install the plugin instead. It includes the server and signs in with OAuth. Run these commands in a Claude Code session:
+
+```text
+/plugin marketplace add agentmail-to/agentmail-plugins
+/plugin install agentmail@agentmail
+```
+
+If you use OAuth, run `/mcp` in a session, select the AgentMail server, and finish the sign-in in your browser.
 
 Confirm it registered with `claude mcp list`. Then ask Claude Code to use it:
 
@@ -74,7 +83,8 @@ Create an AgentMail inbox and send a hi email from it to you@example.com.
 ## Facts
 
 - API-key registration: `claude mcp add --transport http agentmail https://mcp.agentmail.to/mcp --header "x-api-key: $AGENTMAIL_API_KEY"`.
-- OAuth registration: the same command without `--header`. Claude Code opens the AgentMail sign-in on first use.
+- OAuth registration: the same command without `--header`. To sign in, run `/mcp` in a session and select the server, or run `claude mcp login agentmail` in your shell.
+- Plugin alternative: in a Claude Code session, run `/plugin marketplace add agentmail-to/agentmail-plugins`, then `/plugin install agentmail@agentmail`. The plugin includes the server and the AgentMail skills. Sign in with OAuth from `/mcp`.
 - The endpoint is exactly `https://mcp.agentmail.to/mcp`. Full tool catalog and OAuth details: [MCP and Skills](/integrations/mcp-and-skills).
 - Creating an inbox without a username lets AgentMail generate an available one. A taken username makes `create_inbox` return `403` with up to 3 available variants in `suggestions`.
 

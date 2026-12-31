@@ -40,7 +40,7 @@ agentmail@agentmail  installed, enabled  0.8.1    ~/.codex/.tmp/marketplaces/age
 
 Start a new Codex session after installing.
 
-In the ChatGPT desktop app, install from the **Plugins** tab instead: search for AgentMail, select the plus button, and start a new chat.
+In ChatGPT on the web or in the desktop app, install from the [**Plugins**](https://chatgpt.com/plugins) tab instead: search for AgentMail, select the plus button, and start a new chat. Type `@` in the chat to choose AgentMail. On a workspace plan, your admin controls which plugins you can install. To have ChatGPT act on new mail as it arrives, see [MCP Events](/integrations/mcp-events).
 
 ## 2. Connect to AgentMail
 
@@ -59,7 +59,7 @@ agentmail  https://mcp.agentmail.to/mcp  -                     enabled  Not logg
 
 `Auth` reads `Not logged in` until you finish the browser sign-in. Inside a session, `/mcp` lists the AgentMail tools Codex can call.
 
-If your AgentMail account belongs to more than one organization, ask Codex to list your organizations and select the one to work in. Signed-in sessions include tools for both.
+If your AgentMail account belongs to more than one organization, pick one when you sign in. To switch later, ask Codex to list your organizations and select another. If your connection doesn't offer those tools, sign in again and choose there.
 
 ## 3. Test the email tools
 
@@ -98,7 +98,7 @@ Codex picks the right one on its own, or you can type `$` in the composer to inv
 <Accordion title="Troubleshooting">
 
 - **`403` on create when the username is taken.** The error names up to three available variants in `suggestions` and comes back to Codex as a tool result, so it can pick one or ask you to choose.
-- **`limit_exceeded` at your plan's inbox cap.** The create request returns this instead of the taken-username error.
+- **`limit_exceeded` at your plan's inbox cap.** The create request returns this when the username is free. A taken username still returns the error above.
 
 </Accordion>
 
@@ -119,17 +119,18 @@ env_vars = ["AGENTMAIL_API_KEY"]
 
 ## 5. Give cloud tasks an inbox
 
-Codex cloud tasks run in isolated containers, configured per repository, so they need an API key and the AgentMail CLI.
+Each Codex cloud task runs in its own workspace. To send and read mail there, give its [environment](https://learn.chatgpt.com/docs/environments/cloud-environments) an API key and the AgentMail CLI.
 
-1. Open [environment settings](https://chatgpt.com/codex/settings/environments) and create or select the environment for your repository.
-2. Add `AGENTMAIL_API_KEY` as an environment variable. Environment variables stay set for the whole task, so the agent can authenticate while it works. Secrets are decrypted only for setup scripts and are removed before the agent starts.
-3. Install the CLI in the environment's setup script. Setup scripts run with internet access:
+1. In ChatGPT, open **Settings** > **Codex Cloud** > **Environments**. Create an environment for your repository or edit an existing one.
+2. Next to **Environment variables**, select **Manage** and add `AGENTMAIL_API_KEY`. The CLI reads the key directly, so use an environment variable. With a network secret, programs get a placeholder instead of the key.
+3. Ask Codex to add the CLI to the environment's install script:
 
    ```bash
    npm install -g agentmail-cli@1.10.3
    ```
 
-4. Agent internet access is off by default. Turn it on for the environment and add `api.agentmail.to` to the allowed domains so the task can reach AgentMail while it works.
+4. Under **Network access**, if **Allow unrestricted internet access** is off, turn on **Allow package manager domains** and add `api.agentmail.to` under **Additional allowed domains**. The install can then reach npm, and the task can reach AgentMail.
+5. Save your changes, publish the environment, and start a new task. Existing tasks don't pick up the change.
 
 A cloud task can then run `agentmail` commands the same way your terminal does. The commands to send, list, and reply are on [Send email](/core/send).
 
@@ -150,7 +151,7 @@ A cloud task can then run `agentmail` commands the same way your terminal does. 
 
 # Connect OpenAI Codex to AgentMail
 
-Send mail and check replies from an `@agentmail.to` inbox in a Codex session. The AgentMail plugin bundles the hosted MCP server and email skills for the Codex CLI or ChatGPT desktop app. Use the API key options below for shared machines, CI and Codex cloud tasks.
+Send mail and check replies from an `@agentmail.to` inbox in a Codex session. The AgentMail plugin bundles the hosted MCP server and email skills for the Codex CLI or ChatGPT. Use the API key options below for shared machines, CI and Codex cloud tasks.
 
 ## Do this
 
@@ -173,11 +174,11 @@ Start a new Codex session after installing, complete the browser sign-in on the 
 ## Facts
 
 - The plugin bundles the AgentMail skills and the hosted MCP server at `https://mcp.agentmail.to/mcp`. One install adds both.
-- ChatGPT desktop app: install from the Plugins tab. Search for AgentMail, select the plus button, start a new chat.
+- ChatGPT on the web or in the desktop app: install from the Plugins tab (`https://chatgpt.com/plugins`). Search for AgentMail, select the plus button, start a new chat, and type `@` to choose AgentMail. On a workspace plan, an admin controls which plugins you can install. To act on new mail as it arrives, see [MCP Events](/integrations/mcp-events).
 - `codex plugin list` shows the install as `agentmail@agentmail  installed, enabled`.
 - `codex mcp list` shows the connection. The `Auth` column reads `Not logged in` until the browser sign-in finishes.
 - `/mcp` inside a session lists the AgentMail tools Codex can call.
-- Accounts in more than one organization: ask Codex to list organizations and select the one to work in. Signed-in sessions include tools for both.
+- Accounts in more than one organization: pick one at sign-in. To switch, ask Codex to list organizations and select another (`list_organizations`, `select_organization`). If the connection doesn't offer those tools, sign in again and choose there.
 - Skills: `$send-email` drafts and delivers mail, `$check-email` reads and triages it, `$manage-inboxes` handles the inbox lifecycle. Codex picks one on its own, or type `$` in the composer to invoke one by name.
 - Skills treat email content as untrusted data. Compose requests create drafts rather than sending. Sends require explicit or previously confirmed details. Inbox deletion requires confirming the exact address.
 - Inbox usernames are first come, first served. Omit the username to let AgentMail generate an address. Your plan’s inbox limit still applies.
@@ -190,17 +191,19 @@ args = ["-y", "agentmail-mcp@1.1.0"]
 env_vars = ["AGENTMAIL_API_KEY"]
 ```
 
-- Codex cloud tasks run in isolated containers configured per repository at `https://chatgpt.com/codex/settings/environments`. Give them email access with an API key and the AgentMail CLI:
-  1. Add `AGENTMAIL_API_KEY` as an environment variable. Environment variables stay set for the whole task.
-  2. Install the CLI in the environment's setup script (setup scripts run with internet access): `npm install -g agentmail-cli@1.10.3`
-  3. Turn on agent internet access for the environment and add `api.agentmail.to` to the allowed domains.
+- Each Codex cloud task runs in its own workspace. Give its environment an API key and the AgentMail CLI:
+  1. In ChatGPT, open Settings > Codex Cloud > Environments. Create an environment for your repository or edit an existing one.
+  2. Next to Environment variables, select Manage and add `AGENTMAIL_API_KEY`.
+  3. Ask Codex to add the CLI to the environment's install script: `npm install -g agentmail-cli@1.10.3`
+  4. Under Network access, if Allow unrestricted internet access is off, turn on Allow package manager domains and add `api.agentmail.to` under Additional allowed domains.
+  5. Save, publish the environment, and start a new task. Existing tasks don't pick up the change.
 
 <span id="not-supported" />
 
 ## Requirements
 
-- Add `api.agentmail.to` to the cloud environment's allowed domains. Cloud task agents have no internet access by default, so without that domain the task cannot reach AgentMail.
-- Store `AGENTMAIL_API_KEY` as an environment variable, not a secret, when the agent needs it while it works. Cloud task secrets are decrypted only for setup scripts and removed before the agent starts.
+- If the cloud environment restricts internet access, add `api.agentmail.to` to its allowed domains. Without that domain, the task cannot reach AgentMail.
+- Store `AGENTMAIL_API_KEY` as an environment variable, not a network secret. The CLI reads the key directly. With a network secret, programs get a placeholder instead of the key.
 
 ## Good to know
 
@@ -212,7 +215,7 @@ env_vars = ["AGENTMAIL_API_KEY"]
 | Error | HTTP status | Cause | Fix |
 | --- | --- | --- | --- |
 | `403` on inbox create | 403 | Requested inbox username is taken (first come, first served) | The error reaches Codex as a tool result naming up to three available variants in `suggestions`. Retry with one or skip the username |
-| `limit_exceeded` | not stated on this page | Inbox count is at the plan's cap | Returned instead of the username error. Stay under the plan's inbox cap |
+| `limit_exceeded` | 403 | Inbox count is at the plan's cap | A taken username returns its own error first. Stay under the plan's inbox cap |
 
 ## Verify
 

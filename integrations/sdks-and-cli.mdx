@@ -25,21 +25,17 @@ npm install agentmail@0.5.58
 pip install agentmail==2.0.30
 ```
 
-```bash CLI - Homebrew
-brew install agentmail-to/tap/agentmail
-```
-
 </CodeGroup>
 
 <Note>
-The CLI prebuilt binaries for macOS, Linux, and Windows are on the [releases page](https://github.com/agentmail-to/agentmail-cli/releases).
+The CLI prebuilt binaries for macOS, Linux, and Windows are on the [releases page](https://github.com/agentmail-to/agentmail-cli/releases). Use them on Windows, because the npm package doesn't include a Windows binary. On Linux, take a `musl` archive. The `gnu` archives need glibc 2.34 or later and OpenSSL 3.
 </Note>
 
 <Note>
 There is also a Go SDK ([agentmail-go](https://github.com/agentmail-to/agentmail-go)), installed with `go get github.com/agentmail-to/agentmail-go`. The examples on this page show the CLI, TypeScript, and Python.
 </Note>
 
-All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also set it another way: run `agentmail auth login` to store a key for the CLI, or pass `apiKey` in the TypeScript constructor and `api_key` in the Python one. Make a first call to check that the key works. The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
+All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also set it another way: run `agentmail auth login` to store a key for the CLI, or pass `apiKey` in the TypeScript constructor and `api_key` in the Python one. The Python SDK reads the variable when you import it, so load a `.env` file before `from agentmail import AgentMail`, or pass `api_key`. Make a first call to check that the key works. The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
 
 <CodeGroup>
 
@@ -65,7 +61,7 @@ print(client.auth.me())
 
 </CodeGroup>
 
-The rest of this page is a reference, one section per resource area. Each operation gets its exact call on every surface, and the linked task page covers the parameters, responses, and errors in depth. The TypeScript and Python snippets reuse the `client` from above.
+The rest of this page is a reference for the main operations, one section per resource area. Each one gets its exact call on every surface, and the linked task page covers the parameters, responses, and errors in depth. The [API reference](/api-reference/inboxes/list) has every operation, including calendars, apps, auto-forwarding, and smart labels. The TypeScript and Python snippets reuse the `client` from above.
 
 <Accordion title="Troubleshooting">
 If the first call fails:
@@ -152,7 +148,7 @@ inbox = client.inboxes.update(
 
 </CodeGroup>
 
-Delete an inbox. This permanently removes its messages, threads, and drafts:
+Delete an inbox. This permanently removes its messages, threads, and drafts, and finishes in the background. If the inbox has its own API keys, delete those first. Otherwise the call returns `409` `cannot_delete`:
 
 <CodeGroup>
 
@@ -407,7 +403,7 @@ results = client.inboxes.threads.search(inbox_id="example@agentmail.to", q="refu
 
 </CodeGroup>
 
-Drop the inbox to list or search across every inbox your key's scope covers, the view for a supervisor agent or a dashboard:
+Drop the inbox to list or search threads across every inbox your key's scope covers, the view for a supervisor agent or a dashboard. Message search covers one inbox at a time:
 
 <CodeGroup>
 
@@ -600,7 +596,7 @@ attachments = event.message.attachments
 
 The SDKs map the same JSON to different field names. For example, `extracted_html` becomes `extractedHtml` in TypeScript. HTML-only mail can lack both `text` and `preview`. Use the [attachment endpoint](/core/receive#download-an-attachment-from-a-message) to get files by ID.
 
-AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Some SDK versions incorrectly declare `secret` on list items. Use the [get endpoint for your scope](/advanced/webhooks#list-and-inspect-your-webhooks).
+AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Some SDK versions incorrectly declare `secret` on list items. Use the [get endpoint for your scope](/advanced/webhooks#list-and-inspect-your-webhooks).
 
 A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
 
@@ -722,7 +718,7 @@ domain = client.domains.get(domain_id="example.com")
 
 </CodeGroup>
 
-Update a domain's settings: bounce and complaint feedback, inboxes on any subdomain, and open tracking:
+Update a domain's settings: receiving mail, bounce and complaint feedback, inboxes on any subdomain, and open tracking. For a domain that only sends, turn off `inbound_enabled`:
 
 <CodeGroup>
 
@@ -747,7 +743,7 @@ domain = client.domains.update(
 
 </CodeGroup>
 
-List your registered domains, or delete one permanently:
+List your registered domains, or delete one permanently. You can't delete a domain while an inbox has its address or an alias on it:
 
 <CodeGroup>
 
@@ -937,7 +933,7 @@ threads = client.pods.threads.list(pod_id="<pod_id>", labels=["unread"])
 
 </CodeGroup>
 
-Delete a pod once it is empty:
+Delete a pod once it is empty, which means its inboxes, domains, and API keys are gone. You can't delete the Default Pod:
 
 <CodeGroup>
 
@@ -1049,6 +1045,18 @@ Count email events over a window, or read running totals of storage, messages, a
 
 <CodeGroup>
 
+```bash CLI
+agentmail metrics query-events \
+  --event-types message.sent \
+  --event-types message.bounced \
+  --period 3600
+
+agentmail metrics query-usage \
+  --usage-types storage_bytes \
+  --usage-types message_count \
+  --period 86400
+```
+
 ```typescript TypeScript
 const events = await client.metrics.queryEvents({
   eventTypes: ["message.sent", "message.bounced"],
@@ -1095,7 +1103,7 @@ org = client.organizations.get()
 
 ### Agent sign-up
 
-An agent can create its own organization, inbox, and API key with one call, no Console needed. Sign-up is for first-time users only, and the returned `api_key` is shown just this once. Replace `you@example.com` with an address the owner controls outside `@agentmail.to`. AgentMail sends a six-digit code there. Verify with the code and the new key to lift the [pre-verification limits](/advanced/plans-and-usage#start-on-the-free-plan). See the [Quickstart](/quickstart#0-get-an-api-key) for the full flow.
+An agent can create its own organization, inbox, and API key with one call, no Console needed. Sign-up is for first-time users only, and the returned `api_key` is shown just this once. Replace `you@example.com` with an address the owner controls outside `@agentmail.to`. AgentMail sends a six-digit code there. Verify with the code and the new key to lift the [pre-verification limits](/advanced/plans-and-usage#start-on-the-free-plan). See [Agent onboarding](/agent-onboarding) for the full flow, including [sign-up without a human email](/agent-onboarding#sign-up-without-a-human-email).
 
 <CodeGroup>
 
@@ -1141,7 +1149,7 @@ The CLI and SDKs add the `v0/` API prefix to every request themselves, so a base
 - TypeScript: the `baseUrl` constructor option, or `environment` with a predefined region like `AgentMailEnvironment.EuProd`
 - Python: the `environment` constructor option, either a predefined region like `AgentMailEnvironment.EU_PROD` or a custom `AgentMailEnvironment(http=..., websockets=...)`
 
-Both SDKs retry failed requests automatically with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx` responses, waiting out a `Retry-After` header first. The request timeout defaults to 60 seconds. Every SDK method also takes per-request options, a final argument in TypeScript and `request_options` in Python, which override retries, timeout, and headers for that one call. The [idempotency key on sends](/core/send#make-sends-idempotent) travels the same way.
+Both SDKs retry failed requests automatically with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx` responses, waiting out a `Retry-After` header first. The Python SDK also retries `409`. The request timeout defaults to 60 seconds. Every SDK method also takes per-request options, a final argument in TypeScript and `request_options` in Python, which override retries, timeout, and headers for that one call. The [idempotency key on sends](/core/send#make-sends-idempotent) travels the same way.
 
 <CodeGroup>
 
@@ -1185,7 +1193,7 @@ inboxes = client.inboxes.list(limit=1, request_options={"max_retries": 3, "timeo
 
 </CodeGroup>
 
-The CLI prints a table in a terminal and JSON when you pipe its output. `--format` switches it (`json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`), `--query` filters it with a [JMESPath](https://jmespath.org) expression, and `--debug` logs each HTTP request and response, the quickest way to see what a command sent. `--dry-run` validates a command and prints the request without sending it.
+The CLI prints a table in a terminal and JSON when you pipe its output. `--format` switches it (`json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`), `--query` filters it with a [JMESPath](https://jmespath.org) expression, and `--debug` logs each HTTP request and response, the quickest way to see what a command sent. `--dry-run` validates a command and prints the request without sending it. `--schema` prints a command's fields as JSON, or every command if you run `agentmail --schema`. That helps when an agent runs the CLI.
 
 <Accordion title="Troubleshooting">
 - **Every call returns a `404`.** The base URL is incorrect (usually, it already contains `/v0`, which doubles into requests to `/v0/v0/...`). Pass the bare host instead.
@@ -1254,9 +1262,9 @@ The same loop works on any list: swap `inboxes` for `threads`, `messages`, `draf
 
 <Visibility for="agents">
 
-# Call any AgentMail operation from the CLI, TypeScript, Python, or Go
+# Call AgentMail from the CLI, TypeScript, Python, or Go
 
-Create an inbox from a shell script and answer its mail from your application. The AgentMail CLI and SDKs use the same API and key. Set `AGENTMAIL_API_KEY` once and compare the CLI, TypeScript and Python calls for each operation.
+Create an inbox from a shell script and answer its mail from your application. The AgentMail CLI and SDKs use the same API and key. Set `AGENTMAIL_API_KEY` once and compare the CLI, TypeScript and Python calls for the main operations. The [API reference](/api-reference/inboxes/list) has every operation.
 
 ## Do this
 
@@ -1271,13 +1279,13 @@ The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's 
 ## SDK
 
 ```bash
-npm install -g agentmail-cli@1.10.3            # CLI (also: brew install agentmail-to/tap/agentmail)
+npm install -g agentmail-cli@1.10.3            # CLI
 npm install agentmail@0.5.58                  # TypeScript
 pip install agentmail==2.0.30                 # Python
 go get github.com/agentmail-to/agentmail-go   # Go
 ```
 
-Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"` then `const client = new AgentMailClient()`, Python `from agentmail import AgentMail` then `client = AgentMail()`. Both read `AGENTMAIL_API_KEY`. Prebuilt CLI binaries for macOS, Linux, and Windows are on the agentmail-cli GitHub releases page. The examples on the page cover CLI, TypeScript, and Python, and the Go SDK at `github.com/agentmail-to/agentmail-go` covers the same API.
+Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"` then `const client = new AgentMailClient()`, Python `from agentmail import AgentMail` then `client = AgentMail()`. Both read `AGENTMAIL_API_KEY`. Prebuilt CLI binaries for macOS, Linux, and Windows are on the agentmail-cli GitHub releases page. Use them on Windows, because the npm package doesn't include a Windows binary. On Linux, take a `musl` archive. The `gnu` archives need glibc 2.34 or later and OpenSSL 3. The examples on the page cover CLI, TypeScript, and Python. The Go SDK at `github.com/agentmail-to/agentmail-go` covers fewer resources.
 
 | Operation | CLI | TypeScript | Python |
 | --- | --- | --- | --- |
@@ -1293,9 +1301,9 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 | Update message labels | `agentmail inboxes messages update` | `client.inboxes.messages.update(inboxId, messageId, { addLabels, removeLabels })` | `client.inboxes.messages.update(inbox_id=..., message_id=..., add_labels=[...], remove_labels=[...])` |
 | Get attachment | `agentmail inboxes messages get-attachment` | `client.inboxes.messages.getAttachment(inboxId, messageId, attachmentId)` | `client.inboxes.messages.get_attachment(inbox_id=..., message_id=..., attachment_id=...)` |
 | Search messages | `agentmail inboxes messages search` | `client.inboxes.messages.search(inboxId, { q })` | `client.inboxes.messages.search(inbox_id=..., q=...)` |
-| List / search threads in one inbox | `agentmail inboxes threads list`, `agentmail inboxes threads search -q` | `client.inboxes.threads.list(inboxId)`, `client.inboxes.threads.search(inboxId, { q })` | `client.inboxes.threads.list(inbox_id=...)`, `client.inboxes.threads.search(inbox_id=..., q=...)` |
+| List / search threads in one inbox | `agentmail inboxes threads list`, `agentmail inboxes threads search --q` | `client.inboxes.threads.list(inboxId)`, `client.inboxes.threads.search(inboxId, { q })` | `client.inboxes.threads.list(inbox_id=...)`, `client.inboxes.threads.search(inbox_id=..., q=...)` |
 | Get thread | `agentmail threads get` | `client.threads.get(threadId)` | `client.threads.get(thread_id=...)` |
-| List / search threads across the key's scope | `agentmail threads list`, `agentmail threads search -q` | `client.threads.list()`, `client.threads.search({ q })` | `client.threads.list()`, `client.threads.search(q=...)` |
+| List / search threads across the key's scope | `agentmail threads list`, `agentmail threads search --q` | `client.threads.list()`, `client.threads.search({ q })` | `client.threads.list()`, `client.threads.search(q=...)` |
 | Create draft | `agentmail inboxes drafts create` | `client.inboxes.drafts.create(inboxId, { to, subject, text, sendAt })` | `client.inboxes.drafts.create(inbox_id=..., to=[...], subject=..., text=..., send_at=...)` |
 | List drafts | `agentmail inboxes drafts list` | `client.inboxes.drafts.list(inboxId)` | `client.inboxes.drafts.list(inbox_id=...)` |
 | Send / delete draft | `agentmail inboxes drafts send`, `agentmail inboxes drafts delete` | `client.inboxes.drafts.send(inboxId, draftId, {})`, `client.inboxes.drafts.delete(inboxId, draftId)` | `client.inboxes.drafts.send(inbox_id=..., draft_id=...)`, `client.inboxes.drafts.delete(inbox_id=..., draft_id=...)` |
@@ -1314,37 +1322,37 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 | Create org API key | `agentmail api-keys create` | `client.apiKeys.create({ name })` | `client.api_keys.create(request=CreateBearerApiKeyRequest(name=...))` |
 | List / delete API keys | `agentmail api-keys list`, `agentmail api-keys delete` | `client.apiKeys.list()`, `client.apiKeys.delete(apiKeyId)` | `client.api_keys.list()`, `client.api_keys.delete(api_key_id=...)` |
 | Mint scoped API key | `agentmail inboxes api-keys create`, `agentmail pods api-keys create` | `client.inboxes.apiKeys.create(inboxId, { name })`, `client.pods.apiKeys.create(podId, { name })` | `client.inboxes.api_keys.create(inbox_id=..., request=CreateBearerApiKeyRequest(name=...))`, `client.pods.api_keys.create(pod_id=..., request=CreateBearerApiKeyRequest(name=...))` |
-| Query event counts / usage totals | not shown on this page | `client.metrics.queryEvents({ eventTypes, period })`, `client.metrics.queryUsage({ usageTypes, period })` | `client.metrics.query_events(event_types=[...], period=...)`, `client.metrics.query_usage(usage_types=[...], period=...)` |
+| Query event counts / usage totals | `agentmail metrics query-events`, `agentmail metrics query-usage` | `client.metrics.queryEvents({ eventTypes, period })`, `client.metrics.queryUsage({ usageTypes, period })` | `client.metrics.query_events(event_types=[...], period=...)`, `client.metrics.query_usage(usage_types=[...], period=...)` |
 | Get org limits and counts | `agentmail organizations get` | `client.organizations.get()` | `client.organizations.get()` |
 | Agent sign-up / verify | `agentmail agent sign-up`, `agentmail agent verify --otp-code` | `client.agent.signUp({ humanEmail, username })`, `client.agent.verify({ otpCode })` | `client.agent.sign_up(human_email=..., username=...)`, `client.agent.verify(otp_code=...)` |
 
 ## Facts
 
-- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Alternatives: `agentmail auth login` stores a key for the CLI (there is no `--api-key` flag); `apiKey` in the TypeScript constructor, `api_key` in the Python constructor.
+- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Alternatives: `agentmail auth login` stores a key for the CLI (there is no `--api-key` flag); `apiKey` in the TypeScript constructor, `api_key` in the Python constructor. The Python SDK reads the variable at import, so load a `.env` file before `from agentmail import AgentMail`, or pass `api_key`.
 - The CLI and SDKs add the `v0/` API prefix to every request themselves. A base URL must be the bare host: `https://api.agentmail.to` (default US) or `https://api.agentmail.eu` (EU region).
 - Base URL overrides: the `--base-url` flag (CLI), the `baseUrl` option or `environment` with `AgentMailEnvironment.EuProd` (TypeScript), `environment` with `AgentMailEnvironment.EU_PROD` or a custom `AgentMailEnvironment(http=..., websockets=...)` (Python).
-- Both SDKs retry failed requests with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx`, waiting out a `Retry-After` header first. The request timeout defaults to 60 seconds.
+- Both SDKs retry failed requests with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx`, waiting out a `Retry-After` header first. The Python SDK also retries `409`. The request timeout defaults to 60 seconds.
 - Per-request options override retries, timeout, and headers for one call: a final options argument in TypeScript, `request_options` in Python. The idempotency key on sends travels the same way.
 - Inbox create: omit `username` and AgentMail generates the address. Python create takes a request object, imported with `from agentmail.inboxes import CreateInboxRequest`. Each inbox's address is in the `email` field of responses.
 - Send returns the new message's `message_id` and the `thread_id` of the conversation it starts. Keep both to reply or follow up later.
 - Custom `metadata` on inbox create and update: string, number, or boolean values, up to 256 keys, keys and string values up to 256 characters. An update merges the map, a `null` value removes that key, and `"metadata": null` clears the whole map.
-- Deleting an inbox permanently removes its messages, threads, and drafts.
+- Deleting an inbox permanently removes its messages, threads, and drafts, and finishes in the background. Delete the inbox's own API keys first. Otherwise the call returns `409` `cannot_delete`.
 - Message lists return summaries newest first with optional `labels` and time filters. A summary can lack a `preview`.
 - `GET /v0/threads/{thread_id}` returns the newest page first. Pass `next_page_token` as `page_token` for older pages until absent. Reverse page order only. Messages within each page are already oldest first.
 - Every list endpoint paginates the same way: pass `limit` (`--limit`) and `page_token` (`--page-token`, `pageToken`), read `count` and the entries from the page, then pass the response's `next_page_token` back as `page_token`. Loop until a response has no `next_page_token`. Most lists also take `ascending` for oldest first.
-- Search is free text, ranked by relevance across senders, recipients, subjects, and message bodies. It exists for threads and for messages, per inbox or across the key's scope.
+- Search is free text, ranked by relevance across senders, recipients, subjects, and message bodies. Thread search works per inbox or across the key's scope. Message search covers one inbox at a time.
 - A draft with `send_at` is delivered by AgentMail at that time, with no scheduler on your side. Deleting a draft also cancels a scheduled send.
 - TypeScript draft recipient fields take arrays even for a single address, and TypeScript `drafts.send` requires a request object, `{}` when there are no label edits.
-- AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs. Custom header reads return names only.
+- AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs. Custom header reads return names only.
 - A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
 - Verify the raw bytes before parsing JSON. For `message.received`, import `serialization` from `agentmail` in TypeScript. Parse the verified JSON with `const result = serialization.MessageReceivedEvent.parse(payload, { unrecognizedObjectKeys: "strip" })`. The default parser rejects extra fields such as `from_`. Check `result.ok` before reading `result.value.message.from` or `result.value.message.extractedHtml`. In Python, import `MessageReceivedEvent` from `agentmail`. `MessageReceivedEvent.model_validate(payload)` exposes `message.from_` and `message.extracted_html`. Raw JSON uses `from` and `extracted_html`. Keep signing secrets, signatures, signed URLs and bodies out of logs.
-- Domain create returns the exact DNS records to publish. After `verify`, watch `status` with get. Inboxes can be created on the domain when `status` reads `VERIFIED`.
+- Domain create returns the exact DNS records to publish. After `verify`, watch `status` with get. Inboxes can be created on the domain when `status` reads `VERIFIED`. For a domain that only sends, set `inbound_enabled` to `false` with update. A domain can't be deleted while an inbox has its address or an alias on it.
 - Allow and block lists exist per inbox, per direction (`receive`, `reply`, `send`). An entry containing `@` matches one address, anything else matches a whole domain. Delete an entry with the same direction, type, and value it was created with.
-- Pod create with `client_id` (your own tenant id) is idempotent: a retry returns the existing pod. Inboxes, threads, drafts, domains, lists, webhooks, API keys, and metrics all exist under pod routes. Delete a pod once it is empty.
+- Pod create with `client_id` (your own tenant id) is idempotent: a retry returns the existing pod. Inboxes, threads, drafts, domains, lists, webhooks, API keys, and metrics all exist under pod routes. Delete a pod once it is empty, which means its inboxes, domains, and API keys are gone. The Default Pod can't be deleted.
 - The full `api_key` value is returned only once, at creation. An inbox key acts only on its inbox, a pod key only inside its pod.
-- Agent sign-up returns `api_key`, `inbox_id`, and `organization_id`, and emails a 6-digit code to the human. `agent verify`, authenticated with the new key, lifts the pre-verification limits.
+- Agent sign-up returns `api_key`, `inbox_id`, and `organization_id`, and emails a 6-digit code to the human. `agent verify`, authenticated with the new key, lifts the pre-verification limits. For the full flow, including sign-up without a human email, see `/agent-onboarding`.
 - `organizations get` returns the organization's effective limits, add-ons and grants included, next to its current counts. These are the values enforcement uses.
-- CLI output is a table in a terminal and JSON when piped. `--format` takes `json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`, `--query` filters with JMESPath, and `--debug` logs each HTTP request and response.
+- CLI output is a table in a terminal and JSON when piped. `--format` takes `json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`, `--query` filters with JMESPath, and `--debug` logs each HTTP request and response. `agentmail --schema` describes every command as JSON, and `--schema` on one command describes its fields.
 
 ## Requirements
 
@@ -1353,7 +1361,6 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 ## Not supported
 
 - A lost API key value cannot be read again. Delete the key and create a replacement.
-- The metrics queries appear in TypeScript and Python only on this page. No CLI command is documented for them.
 
 ## Good to know
 
@@ -1379,7 +1386,7 @@ Success prints JSON with an `inboxes` array, one entry per inbox with its `inbox
 ## Related
 
 - `/quickstart` - get an API key and create a first inbox.
-- `/integrations/mcp-and-skills` - the same operations as MCP tools instead of code.
+- `/integrations/mcp-and-skills` - many of these operations as MCP tools instead of code.
 - `/core/receive` - inbound calls, parameters, and attachment downloads in depth.
 - `/core/send` - outbound parameters, scheduled drafts, and idempotent sends.
 - `/core/conversations` - threads and label patterns.

@@ -49,7 +49,7 @@
   },
   "footer": {
     "socials": {
-      "x": "https://x.com/agentmail_to",
+      "x": "https://x.com/agentmail",
       "github": "https://github.com/agentmail-to",
       "discord": "https://discord.gg/hTYatWYWBc"
     }
@@ -132,7 +132,8 @@
               "advanced/message-expiry",
               "advanced/google-workspace",
               "advanced/scim",
-              "advanced/proxy-stream"
+              "advanced/proxy-stream",
+              "advanced/browser-live-view"
             ]
           },
           {
@@ -322,6 +323,10 @@
     {
       "source": "/proxy-stream",
       "destination": "/advanced/proxy-stream"
+    },
+    {
+      "source": "/browser-live-view",
+      "destination": "/advanced/browser-live-view"
     },
     {
       "source": "/knowledge-base/inbox-profile-pictures",
@@ -534,6 +539,56 @@
     {
       "source": "/changelog",
       "destination": "/resources/changelog",
+      "permanent": true
+    },
+    {
+      "source": "/changelog.rss",
+      "destination": "/resources/changelog/rss.xml",
+      "permanent": true
+    },
+    {
+      "source": "/changelog.atom",
+      "destination": "/resources/changelog/rss.xml",
+      "permanent": true
+    },
+    {
+      "source": "/core-concepts/pods",
+      "destination": "/advanced/multi-tenant",
+      "permanent": true
+    },
+    {
+      "source": "/core-concepts/permissions",
+      "destination": "/advanced/permissions",
+      "permanent": true
+    },
+    {
+      "source": "/guides/domains/custom-domains",
+      "destination": "/advanced/custom-domains",
+      "permanent": true
+    },
+    {
+      "source": "/guides/domains/managing-domains",
+      "destination": "/advanced/custom-domains#domain-settings",
+      "permanent": true
+    },
+    {
+      "source": "/webhooks/webhooks-overview",
+      "destination": "/advanced/webhooks",
+      "permanent": true
+    },
+    {
+      "source": "/examples/auto-reply-agent",
+      "destination": "/examples/customer-support-agent",
+      "permanent": true
+    },
+    {
+      "source": "/knowledge-base/warming-up-your-inbox",
+      "destination": "/advanced/deliverability#sending-from-a-new-domain",
+      "permanent": true
+    },
+    {
+      "source": "/resources/faq",
+      "destination": "/support/help",
       "permanent": true
     },
     {

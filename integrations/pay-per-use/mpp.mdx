@@ -48,7 +48,7 @@ const inboxes = await client.inboxes.list();
 console.log(inboxes.count);
 ```
 
-When you pass `mppx`, the SDK sends API requests to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. The paths, methods, and responses are the same as the regular API. Only the host and the authentication change.
+When you pass `mppx`, the SDK sends API requests to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. The paths, methods, and responses match the regular API. The API host serves only some of the regular endpoints and returns `404` for the rest. Its [OpenAPI file](https://mpp.api.agentmail.to/openapi.json) lists every endpoint it serves, with prices.
 
 A count in the output (`0` on a fresh wallet) means the client completed a full challenge and credential exchange with AgentMail.
 
@@ -69,10 +69,10 @@ A returned `inboxId` means the payment settled and the inbox exists:
 
 ```json Sample response
 {
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "faircost773@agentmail.to",
   "email": "faircost773@agentmail.to",
+  "aliases": [],
   "display_name": "Support agent",
   "created_at": "2026-08-25T11:00:52Z",
   "updated_at": "2026-08-25T11:00:52Z"
@@ -211,7 +211,7 @@ More SDK surface: `/integrations/sdks-and-cli`.
 
 ## Facts
 
-- With `mppx` set, API requests go to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. Paths, methods, and responses match the regular API. Only the host and the authentication change.
+- With `mppx` set, API requests go to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. Paths, methods, and responses match the regular API. The API host serves only the endpoints in `https://mpp.api.agentmail.to/openapi.json` and returns `404` for the rest.
 - AgentMail charges MPP requests in USDC.e, a bridged form of USDC, on the Tempo blockchain, chain id `4217`.
 - Prices: create an inbox $2.00. Send an email (send, reply, forward, or send a draft) $0.01. Create a draft, webhook, pod, or inbound-control entry $0.01. Add a custom domain $10.00. Everything else, including reads and WebSocket connections, is free.
 - The price of a request is the `amount` in its challenge, in the currency's 6-decimal units, so `2000000` is $2.00. The client reads it before it pays and pays exactly what the challenge asks.
