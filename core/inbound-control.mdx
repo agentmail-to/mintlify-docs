@@ -147,7 +147,7 @@ An inbox has six lists, an `allow` and a `block` list for each direction:
 
 You read one list at a time, naming its direction and type. An entry lives on the allow or the block list of a direction, never both. AgentMail also keeps a separate layer of read-only suppression entries on the organization's `send` block list, added when a recipient hard-bounces, complains of spam, or unsubscribes. They show `read_only: true` when listed, and the API cannot remove them.
 
-One allow entry is automatic too. CLI sign-up seeds the organization's `send` allow list with a single entry, the email address you signed up with, so an unverified organization can email only that address. Completing verification deletes the entry.
+One allow entry is automatic too. Agent sign-up seeds the organization's `send` allow list with a single entry, the email address you signed up with, so an unverified organization can email only that address. Completing verification deletes the entry.
 
 Seeing what filtering is active is the first step in debugging why a sender got through or got blocked.
 
@@ -214,7 +214,7 @@ Entries come back sorted alphabetically by `entry`, with `count` for the page an
 
 <Accordion title="Troubleshooting">
 - **A `404` `not_found`** means the inbox is not visible to your credential (usually a mistyped `inbox_id`, or an API key scoped to a different inbox).
-- **Until you verify, a send to anyone but your sign-up address fails with a `403` `message_rejected`.** The automatic `send` allow entry from CLI sign-up is what enforces this, and completing verification deletes it.
+- **Until you verify, a send to anyone but your sign-up address fails with a `403` `message_rejected`.** The automatic `send` allow entry from agent sign-up is what enforces this, and completing verification deletes it.
 </Accordion>
 
 ## Remove an entry
@@ -260,7 +260,7 @@ A successful delete returns `204` with an empty body.
 
 <Accordion title="Troubleshooting">
 - **`404` `not_found`** means no such entry is on this list (usually the wrong direction or type, or the entry lives at another scope).
-- **`409` `cannot_delete`** means the entry is one of AgentMail's read-only suppression entries. Only [support@agentmail.cc](mailto:support@agentmail.cc) can remove them.
+- **`409` `cannot_delete`** means the entry is one of AgentMail's read-only suppression entries. See [how to lift one](#provider-level-suppression).
 </Accordion>
 
 ## Provider-level suppression
@@ -269,7 +269,7 @@ AgentMail lists are an application-level decision layer. Amazon SES, the underly
 
 A service-created read-only suppression also outranks your own entries: it continues to block the recipient even when an allow entry exists.
 
-AgentMail's own suppression entries are the record you can inspect: list the organization's `send` block entries and look for `read_only: true`. Removal is a support review, not an API call. Email [support@agentmail.cc](mailto:support@agentmail.cc) and the delivery problem is checked before the entry is lifted, which covers the provider-level record in the same review.
+AgentMail's own suppression entries are the record you can inspect: list the organization's `send` block entries and look for `read_only: true`. The API can't remove them. If a hard-bounced address works again, an organization admin can reactivate it once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email [support@agentmail.cc](mailto:support@agentmail.cc) and the delivery problem is checked before the entry is lifted, which covers the provider-level record in the same review.
 
 ## See mail that was filtered
 
@@ -353,9 +353,9 @@ Fetch the full body with the message's `message_id` before deciding a message wa
 
 <CardGroup cols={2}>
   <Card title="Connect external mail tools: IMAP and SMTP" icon="plug" href="/core/imap-smtp">
-    Point mail clients, libraries, and warm-up platforms at the same inbox over IMAP and SMTP.
+    Point mail clients and libraries at the same inbox over IMAP and SMTP.
   </Card>
-  <Card title="Deliverability and warmup" icon="chart-line" href="/advanced/deliverability">
+  <Card title="Deliverability" icon="chart-line" href="/advanced/deliverability">
     Bounce and complaint practices for the sends your lists let through.
   </Card>
 </CardGroup>
@@ -426,7 +426,7 @@ Full reference: `/integrations/sdks-and-cli`.
 
 - Provider suppression can still prevent delivery after you remove a list entry. An allow entry cannot override a read-only suppression.
 - AgentMail keeps read-only suppression entries on the organization's `send` block list, added when a recipient hard-bounces, complains of spam, or unsubscribes. They show `read_only: true` when listed.
-- CLI sign-up seeds the organization's `send` allow list with the sign-up email address, so an unverified organization can email only that address. A send to anyone else fails with `403` `message_rejected`. Completing verification deletes the entry.
+- Agent sign-up seeds the organization's `send` allow list with the sign-up email address, so an unverified organization can email only that address. A send to anyone else fails with `403` `message_rejected`. Completing verification deletes the entry.
 - Check the inbox status, key permissions, hidden labels and every page. A missing message alone doesn’t prove rejection.
 - Filtered mail is stored. Message and thread listings return it with `include_blocked`, `include_spam`, `include_unauthenticated`, and `include_trash` (mail moved to trash with the `trash` label).
 - Each include flag needs the matching read permission on the API key, like `label_blocked_read` for `include_blocked`. Keys created without a permissions restriction hold them all.
@@ -436,7 +436,7 @@ Full reference: `/integrations/sdks-and-cli`.
 - Rejected mail (a virus, or an enforcing DMARC failure with no trusted ARC rescue) is never stored. It appears in no listing even with every include flag set, and no bounce goes back to the sender.
 - Creating an entry does not relabel or remove messages already delivered. Entries filter only mail that arrives after they exist.
 - An entry cannot sit on both the allow and the block list of the same scope and direction. The create fails with `409` `conflict`.
-- Read-only suppression entries cannot be removed through the API. Only support@agentmail.cc can remove them.
+- Read-only suppression entries cannot be removed through the API. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the Console (`https://console.agentmail.to/dashboard/lists`). For complaints, unsubscribes and older bounces, email support@agentmail.cc.
 - A pod or organization entry cannot be removed through the inbox path. The delete finds nothing there. Remove the entry at the scope that owns it.
 
 ## Good to know
@@ -451,7 +451,7 @@ Full reference: `/integrations/sdks-and-cli`.
 | `missing_permission` | 403 | The credential cannot create entries. | Check `list_entry_create` and whether your organization needs verification. |
 | `conflict` | 409 | The entry already sits on the opposite list of this scope and direction. | Remove the entry named in the error's `fix` field first. |
 | `not_found` | 404 | On read: the inbox is not visible to the credential (mistyped `inbox_id`, or a key scoped to a different inbox). On delete: no such entry on this list (wrong direction or type, or the entry lives at another scope). | Check `inbox_id`, key scope, `direction`, `type`, and the owning scope. |
-| `cannot_delete` | 409 | The entry is one of AgentMail's read-only suppression entries. | Contact support@agentmail.cc. |
+| `cannot_delete` | 409 | The entry is one of AgentMail's read-only suppression entries. | For a hard bounce in the last 90 days, an organization admin can reactivate the address once in the Console. Otherwise, contact support@agentmail.cc. |
 | `message_rejected` | 403 | An unverified organization sent to an address other than its sign-up email. | Complete verification. |
 
 ## Verify
@@ -465,7 +465,7 @@ Before step 4, find the new entry in `entries`. Follow `next_page_token` until y
 
 ## Related
 
-- `/core/imap-smtp` - point mail clients, libraries, and warm-up platforms at the same inbox
+- `/core/imap-smtp` - point mail clients and libraries at the same inbox
 - `/advanced/deliverability` - bounce and complaint practices after a rejected or suppressed send
 - `/core/conversations` - list and read the threads these lists protect, with the same include flags
 

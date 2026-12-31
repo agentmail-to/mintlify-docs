@@ -13,7 +13,7 @@ AgentMail sends a copy of each eligible incoming message to the verified address
 
 Verification confirms the destination mailbox owner approves the request. You can add an unverified address to a list, but it won’t receive copies yet.
 
-Start with a verified AgentMail organization and an [API key](/advanced/permissions) with `pod_update` permission for verification. The examples use the US API. Include `Authorization: Bearer <your API key>` on requests and `Content-Type: application/json` on requests with a body.
+Start with a verified AgentMail organization and an [API key](/advanced/permissions) with `pod_update` permission for verification. Auto-forwarding runs only in the US region, so the examples use the US API. Rules saved in the EU region don't forward mail. Include `Authorization: Bearer <your API key>` on requests and `Content-Type: application/json` on requests with a body.
 
 1. Replace `archive@example.com` with your approved destination. Send `POST https://api.agentmail.to/v0/forwarding/verifications` with `{"destination":"archive@example.com"}`. This emails a code to that mailbox.
 2. Have the mailbox owner confirm the request. Submit the same `destination` and the received `code` together in a JSON object to `POST https://api.agentmail.to/v0/forwarding/verifications/confirm`. Keep the code out of logs.

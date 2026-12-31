@@ -74,7 +74,7 @@ print(sent.message_id, sent.thread_id)
 | `text` | string | The plain-text body. |
 | `html` | string | The HTML body. Send both `text` and `html` when you can: clients that cannot render HTML fall back to the text version, and having both helps deliverability. |
 | `reply_to` | string or string[] | Address or list of addresses that replies should go to instead of the sending inbox. |
-| `attachments` | object[] | Files to attach. Each entry takes a `filename` plus exactly one source: `content` (the Base64-encoded file bytes) or `url` (a link AgentMail downloads at send time). |
+| `attachments` | object[] | Files to attach. Each entry takes exactly one source: `content` (the Base64-encoded file bytes) or `url` (a link AgentMail downloads at send time). `filename`, `content_type`, `content_disposition` (`attachment` or `inline`) and `content_id` are optional. |
 | `labels` | string[] | Your own labels to store on the sent message, so you can find or filter it later. AgentMail stores them lowercased and adds `sent` on top. In the CLI, pass them as a JSON array: `--labels '["orders"]'`. |
 | `headers` | object | Custom SMTP headers to set on the outgoing email, as a map of header name to string value. Immediate sends only (send, reply, reply-all, forward); drafts silently ignore it. |
 
@@ -91,10 +91,7 @@ The send returns the new message's `message_id` and the `thread_id` of the conve
 The sent copy appears in your inbox with the `sent` label plus any labels you passed. A `message_id` confirms that AgentMail accepted the send. For an end-to-end test, send to a separate address and check for the message there. An inbox can receive its own mail, but that doesn’t tell you whether mail reaches another address.
 
 <Note>
-Mail sent from a shared `@agentmail.to` address carries a "Sent via AgentMail" footer while your organization is on the Free plan or the Agent plan (the plan an agent lands on when it signs itself up). To send without it:
-
-- send from an inbox on a [verified custom domain](/advanced/custom-domains), on any plan
-- or move to a paid plan (Developer and above), which sends unbranded even from `@agentmail.to`
+Mail carries a "Sent via AgentMail" footer while your organization is on the Free plan or the Agent plan (the plan an agent lands on when it signs itself up), even when you send from your own domain. To send without it, move to a [paid plan](/advanced/plans-and-usage) (Developer and above).
 </Note>
 
 <Accordion title="Troubleshooting">
@@ -116,6 +113,8 @@ If the receipt is already online and you don't need to inspect it, add this fiel
 ```
 
 For a local file or one you need to check first, replace `url` with `content`. Encode the bytes with `base64.b64encode(path.read_bytes()).decode("ascii")` in Python (`path` is a `pathlib.Path`) or `readFileSync("receipt.pdf").toString("base64")` with `node:fs` in TypeScript. The CLI takes the same attachment object with `--attachments`.
+
+With `content`, the whole request can be up to 6 MB, including the message body. A larger request returns `413`. For larger files, use `url` and keep the files around 30 MB in total per message.
 
 ## Set the name recipients see
 
@@ -449,8 +448,6 @@ AgentMail checks for due drafts every minute. Delivery can take longer. A `send_
 
 ```json Sample response
 {
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
-  "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
   "draft_id": "5e971da0-d608-4a72-90ad-0af2fed7740b",
   "subject": "Following up",
@@ -624,10 +621,10 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - One message reaches up to 50 recipients across `to`, `cc`, and `bcc` combined.
 - Body fields are `text` and `html`. Sending both helps deliverability, and clients that cannot render HTML fall back to `text`.
 - `reply_to` sets the address or list of addresses replies go to instead of the sending inbox.
-- For a file you don't need to inspect, pass `attachments: [{ "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }]` with a working URL accessible without custom headers or cookies. If the fetch fails, the send fails with `403 message_rejected` naming the source's status, and no email goes out. For local or inspected bytes use Base64 `content` instead. Use one source per file.
+- For a file you don't need to inspect, pass `attachments: [{ "filename": "receipt.pdf", "url": "https://example.com/receipt.pdf" }]` with a working URL accessible without custom headers or cookies. If the fetch fails, the send fails with `403 message_rejected` naming the source's status, and no email goes out. For local or inspected bytes use Base64 `content` instead. Use one source per file. With `content`, the whole request can be up to 6 MB, or it returns `413`. With `url`, keep the files around 30 MB in total per message.
 - BCC addresses appear on the sent copy. Check that other recipients cannot see them.
 - `labels` stores custom labels on the sent message, and AgentMail adds `sent` on top. The sent copy appears in the inbox.
-- Mail from a shared `@agentmail.to` address on the Free or Agent plan carries a "Sent via AgentMail" footer. A verified custom domain (any plan) or a paid plan (Developer and above) sends without it.
+- Mail sent on the Free or Agent plan carries a "Sent via AgentMail" footer, on a custom domain too. A paid plan (Developer and above) sends without it.
 
 ### Reply to a message
 
@@ -654,7 +651,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - A retry with the same key and the same request returns the original `message_id` and `thread_id` and sends nothing, for 24 hours after the send. After 24 hours, check your own records before resending.
 - When two simultaneous requests share a key, one sends and the other gets a `409`. Wait for completion before retrying the identical request.
 - The sender name recipients see is the inbox's `display_name`, up to 256 characters. Rejected characters: `( ) < > @ , ; : \ " [ ]` and control characters.
-- Set `display_name` on `POST https://api.agentmail.to/v0/inboxes` (`username` and `display_name` both optional, AgentMail generates an address when `username` is omitted) or on `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}`. An update needs at least one of `display_name`, `status`, `deactivate_at`, `signature` or `metadata`.
+- Set `display_name` on `POST https://api.agentmail.to/v0/inboxes` (`username` and `display_name` both optional, AgentMail generates an address when `username` is omitted) or on `PATCH https://api.agentmail.to/v0/inboxes/{inbox_id}`. An update needs at least one of `email`, `add_aliases`, `remove_aliases`, `display_name`, `status`, `deactivate_at`, `signature` or `metadata`.
 - A new `display_name` applies to messages sent after the change. Delivered mail keeps the name it went out with, and the inbox's `email` address stays the same.
 
 ## Not supported

@@ -105,7 +105,7 @@ For example, `subject=metrics` finds "Weekly metrics report".
     {
       "inbox_id": "example@agentmail.to",
       "thread_id": "7c00cf26-ab80-4e20-a8a6-0285223b385d",
-      "message_id": "<010001a034352488-0023daba-a7dd-4ce7-a8b8-b4eec4905809-000000@email.amazonses.com>",
+      "message_id": "<CAF3x9Lq2mP7@mail.gmail.com>",
       "labels": ["received", "unread"],
       "timestamp": "2026-08-24T14:38:13Z",
       "from": "You <you@example.com>",
@@ -188,15 +188,15 @@ The response carries the body in up to four fields:
 
 - `text` is the plain-text body as the sender's client produced it, quoted history from earlier messages included.
 - `html` is the rich version of the same content.
-- `extracted_text` and `extracted_html` hold only the new content, with the quoted history and signatures stripped out. Each describes one message; no field holds a quote-stripped rendition of a whole thread.
+- `extracted_text` and `extracted_html` hold only the new content, without the quoted history or trailing lines such as "Sent from my iPhone". The sender's own signature stays. Each describes one message; no field holds a quote-stripped rendition of a whole thread.
 
-For replies, read `extracted_text` first so your agent sees what the sender just wrote instead of the whole conversation replayed. Fall back to `text`, then `html`. Some clients, Gmail and Outlook forwards in particular, send HTML with no plain-text part, and then `text` and `preview` are absent. When the reply's markup, links, or formatting are the input to your workflow, prefer `extracted_html` first instead, with a fallback that matches how your application handles HTML.
+For replies, read `extracted_text` first so your agent sees what the sender just wrote instead of the whole conversation replayed. Fall back to `text`, then `html`. For forwarded mail, read `text` or `html`, because extraction can drop the forwarded content. Some clients, Gmail and Outlook forwards in particular, send HTML with no plain-text part, and then `text` and `preview` are absent. When the reply's markup, links, or formatting are the input to your workflow, prefer `extracted_html` first instead, with a fallback that matches how your application handles HTML.
 
 ```json Sample response
 {
   "inbox_id": "example@agentmail.to",
   "thread_id": "7c00cf26-ab80-4e20-a8a6-0285223b385d",
-  "message_id": "<010001a0343cff6a-cb637a47-c313-4245-82ac-2638d40395dc-000000@email.amazonses.com>",
+  "message_id": "<CAJ7k2Vw5tQ9@mail.gmail.com>",
   "labels": ["received", "unread"],
   "timestamp": "2026-08-24T14:46:47Z",
   "from": "You <you@example.com>",
@@ -369,7 +369,7 @@ The update returns the message's new label state:
 
 ```json Sample response
 {
-  "message_id": "<010001a034352488-0023daba-a7dd-4ce7-a8b8-b4eec4905809-000000@email.amazonses.com>",
+  "message_id": "<CAF3x9Lq2mP7@mail.gmail.com>",
   "labels": ["received"]
 }
 ```
@@ -443,7 +443,7 @@ curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/messages/$(jq -rn
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
-For the latest reply, read the body from `extracted_text` (new content only, quoted history stripped), then fall back to `text`, then `html`. For markup, try `extracted_html` before `html`.
+For the latest reply, read the body from `extracted_text` (new content only, quoted history stripped), then fall back to `text`, then `html`. For markup, try `extracted_html` before `html`. For forwarded mail, read `text` or `html`, because extraction can drop the forwarded content.
 
 3. Download an attachment listed in the message's `attachments` array:
 

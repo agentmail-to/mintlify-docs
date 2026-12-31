@@ -57,6 +57,7 @@ The following protected system labels are rejected when submitted in `labels`, `
 | `rejected` | AgentMail maintains this delivery-state label. |
 | `opened` | AgentMail records the first open on a tracked message. |
 | `scheduled` | AgentMail mirrors a draft's scheduled send state (`send_at`). |
+| `agent-armor-held` | [Agent Armor](/advanced/agent-armor#hold-mode) marks a message it holds, until someone releases it. |
 
 This page does not cover the deliverability conditions behind labels such as `bounced` or `complained`. Use the deliverability concepts documentation for those conditions.
 
@@ -107,7 +108,7 @@ Caller-managed labels track application state on messages and threads, while Age
 Add and remove caller-managed labels on one message, then audit the change in the inbox event trail.
 
 ```bash
-# 1. Change labels in one targeted request
+# 1. Change labels in one targeted request (URL-encode the message ID)
 curl -X PATCH "https://api.agentmail.to/v0/inboxes/<inbox_id>/messages/<message_id>" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
   -H "Content-Type: application/json" \
@@ -134,7 +135,7 @@ Full reference: `/integrations/sdks-and-cli`.
 - The `message_update` permission is required to change message labels and is also required to change thread labels.
 - `PATCH /v0/inboxes/{inbox_id}/messages/{message_id}` takes `add_labels` and `remove_labels` in the JSON body. The response contains the message's `message_id` and its resulting `labels`.
 - System labels are service-owned state. A system label can coexist with caller-managed labels on the same resource, for example `received` plus `needs-review`, and a caller label update leaves system labels unchanged.
-- Protected system labels, complete list: `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, `scheduled`. A request that includes any of them as caller label input is rejected with a `400` naming the label.
+- Protected system labels, complete list: `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, `scheduled`, `agent-armor-held`. A request that includes any of them as caller label input is rejected with a `400` naming the label.
 - Restricted visibility labels, complete list: `spam`, `blocked`, `unauthenticated`, `trash`. List requests exclude resources carrying these labels by default.
 - Each restricted label has a matching API-key read permission, a boolean permission field set when the key is created or updated: `spam` needs `label_spam_read`, `blocked` needs `label_blocked_read`, `unauthenticated` needs `label_unauthenticated_read`, `trash` needs `label_trash_read`.
 - A restricted-label resource appears in a list result only when the credential is scoped to the resource, the credential carries the matching label read permission, and the list request passes the matching include option such as `include_spam=true`. All conditions are required.
@@ -148,7 +149,7 @@ Full reference: `/integrations/sdks-and-cli`.
 ## Not supported
 
 - Callers cannot add or remove system labels through label creation or update input.
-- `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, and `scheduled` are rejected in `labels`, `add_labels`, and `remove_labels`.
+- `received`, `sent`, `bounced`, `complained`, `delayed`, `delivered`, `rejected`, `opened`, `scheduled`, and `agent-armor-held` are rejected in `labels`, `add_labels`, and `remove_labels`.
 
 ## Good to know
 
