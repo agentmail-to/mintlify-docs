@@ -20,7 +20,15 @@ The organization moves to [Free](/advanced/plans-and-usage#start-on-the-free-pla
 
 For `403 account_suspended`, you can still receive and read mail. Sending and creating inboxes are blocked. Check `suspended_reason` on `GET /v0/organizations` with an organization key. If the [error code](/advanced/errors) is `inbox_suspended` or `pod_suspended`, the restriction applies to that inbox or pod.
 
-Email [support@agentmail.cc](mailto:support@agentmail.cc) with your organization ID and the reason. For a sign-up issue, explain who owns the account. For bounces or complaints, explain where addresses came from and how you handle opt-outs and failed deliveries. Changing keys won't lift a suspension.
+Email [support@agentmail.cc](mailto:support@agentmail.cc) with your organization ID and the reason. Changing keys won't lift a suspension.
+
+| `suspended_reason` | What it means | What to include |
+| --- | --- | --- |
+| `unauthorized.signup` | AgentMail couldn't confirm who owns the account. | Who owns the account and what your agent is for |
+| `signup.domain_limit` | Too many recent sign-ups from your email domain. | Your company, and whether a teammate already has an organization |
+| `message.bounced` or `message.complained` | Too many bounces or spam complaints. | Where the addresses came from, and how you handle opt-outs and failed deliveries |
+
+After support lifts the suspension, your key can keep returning `account_suspended` for up to five minutes. Drafts that came due in the meantime failed, so set a new `send_at` for each one.
 
 ## Change or cancel your plan
 

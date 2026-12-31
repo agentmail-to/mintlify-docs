@@ -57,7 +57,7 @@ for thread in threads.threads:
 | `labels` | string[] | Only threads that carry every label you list. See [Track conversation state with labels](#track-conversation-state-with-labels). |
 | `before`, `after` | RFC 3339 timestamp | Bound the results by time, like `2026-08-24T00:00:00Z`. |
 | `ascending` | boolean | Oldest first instead of newest first. |
-| `senders`, `recipients`, `subject` | string[] | Match against any sender, any recipient, or the subject. Pass several and every value must match. |
+| `senders`, `recipients`, `subject` | string[] | Match the start of any word in any sender, any recipient, or the subject. Every word you pass needs at least two characters. Pass several and every value must match. |
 | `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash` | boolean | Also return threads those labels normally hide. |
 
 For lists and searches, keep your filters and pass `next_page_token` as `page_token` until the token is absent. To include hidden threads in a list, your key needs [read access to the matching labels](/core/receive#choose-which-messages-you-list).
@@ -674,7 +674,7 @@ Full reference: `/integrations/sdks-and-cli`.
 - The default `GET /v0/inboxes/{inbox_id}/threads` list holds only threads with at least one received message, ordered by the newest received message. Threads with only outbound mail are absent from it.
 - Filtering `GET /v0/inboxes/{inbox_id}/threads` by `labels=sent` returns every thread with sent mail, newest send first. That view covers unanswered outbound threads.
 - Thread list parameters: `limit`, `page_token`, `labels`, `before`, `after` (RFC 3339 timestamps), `ascending`, `senders`, `recipients`, `subject`, `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash`.
-- `senders`, `recipients`, and `subject` filters require every passed value to match. Filtered requests use search, which caps `limit` at 100.
+- `senders`, `recipients`, and `subject` filters match the start of any word, ignoring case, and every word you pass needs at least two characters. Every value must match. Filtered requests use search, which caps `limit` at 100.
 - A thread summary's `labels` is the union of every label on the thread's messages. When present, `preview` shows the beginning of the newest message. `timestamp` is the newest activity, with `received_timestamp` and `sent_timestamp` per direction. `last_message_id` is the newest message's id. Check that it’s inbound before auto-replying.
 
 ### Read a whole thread

@@ -168,7 +168,7 @@ export async function readPage(
 }
 ```
 
-AgentMail already created the subscription, so skip `consumer.subscribe()`. Call `readPage` again while it returns false. Once it returns true, pause between polls. The job can [fetch the full message](/core/receive#read-one-message-in-full) using the saved inbox and message IDs.
+AgentMail already created the subscription, so skip `consumer.subscribe()`. In Python, create the consumer with `AutoConfigConsumer(token, SinkInCommon())` and import `SinkInCommon` from `svix.models`. Call `readPage` again while it returns false. Once it returns true, pause between polls. The job can [fetch the full message](/core/receive#read-one-message-in-full) using the saved inbox and message IDs.
 
 ## Resume after a crash
 

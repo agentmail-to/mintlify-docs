@@ -105,14 +105,14 @@ The HTTP status alone does not tell you what to do. A `403` can mean a missing p
 | 403 | `forbidden` | The key's scope may not cover this action, or the operation may be unavailable in this region. Changing [smart labels](/core/smart-labels) also needs Labs and a verified organization. A wrong [auto-forwarding](/core/auto-forwarding) code returns it too. | Check scope, regional availability and Labs. For a wrong code, correct it while attempts remain, or request a new one. |
 | 403 | `already_exists` | A resource with these details already exists in your organization. | Fetch or update the existing resource. On username collisions, `suggestions` lists available alternatives. |
 | 403 | `resource_taken` | The requested value, like an inbox username, belongs to another organization. | Pick a different value. `suggestions` lists up to 3 available ones. |
-| 403 | `limit_exceeded` | A resource limit was reached. | Remove a resource, or raise the cap as the `fix` directs. This check runs before the name-collision check, so at a cap a duplicate username returns this code rather than `already_exists`. |
+| 403 | `limit_exceeded` | A resource limit was reached. | Remove a resource, or raise the cap as the `fix` directs. For a new inbox, the username is checked first, so a taken name returns `resource_taken` or `already_exists` even at the cap. |
 | 403 | `domain_not_verified` | The sending domain has not completed DNS verification. | Add the DNS records for the domain and verify it before sending from its addresses. See [Custom domains](/advanced/custom-domains). |
 | 403 | `message_rejected` | AgentMail refused to send the message. | Read the `fix`. See common causes below. |
 | 403 | `inbox_deactivated` | The inbox is paused. | [Confirm reactivation](/core/inboxes#resume-and-check-delivery) before attempting a new send. |
 | 403 | `inbox_suspended` or `pod_suspended` | Sending is suspended for this inbox or pod. | Check `suspended_reason` and contact support@agentmail.cc. |
 | 403 | `account_suspended` | The account is suspended, so sends and other operations are refused. `suspended_reason` names the cause. | Email support@agentmail.cc. Retrying keeps failing until the suspension is resolved. On a send, `name` and `message` still read like a rejected message, so branch on the code. |
 | 400 | `validation_error` | One or more request fields failed validation. | Correct the fields named in `errors[]` and resend. |
-| 400 | `query_range_too_wide` | A metrics query asked for too wide a time range. Calendar lists return it too, for a window over 366 days or one with too many dates of a recurring event. | Narrow the range. For metrics, you can also increase the period or bucket size. |
+| 400 | `query_range_too_wide` | A metrics query over a long time range took too long to answer. Calendar lists return it too, for a window over 366 days or one with too many dates of a recurring event. | Narrow the range. For metrics, you can also increase the period or bucket size. |
 | 404 | `not_found` | No resource with this identifier is visible to your key. | Check the id, your key's scope, and your label-read permissions. |
 | 409 | `conflict` | The request clashes with another request under the same `Idempotency-Key`. | Wait for an in-flight send. For a mismatch, restore the original request. Give a new message a new key. See [Make sends safe to retry](#make-sends-safe-to-retry). |
 | 409 | `idempotency_conflict` | A create reused a `client_id`, either for a different event or for a bearer API key. Or a calendar delete reused another delete's `Idempotency-Key`. | To retry an event request, repeat it unchanged. Otherwise choose a new `client_id` or key. Creating a bearer key always needs a new `client_id`. |
@@ -132,7 +132,7 @@ The [calendar API](/calendar/overview#limits-and-retries) adds these codes:
 | 412 | `precondition_failed` | The resource changed since you read the version in `If-Match`. | Read it again, reapply your change, then retry with the new `etag`. |
 | 409 | `event_starting` | The event or date is starting right now, so its schedule can't change for a few seconds. | Retry shortly. |
 | 409 | `event_already_started` | The event or date has started, so its start is fixed. Once it has ended, only its title, description, location, metadata and attendees can change. | Send the unchanged start with a new end, or change only the status. Apply a wider change from a later date. |
-| 409 | `event_in_progress` | A recurring event with edited dates can't become a one-off event. A date first edited with one `mode` can't be changed with the other. | Create a replacement event, or repeat the change with the date's original `mode`. |
+| 409 | `event_in_progress` | A recurring event with edited dates can't become a one-off event. | Create a new one-off event and delete the series. |
 | 409 | `future_edit_start_move_not_supported` | A `mode=future` change tried to move `start`. | Use `mode=single` to move one date, or update the series to move every date. |
 | 409 | `recurrence_density_limit` | The rule produces more than 730 dates in some 90-day window. | Increase `INTERVAL`, add `COUNT` or `UNTIL`, remove extra dates, or use a lower `FREQ`. |
 | 409 | `materialization_failed` | AgentMail couldn't find the rule's first date. | Add `COUNT` or `UNTIL`, or simplify the rule. |
@@ -142,7 +142,7 @@ The [calendar API](/calendar/overview#limits-and-retries) adds these codes:
 | 410 | `event_expired` | The date ended more than 30 days ago, or was removed from its series. | You can no longer read or change it. |
 | 413 | `payload_too_large` | The request body is over 128 KB for an event, or 8 KB for calendar settings. | Shorten the description or metadata, then retry. |
 
-If creating an event returns `race_condition`, check `event_count` on the calendar. At the event limit, retrying can't help.
+Retrying `race_condition` can't help at a limit. A calendar holds 10,000 events by default, and a series takes up to 730 dates edited one by one and 64 `mode=future` edits. If creating an event returns it, check `event_count` on the calendar.
 
 If a send fails with `message_rejected`, no email went out. Check the `fix` for possible causes, including these common ones.
 
@@ -313,6 +313,7 @@ Omitting `username` lets AgentMail generate one, so the example is safe to run a
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "faircost773@agentmail.to",
   "email": "faircost773@agentmail.to",
+  "aliases": [],
   "client_id": "support-inbox-v1",
   "created_at": "2026-08-25T10:35:35Z",
   "updated_at": "2026-08-25T10:35:35Z"
@@ -323,7 +324,7 @@ If this inbox create times out, retry it with the same `client_id`. Keep the ret
 
 ### Make sends safe to retry
 
-A send is irreversible (an email actually goes out), so sends use the `Idempotency-Key` HTTP header instead of a body field. It works on every send: new messages, replies, reply-alls, forwards, and draft sends. The character rules match `client_id`, 1 to 256 characters from `A-Z a-z 0-9 - . _ ~`, one key per email you mean to send. Derive it from your own data (`order-4821-receipt`) or generate a UUID per send and reuse it across that send's retries. Use `--idempotency-key` in the CLI. Pass `idempotencyKey` in TypeScript request options or `idempotency_key` in Python. Neither SDK adds the header if you omit it.
+A send is irreversible (an email actually goes out), so sends use the `Idempotency-Key` HTTP header instead of a body field. It works on every send: new messages, replies, reply-alls, forwards, and draft sends. The character rules match `client_id`, 1 to 256 characters from `A-Z a-z 0-9 - . _ ~`, one key per email you mean to send. Derive it from your own data (`order-4821-receipt`) or generate a UUID per send and reuse it across that send's retries. For a reply, hash the inbox together with the ID of the message you're answering. A raw message ID contains characters a key can't have, and one email can reach two of your inboxes with the same ID. Use `--idempotency-key` in the CLI. Pass `idempotencyKey` in TypeScript request options or `idempotency_key` in Python. Neither SDK adds the header if you omit it.
 
 <CodeGroup>
 
@@ -370,7 +371,7 @@ A key applies to one send in your organization. Requests without a key are not d
 - A retry while the first attempt is still in flight can also return `409`. Wait briefly and retry the identical request with a bounded retry budget.
 - An explicitly empty `Idempotency-Key` returns a `400`.
 
-The key protects one request from its own retries. To keep your agent from composing the same email twice in the first place, dedupe on your own state, for example by [updating labels](/core/receive#choose-which-messages-you-list) once a message is handled. If you send a draft, keep a record of the send after the draft is deleted.
+The key protects one request from its own retries. To keep your agent from composing the same email twice in the first place, dedupe on your own state, for example by [updating labels](/core/receive#choose-which-messages-you-list) once a message is handled. Labels alone don't stop a double reply, because two workers can read the same message before either updates it, so use a key too. If the agent rewrote a reply and gets a `409`, an earlier version may already have gone out. Check the thread before you send with a new key. If you send a draft, keep a record of the send after the draft is deleted.
 
 ## Next Steps
 
@@ -445,9 +446,10 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 ### Make sends safe to retry
 
-- `Idempotency-Key` works on every send: new messages, replies, reply-alls, forwards, and draft sends. One key per email. Supply `idempotencyKey` in TypeScript request options or `idempotency_key` in Python. Neither SDK adds the header if you omit it.
+- `Idempotency-Key` works on every send: new messages, replies, reply-alls, forwards, and draft sends. One key per email. For a reply, hash the inbox together with the message ID. A raw message ID contains characters a key can't have, and one email can reach two of your inboxes with the same ID. Supply `idempotencyKey` in TypeScript request options or `idempotency_key` in Python. Neither SDK adds the header if you omit it.
 - A send's replay window holds for 24 hours after the send completes, then the key is free to reuse. Keys are scoped to the organization.
 - The same `Idempotency-Key` with a different message, sending inbox, or send endpoint returns `409` `conflict`.
+- Labels alone don't stop a double reply, because two workers can read the same message before either updates it. If a rewritten reply returns `409`, an earlier version may already have gone out, so check the thread before you send with a new key.
 - For an in-flight `409` conflict, wait briefly and retry the identical request with a bounded budget. A changed request under the same key needs correction.
 - The `Retry-After` header is reachable on SDK exceptions through `rawResponse?.headers.get("Retry-After")` in TypeScript and `headers.get("retry-after")` in Python when headers are present.
 
@@ -493,14 +495,14 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `forbidden` | 403 | The key's scope may not cover this action, or the operation may be unavailable in this region. Changing [smart labels](/core/smart-labels) also needs Labs and a verified organization. A wrong [auto-forwarding](/core/auto-forwarding) code returns it too. | Check scope, regional availability and Labs. For a wrong code, correct it while attempts remain, or request a new one. |
 | `already_exists` | 403 | A resource with these details already exists in your organization. | Fetch or update the existing resource. On username collisions, `suggestions` lists available alternatives. |
 | `resource_taken` | 403 | The requested value, like an inbox username, belongs to another organization. | Pick a different value. `suggestions` lists up to 3 available ones. |
-| `limit_exceeded` | 403 | A resource limit was reached. This check runs before the name-collision check, so at a cap a duplicate username returns this code, not `already_exists`. | Remove a resource, or raise the cap as the `fix` directs. |
+| `limit_exceeded` | 403 | A resource limit was reached. For a new inbox, the username is checked first, so a taken name returns `resource_taken` or `already_exists` even at the cap. | Remove a resource, or raise the cap as the `fix` directs. |
 | `domain_not_verified` | 403 | The sending domain has not completed DNS verification. | Add the DNS records for the domain and verify it before sending from its addresses. |
 | `message_rejected` | 403 | AgentMail refused to send the message. No email went out. | Read the `fix`: block list entry, allow list miss, or unfetchable attachment URL. |
 | `inbox_deactivated` | 403 | The inbox is paused. | [Confirm reactivation](/core/inboxes#resume-and-check-delivery) before attempting a new send. |
 | `inbox_suspended` or `pod_suspended` | 403 | Sending is suspended for this inbox or pod. | Check `suspended_reason` and contact support@agentmail.cc. |
 | `account_suspended` | 403 | The account is suspended. `suspended_reason` names the cause. On a send, `name` and `message` still read like a rejected message, so branch on the code. | Email support@agentmail.cc. Retrying keeps failing until the suspension is resolved. |
 | `validation_error` | 400 | One or more request fields failed validation. | Correct the fields named in `errors[]` and resend. |
-| `query_range_too_wide` | 400 | A metrics query asked for too wide a time range. Calendar lists return it too, for a window over 366 days or one with too many dates of a recurring event. | Narrow the range. For metrics, you can also increase the period or bucket size. |
+| `query_range_too_wide` | 400 | A metrics query over a long time range took too long to answer. Calendar lists return it too, for a window over 366 days or one with too many dates of a recurring event. | Narrow the range. For metrics, you can also increase the period or bucket size. |
 | `not_found` | 404 | No resource with this identifier is visible to your key. | Check the id, your key's scope, and your label-read permissions. |
 | `conflict` | 409 | The request clashes with another request under the same `Idempotency-Key`. | Wait for an in-flight send. For a mismatch, restore the original request. Give a new message a new key. |
 | `idempotency_conflict` | 409 | A create reused a `client_id`, either for a different event or for a bearer API key. Or a calendar delete reused another delete's `Idempotency-Key`. | To retry an event request, repeat it unchanged. Otherwise choose a new `client_id` or key. Creating a bearer key always needs a new `client_id`. |
@@ -520,7 +522,7 @@ The [calendar API](/calendar/overview#limits-and-retries) adds these codes:
 | `precondition_failed` | 412 | The resource changed since you read the version in `If-Match`. | Read it again, reapply your change, then retry with the new `etag`. |
 | `event_starting` | 409 | The event or date is starting right now, so its schedule can't change for a few seconds. | Retry shortly. |
 | `event_already_started` | 409 | The event or date has started, so its start is fixed. Once it has ended, only its title, description, location, metadata and attendees can change. | Send the unchanged start with a new end, or change only the status. Apply a wider change from a later date. |
-| `event_in_progress` | 409 | A recurring event with edited dates can't become a one-off event. A date first edited with one `mode` can't be changed with the other. | Create a replacement event, or repeat the change with the date's original `mode`. |
+| `event_in_progress` | 409 | A recurring event with edited dates can't become a one-off event. | Create a new one-off event and delete the series. |
 | `future_edit_start_move_not_supported` | 409 | A `mode=future` change tried to move `start`. | Use `mode=single` to move one date, or update the series to move every date. |
 | `recurrence_density_limit` | 409 | The rule produces more than 730 dates in some 90-day window. | Increase `INTERVAL`, add `COUNT` or `UNTIL`, remove extra dates, or use a lower `FREQ`. |
 | `materialization_failed` | 409 | AgentMail couldn't find the rule's first date. | Add `COUNT` or `UNTIL`, or simplify the rule. |
@@ -530,7 +532,7 @@ The [calendar API](/calendar/overview#limits-and-retries) adds these codes:
 | `event_expired` | 410 | The date ended more than 30 days ago, or was removed from its series. | You can no longer read or change it. |
 | `payload_too_large` | 413 | The request body is over 128 KB for an event, or 8 KB for calendar settings. | Shorten the description or metadata, then retry. |
 
-If creating an event returns `race_condition`, check `event_count` on the calendar. At the event limit, retrying can't help.
+Retrying `race_condition` can't help at a limit. A calendar holds 10,000 events by default, and a series takes up to 730 dates edited one by one and 64 `mode=future` edits. If creating an event returns it, check `event_count` on the calendar.
 
 ## Verify
 

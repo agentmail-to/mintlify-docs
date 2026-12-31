@@ -81,7 +81,7 @@ print(sent.message_id, sent.thread_id)
 One message can reach up to 50 recipients across `to`, `cc`, and `bcc` combined. BCC recipients get the email, but their addresses never appear in what other recipients see. Only the sent copy in your inbox lists them, under `bcc`.
 
 <Note>
-Every value in the `headers` map must be a string. The only way to leave a custom header off a send is to omit it from the map. Sends from shared-domain inboxes (addresses on `agentmail.to`) always carry AgentMail's `List-Unsubscribe` headers, and the `headers` map cannot override or suppress them. To control unsubscribe headers yourself, send from a [verified custom domain](/advanced/custom-domains), which passes your own headers through.
+Every value in the `headers` map must be a string. The only way to leave a custom header off a send is to omit it from the map. Sends from shared-domain inboxes (addresses on `agentmail.to`) always carry AgentMail's `List-Unsubscribe` headers, and the `headers` map cannot override or suppress them. To control unsubscribe headers yourself, send from a [verified custom domain](/advanced/custom-domains), which passes your own headers through. AgentMail adds none there, so set your own on commercial mail.
 </Note>
 
 The send returns the new message's `message_id` and the `thread_id` of the conversation it starts.
@@ -207,7 +207,7 @@ print(inbox.display_name)
 
 <Accordion title="Troubleshooting">
 - **A display name containing a rejected character fails with a `400 ValidationError`** whose `errors` array lists the offending characters.
-- **A taken `username` returns a `403`.** Usernames are first come, first served: the code is `resource_taken` if a different organization owns it, or `already_exists` if your own organization does. Both list up to three currently available variants in `suggestions`, so your agent can pick one and retry. At your plan's inbox cap, `403 limit_exceeded` fires before the collision check, so a duplicate name can surface as the limit error instead.
+- **A taken `username` returns a `403`.** Usernames are first come, first served: the code is `resource_taken` if a different organization owns it, or `already_exists` if your own organization does. Both list up to three currently available variants in `suggestions`, so your agent can pick one and retry. At your plan's inbox cap, a taken name still returns one of these codes, and a free name returns `403 limit_exceeded`.
 - **An empty update body returns a `400 ValidationError`**. Include at least one field, such as `display_name`.
 </Accordion>
 
@@ -472,7 +472,7 @@ You can change your mind any time before the draft fires:
 
 - `scheduled` means it is queued for its `send_at` time.
 - `sending` means it is going out right now, so it can no longer be edited or canceled.
-- `failed` means the send attempt failed. Set a new `send_at` to retry it.
+- `failed` means the send attempt failed. Set a new `send_at` to retry it. A draft that comes due while your account is suspended fails too, and AgentMail doesn't retry it.
 
 The full lifecycle:
 
@@ -633,8 +633,8 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - AgentMail adds the quote block and the `Re:` subject. The response is a new `message_id` and the same `thread_id`.
 - Replies thread because AgentMail sets the standard `In-Reply-To` and `References` SMTP headers on the outgoing email. Received messages expose those ids as the `in_reply_to` and `references` fields.
 - Reply-loop prevention, in order: never respond to your own outbound mail (skip `message.sent` webhook events, and skip incoming messages from your own inbox in both webhooks and polls); do not reply when a received message's `headers` map has `Auto-Submitted` with any value other than `no` (that header marks out-of-office notices and other machine-generated mail; `Auto-Submitted: no` explicitly marks human-originated mail and stays safe to answer); cap your own replies per `thread_id` so any loop that slips through is bounded.
-- `headers` is a map of custom SMTP headers on immediate sends: new messages, replies, reply-alls, and forwards. Every value must be a string. Drafts do not take it: a `headers` field on draft create is silently ignored, so mail that needs custom headers must go through an immediate send. Sends from shared-domain (`agentmail.to`) inboxes always carry AgentMail's `List-Unsubscribe` headers; custom-domain inboxes pass their own headers through.
-- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/reply-all` derives `to` as the original `To` line plus the sender (or the sender's `Reply-To` address), minus the replying inbox's own address, and keeps the original `Cc` line.
+- `headers` is a map of custom SMTP headers on immediate sends: new messages, replies, reply-alls, and forwards. Every value must be a string. Drafts do not take it: a `headers` field on draft create is silently ignored, so mail that needs custom headers must go through an immediate send. Sends from shared-domain (`agentmail.to`) inboxes always carry AgentMail's `List-Unsubscribe` headers; custom-domain inboxes pass their own headers through, and AgentMail adds none there, so set your own on commercial mail.
+- `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/reply-all` derives `to` as the original `To` line plus the sender (or the sender's `Reply-To` address), minus every address of the replying inbox, [aliases](/core/inboxes#addresses-and-aliases) included, and keeps the original `Cc` line.
 - `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/forward` requires a recipient in `to`, `cc`, or `bcc`. The subject defaults to `Fwd:` plus the original (pass `subject` to override), the original's attachments ride along with any added in the request, and the returned `thread_id` is the source conversation's.
 - A `message_id` contains `<`, `>`, and `@`. URL-encode it in reply, reply-all, and forward paths built by hand. The SDKs and CLI encode it automatically.
 
@@ -644,7 +644,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - A scheduled draft must have a recipient unless it is a reply draft created with `in_reply_to`, which derives recipients from the source message.
 - A scheduled draft comes back with `draft_id`, `send_status` of `scheduled`, and the labels `draft` and `scheduled`. Listing drafts filtered by the `scheduled` label shows everything queued in an inbox.
 - Reschedule a draft with a new `send_at`, unschedule with `send_at` set to `null` (the draft stays editable), cancel by deleting the draft.
-- `send_status` values: `scheduled` (queued), `sending` (going out now), `failed` (set a new `send_at` to retry).
+- `send_status` values: `scheduled` (queued), `sending` (going out now), `failed` (set a new `send_at` to retry). A draft that comes due while the account is suspended fails and isn't retried.
 - A draft that sends successfully is deleted, so a draft that can still be fetched has not gone out.
 - `POST https://api.agentmail.to/v0/inboxes/{inbox_id}/drafts/{draft_id}/send` starts sending a draft immediately, scheduled or not. Optional `add_labels` and `remove_labels` adjust the labels stored on the sent message. Returns `message_id` and `thread_id`.
 - The `Idempotency-Key` header works on every send: new messages, replies, reply-alls, forwards, and draft sends. A key is 1 to 256 characters from `A-Z a-z 0-9 - . _ ~`, one key per email.
@@ -678,7 +678,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `ValidationError` | 400 | A draft was scheduled with no recipients. The `errors` array says the scheduled draft must specify to, cc, or bcc. | Give the draft a recipient before setting `send_at`. |
 | `resource_taken` | 403 | The inbox `username` belongs to another organization. | Pick one of the up to 3 available variants in `suggestions` and retry. |
 | `already_exists` | 403 | The organization already owns that `username`. | Use the existing inbox or pick a variant from `suggestions`. |
-| `limit_exceeded` | 403 | The plan's inbox cap is reached. This check runs before the collision check, so a duplicate `username` can surface as this error. | Resolve the cap, then retry. |
+| `limit_exceeded` | 403 | The plan's inbox cap is reached. The `username` is checked first, so a taken name returns its own code. | Resolve the cap, then retry. |
 | `Message not found` | 404 | No message with that id is visible to the credential, most often the `message_id` belongs to a different inbox. | Reply from the inbox that holds the message. |
 | `Draft not found` | 404 | The draft already sent, by its schedule or an earlier call, and was deleted with the send. | Use the `message_id` and `thread_id` the send returned. |
 | `conflict` (`IdempotencyKeyConflictError`) | 409 | The same `Idempotency-Key` was used for a different request, or a simultaneous duplicate is still in flight. | Wait for an in-flight send or restore the original request. Give each new email a new key. |

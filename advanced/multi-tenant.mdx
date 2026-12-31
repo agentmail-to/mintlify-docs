@@ -232,7 +232,7 @@ To retrieve the secret later, [get the webhook by ID](/advanced/webhooks#list-an
 }
 ```
 
-An organization holds at most 50 webhooks. On a platform with more tenants than that, point several pods at one endpoint and route `message.received` events by `message.inbox_id`, since your platform knows which pod each inbox belongs to.
+The organization, each pod and each inbox can hold up to 50 webhooks of their own, counted by the route that created them. If you have more than 50 tenants, create each webhook at `POST /v0/pods/{pod_id}/webhooks`. You can also use one webhook for the whole organization and route `message.received` events by `message.inbox_id`, since your platform knows which pod each inbox belongs to.
 
 ## Provision a pod
 
@@ -626,8 +626,8 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 - With a pod-scoped key, unprefixed paths such as `/v0/inboxes` resolve to the key's own pod, so code written against the normal paths runs unchanged for a tenant.
 - `pod_ids` on `POST /v0/webhooks` delivers only events from the listed pods. A webhook can watch at most 10 pods and inboxes combined.
 - An unfiltered organization webhook can receive matching events across tenants. A webhook created at `POST /v0/pods/{pod_id}/webhooks` is pinned to that pod for good, and managing it requires the corresponding webhook permissions.
-- An organization holds at most 50 webhooks. With more tenants than that, point several pods at one endpoint and route `message.received` events by `message.inbox_id`.
-- AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs.
+- The organization, each pod and each inbox can hold up to 50 webhooks of their own, counted by the route that created them. With more than 50 tenants, create each webhook at `POST /v0/pods/{pod_id}/webhooks`, or use one organization webhook and route `message.received` events by `message.inbox_id`.
+- AgentMail returns the signing `secret` when you create, update or get an HTTP webhook by ID, and when you rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs.
 - `DELETE /v0/pods/{pod_id}` succeeds only on an empty pod. Success is `204` with no body.
 - Deleting an inbox permanently removes its messages, threads, and drafts. On `202`, [wait for deletion to finish](/extras/account-lifecycle#deleting-data-through-the-api) before deleting the domain or pod.
 - Deleting a pod releases its `client_id`. The same `client_id` then creates a fresh pod with a new `pod_id` and none of the old data.

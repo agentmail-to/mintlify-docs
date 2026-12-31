@@ -523,7 +523,7 @@ Oversight is not all or nothing. Loosen it as an agent earns trust:
 - Start new agents with a human copied on everything and drafts for every send.
 - Graduate routine email to autonomous sending, and keep drafts for high-value communications.
 - Keep the escalation path at every stage. An agent should know when to stop and ask for help.
-- Combine controls: an allowlist for autonomous sending to known recipients, drafts for unknown recipients, and a `cc` on everything during the first week.
+- Combine controls: an allowlist for autonomous sending to known recipients, drafts for unknown recipients, and a `cc` on everything during the first week. The allowlist also applies when you send a draft, so keep drafts for unknown recipients in an inbox without one.
 
 ### Audit decisions and tune the policy
 
@@ -628,7 +628,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - `add_labels` on `PATCH /v0/inboxes/{inbox_id}/messages/{message_id}` accepts any string, for example `needs-human-review`. `remove_labels` takes a label off. The update response returns the message's new label state.
 - A label update reaches filtered listings about one second later. A list made in the same instant can miss the newest flag.
 - A send allowlist entry containing `@` matches that one address. Any other entry is a domain and matches every address on it. Check `entry_type` in the response when a rule misbehaves.
-- Once an inbox's send allowlist has any entry, a send that includes a non-matching recipient fails with `403` `message_rejected`, naming each blocked address, and no email goes out. AgentMail enforces this, not application code.
+- Once an inbox's send allowlist has any entry, a send that includes a non-matching recipient fails with `403` `message_rejected`, naming each blocked address, and no email goes out. AgentMail enforces this, not application code. It applies to draft sends too, so keep drafts for unknown recipients in an inbox without an allowlist.
 - List entries also exist at pod and organization scope and apply to every inbox inside. The most specific matching entry wins.
 - `reason` on a list entry is an optional note of up to 1,024 characters, stored on the entry.
 - When AgentMail can extract text from an attachment file, the attachment download call returns a `text_url` serving that text as a plain file.

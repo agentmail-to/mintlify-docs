@@ -615,7 +615,7 @@
         ],
         "operationId": "inboxes_threads_list",
         "summary": "List Threads",
-        "description": "Lists threads in the inbox, most recent first. Pass `senders`,\n`recipients`, or `subject` to filter by substring. Filtered requests are\nserved by search, which caps `limit` at 100. For relevance-ranked\nfull-text search, use `Search Threads`.\n\n**CLI:**\n```bash\nagentmail inboxes threads list --inbox-id <inbox_id>\n```",
+        "description": "Lists threads in the inbox, most recent first. Pass `senders`,\n`recipients`, or `subject` to filter by the start of any word. Filtered\nrequests are served by search, which caps `limit` at 100. For relevance-ranked\nfull-text search, use `Search Threads`.\n\n**CLI:**\n```bash\nagentmail inboxes threads list --inbox-id <inbox_id>\n```",
         "parameters": [
           {
             "name": "inbox_id",
@@ -708,7 +708,7 @@
           {
             "name": "senders",
             "in": "query",
-            "description": "Filter to threads whose senders contain this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -720,7 +720,7 @@
           {
             "name": "recipients",
             "in": "query",
-            "description": "Filter to threads whose recipients contain this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -732,7 +732,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to threads whose subject contains this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -781,7 +781,7 @@
         ],
         "operationId": "inboxes_threads_search",
         "summary": "Search Threads",
-        "description": "Full-text search across threads in the inbox, ranked by relevance. The\nquery is matched against senders, recipients, and subject (substring)\nand the message body (tokenized full text). Spam, trash, blocked, and\nunauthenticated threads are always excluded. `limit` cannot exceed 100.",
+        "description": "Full-text search across threads in the inbox, ranked by relevance. The\nquery is matched against the start of any word in the senders, recipients,\nand subject, and against whole words in the message body. Spam, trash, blocked, and\nunauthenticated threads are always excluded. `limit` cannot exceed 100.",
         "parameters": [
           {
             "name": "inbox_id",
@@ -1157,7 +1157,7 @@
         ],
         "operationId": "inboxes_messages_list",
         "summary": "List Messages",
-        "description": "Lists messages in the inbox, most recent first. Pass `from`, `to`, or\n`subject` to filter by substring. Filtered requests are served by\nsearch, which caps `limit` at 100. For relevance-ranked full-text\nsearch across sender, recipients, subject, and message body, use\n`Search Messages`.\n\n**CLI:**\n```bash\nagentmail inboxes messages list --inbox-id <inbox_id>\n```",
+        "description": "Lists messages in the inbox, most recent first. Pass `from`, `to`, or\n`subject` to filter by the start of any word. Filtered requests are served by\nsearch, which caps `limit` at 100. For relevance-ranked full-text\nsearch across sender, recipients, subject, and message body, use\n`Search Messages`.\n\n**CLI:**\n```bash\nagentmail inboxes messages list --inbox-id <inbox_id>\n```",
         "parameters": [
           {
             "name": "inbox_id",
@@ -1250,7 +1250,7 @@
           {
             "name": "from",
             "in": "query",
-            "description": "Filter to messages whose sender contains this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to messages whose sender has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -1262,7 +1262,7 @@
           {
             "name": "to",
             "in": "query",
-            "description": "Filter to messages whose recipients (to, cc, or bcc) contain this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to messages with a recipient (to, cc, or bcc) that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -1274,7 +1274,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to messages whose subject contains this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to messages whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -1323,7 +1323,7 @@
         ],
         "operationId": "inboxes_messages_search",
         "summary": "Search Messages",
-        "description": "Full-text search across messages in the inbox, ranked by relevance. The\nquery is matched against the sender, recipients, and subject (substring)\nand the message body (tokenized full text). Spam, trash, blocked, and\nunauthenticated messages are always excluded. `limit` cannot exceed 100.",
+        "description": "Full-text search across messages in the inbox, ranked by relevance. The\nquery is matched against the start of any word in the sender, recipients,\nand subject, and against whole words in the message body. Spam, trash, blocked, and\nunauthenticated messages are always excluded. `limit` cannot exceed 100.",
         "parameters": [
           {
             "name": "inbox_id",
@@ -3123,60 +3123,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "webhook_id": {
-                      "$ref": "#/components/schemas/webhooks_WebhookId"
-                    },
-                    "description": {
-                      "$ref": "#/components/schemas/webhooks_WebhookDescription"
-                    },
-                    "url": {
-                      "$ref": "#/components/schemas/webhooks_Url"
-                    },
-                    "event_types": {
-                      "$ref": "#/components/schemas/events_EventTypes"
-                    },
-                    "pod_ids": {
-                      "$ref": "#/components/schemas/events_PodIds"
-                    },
-                    "inbox_ids": {
-                      "$ref": "#/components/schemas/events_InboxIds"
-                    },
-                    "pod_id": {
-                      "type": "string",
-                      "description": "ID of the pod the webhook belongs to: the pod it was created in, or the pod of the inbox it\nbelongs to. Absent for an organization webhook and on some inbox webhooks. This is not the\nlist of pods it receives events for; see `pod_ids`."
-                    },
-                    "inbox_id": {
-                      "type": "string",
-                      "description": "ID of the inbox the webhook belongs to, if it was created for an inbox. This is not the list\nof inboxes it receives events for; see `inbox_ids`."
-                    },
-                    "enabled": {
-                      "type": "boolean",
-                      "description": "Whether the webhook is enabled. It becomes false when you disable it, and also when deliveries to\nthe URL have failed for 5 days, in which case AgentMail sends no notification. Re-enable it with\nupdate and `enabled` set to true."
-                    },
-                    "updated_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Time at which webhook was last updated."
-                    },
-                    "created_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Time at which webhook was created."
-                    },
-                    "client_id": {
-                      "$ref": "#/components/schemas/webhooks_ClientId"
-                    }
-                  },
-                  "required": [
-                    "webhook_id",
-                    "url",
-                    "enabled",
-                    "updated_at",
-                    "created_at"
-                  ],
-                  "title": "UpdatedWebhook"
+                  "$ref": "#/components/schemas/webhooks_Webhook"
                 }
               }
             }
@@ -8076,7 +8023,7 @@
         ],
         "operationId": "inboxes_calendar_updateEvent",
         "summary": "Update Event",
-        "description": "Updates an event. Send only the fields to change. To make the update conditional, send the\nevent's current `etag` in `If-Match`: a stale value returns `412`. Without `If-Match` the\nupdate applies to the event as it is; a change that lands while it runs returns `409`\n`race_condition`, so retry. Send `If-Match` when replacing `attendees`, so you don't\noverwrite a response that arrived in the meantime.\n\n- **One-off or series UUID:** changes the event itself. For a series, the change applies to\n  every date that has not been edited individually.\n- **Dated ID (`<uuid>_<slot>`):** changes one date (`mode=single`, the default) or that date\n  and every later date (`mode=future`). `all_day`, `timezone` and `recurrence` cannot be sent\n  for a dated ID. Including any of these fields returns `400`, even if the value is unchanged.\n\nOnce a date has started, its start can no longer change (409 `event_already_started`), but\nits end and status can; for a one-off or series UUID, send the unchanged `start` with the new\n`end`. Once it has ended, only `title`, `description`, `location`,\n`metadata` and `attendees` can change. During the few seconds a date is starting, schedule\nchanges return 409 `event_starting`; retry shortly.\n\nSends `calendar.event.updated`. With `send_invites: true` the organizer inbox also emails the\nupdated invitation to every attendee. Requires the `calendar_event_update` permission.\n\nEmailing attendees counts one send per attendee against the organization, pod and inbox\nsend limits, charged before the change is saved; an over-limit request returns `429`\n`rate_limit_exceeded` and changes nothing.\n\nCalendar is available in US production (`api.agentmail.to`) but not yet in EU production\n(`api.agentmail.eu`), which returns `403`.",
+        "description": "Updates an event. Send only the fields to change. To make the update conditional, send the\nevent's current `etag` in `If-Match`: a stale value returns `412`. Without `If-Match` the\nupdate applies to the event as it is; a change that lands while it runs returns `409`\n`race_condition`, so retry. Send `If-Match` when replacing `attendees`, so you don't\noverwrite a response that arrived in the meantime.\n\n- **One-off or series UUID:** changes the event itself. For a series, the change applies to\n  every date. A date edited individually keeps the fields that edit changed.\n- **Dated ID (`<uuid>_<slot>`):** changes one date (`mode=single`, the default) or that date\n  and every later date (`mode=future`). `all_day`, `timezone` and `recurrence` cannot be sent\n  for a dated ID. Including any of these fields returns `400`, even if the value is unchanged.\n\nOnce a date has started, its start can no longer change (409 `event_already_started`), but\nits end and status can; for a one-off or series UUID, send the unchanged `start` with the new\n`end`. Once it has ended, only `title`, `description`, `location`,\n`metadata` and `attendees` can change. During the few seconds a date is starting, schedule\nchanges return 409 `event_starting`; retry shortly.\n\nSends `calendar.event.updated`. With `send_invites: true` the organizer inbox also emails the\nupdated invitation to every attendee. Requires the `calendar_event_update` permission.\n\nEmailing attendees counts one send per attendee against the organization, pod and inbox\nsend limits, charged before the change is saved; an over-limit request returns `429`\n`rate_limit_exceeded` and changes nothing.\n\nCalendar is available in US production (`api.agentmail.to`) but not yet in EU production\n(`api.agentmail.eu`), which returns `403`.",
         "parameters": [
           {
             "name": "inbox_id",
@@ -8756,7 +8703,7 @@
         ],
         "operationId": "threads_list",
         "summary": "List Threads",
-        "description": "Lists threads, most recent first. Pass `senders`, `recipients`, or\n`subject` to filter by substring. Filtered requests are served by\nsearch, which caps `limit` at 100. For relevance-ranked full-text\nsearch across senders, recipients, subject, and message body, use\n`Search Threads`.\n\n**CLI:**\n```bash\nagentmail threads list\n```",
+        "description": "Lists threads, most recent first. Pass `senders`, `recipients`, or\n`subject` to filter by the start of any word. Filtered requests are served by\nsearch, which caps `limit` at 100. For relevance-ranked full-text\nsearch across senders, recipients, subject, and message body, use\n`Search Threads`.\n\n**CLI:**\n```bash\nagentmail threads list\n```",
         "parameters": [
           {
             "name": "limit",
@@ -8841,7 +8788,7 @@
           {
             "name": "senders",
             "in": "query",
-            "description": "Filter to threads whose senders contain this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -8853,7 +8800,7 @@
           {
             "name": "recipients",
             "in": "query",
-            "description": "Filter to threads whose recipients contain this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -8865,7 +8812,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to threads whose subject contains this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -8914,7 +8861,7 @@
         ],
         "operationId": "threads_search",
         "summary": "Search Threads",
-        "description": "Full-text search across threads in the organization, ranked by\nrelevance. The query is matched against senders, recipients, and\nsubject (substring) and the message body (tokenized full text). Spam,\ntrash, blocked, and unauthenticated threads are always excluded.\n`limit` cannot exceed 100.",
+        "description": "Full-text search across threads in the organization, ranked by\nrelevance. The query is matched against the start of any word in the\nsenders, recipients, and subject, and against whole words in the\nmessage body. Spam,\ntrash, blocked, and unauthenticated threads are always excluded.\n`limit` cannot exceed 100.",
         "parameters": [
           {
             "name": "q",
@@ -9616,60 +9563,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "webhook_id": {
-                      "$ref": "#/components/schemas/webhooks_WebhookId"
-                    },
-                    "description": {
-                      "$ref": "#/components/schemas/webhooks_WebhookDescription"
-                    },
-                    "url": {
-                      "$ref": "#/components/schemas/webhooks_Url"
-                    },
-                    "event_types": {
-                      "$ref": "#/components/schemas/events_EventTypes"
-                    },
-                    "pod_ids": {
-                      "$ref": "#/components/schemas/events_PodIds"
-                    },
-                    "inbox_ids": {
-                      "$ref": "#/components/schemas/events_InboxIds"
-                    },
-                    "pod_id": {
-                      "type": "string",
-                      "description": "ID of the pod the webhook belongs to: the pod it was created in, or the pod of the inbox it\nbelongs to. Absent for an organization webhook and on some inbox webhooks. This is not the\nlist of pods it receives events for; see `pod_ids`."
-                    },
-                    "inbox_id": {
-                      "type": "string",
-                      "description": "ID of the inbox the webhook belongs to, if it was created for an inbox. This is not the list\nof inboxes it receives events for; see `inbox_ids`."
-                    },
-                    "enabled": {
-                      "type": "boolean",
-                      "description": "Whether the webhook is enabled. It becomes false when you disable it, and also when deliveries to\nthe URL have failed for 5 days, in which case AgentMail sends no notification. Re-enable it with\nupdate and `enabled` set to true."
-                    },
-                    "updated_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Time at which webhook was last updated."
-                    },
-                    "created_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Time at which webhook was created."
-                    },
-                    "client_id": {
-                      "$ref": "#/components/schemas/webhooks_ClientId"
-                    }
-                  },
-                  "required": [
-                    "webhook_id",
-                    "url",
-                    "enabled",
-                    "updated_at",
-                    "created_at"
-                  ],
-                  "title": "UpdatedWebhook"
+                  "$ref": "#/components/schemas/webhooks_Webhook"
                 }
               }
             }
@@ -15482,7 +15376,7 @@
         ],
         "operationId": "pods_threads_list",
         "summary": "List Threads",
-        "description": "Lists threads in the pod, most recent first. Pass `senders`,\n`recipients`, or `subject` to filter by substring. Filtered requests are\nserved by search, which caps `limit` at 100. For relevance-ranked\nfull-text search, use `Search Threads`.\n\n**CLI:**\n```bash\nagentmail pods threads list --pod-id <pod_id>\n```",
+        "description": "Lists threads in the pod, most recent first. Pass `senders`,\n`recipients`, or `subject` to filter by the start of any word. Filtered\nrequests are served by search, which caps `limit` at 100. For relevance-ranked\nfull-text search, use `Search Threads`.\n\n**CLI:**\n```bash\nagentmail pods threads list --pod-id <pod_id>\n```",
         "parameters": [
           {
             "name": "pod_id",
@@ -15575,7 +15469,7 @@
           {
             "name": "senders",
             "in": "query",
-            "description": "Filter to threads whose senders contain this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads with a sender that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -15587,7 +15481,7 @@
           {
             "name": "recipients",
             "in": "query",
-            "description": "Filter to threads whose recipients contain this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads with a recipient that has a word starting with this value, ignoring case: `acme` finds `jane@acme.com`. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -15599,7 +15493,7 @@
           {
             "name": "subject",
             "in": "query",
-            "description": "Filter to threads whose subject contains this value (substring match). Repeatable; all values must match.",
+            "description": "Filter to threads whose subject has a word starting with this value, ignoring case. Every word you pass needs at least two characters. Repeatable; all values must match.",
             "required": false,
             "schema": {
               "type": "array",
@@ -15648,7 +15542,7 @@
         ],
         "operationId": "pods_threads_search",
         "summary": "Search Threads",
-        "description": "Full-text search across threads in the pod, ranked by relevance. The\nquery is matched against senders, recipients, and subject (substring)\nand the message body (tokenized full text). Spam, trash, blocked, and\nunauthenticated threads are always excluded. `limit` cannot exceed 100.",
+        "description": "Full-text search across threads in the pod, ranked by relevance. The\nquery is matched against the start of any word in the senders, recipients,\nand subject, and against whole words in the message body. Spam, trash, blocked, and\nunauthenticated threads are always excluded. `limit` cannot exceed 100.",
         "parameters": [
           {
             "name": "pod_id",
@@ -16448,60 +16342,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "properties": {
-                    "webhook_id": {
-                      "$ref": "#/components/schemas/webhooks_WebhookId"
-                    },
-                    "description": {
-                      "$ref": "#/components/schemas/webhooks_WebhookDescription"
-                    },
-                    "url": {
-                      "$ref": "#/components/schemas/webhooks_Url"
-                    },
-                    "event_types": {
-                      "$ref": "#/components/schemas/events_EventTypes"
-                    },
-                    "pod_ids": {
-                      "$ref": "#/components/schemas/events_PodIds"
-                    },
-                    "inbox_ids": {
-                      "$ref": "#/components/schemas/events_InboxIds"
-                    },
-                    "pod_id": {
-                      "type": "string",
-                      "description": "ID of the pod the webhook belongs to: the pod it was created in, or the pod of the inbox it\nbelongs to. Absent for an organization webhook and on some inbox webhooks. This is not the\nlist of pods it receives events for; see `pod_ids`."
-                    },
-                    "inbox_id": {
-                      "type": "string",
-                      "description": "ID of the inbox the webhook belongs to, if it was created for an inbox. This is not the list\nof inboxes it receives events for; see `inbox_ids`."
-                    },
-                    "enabled": {
-                      "type": "boolean",
-                      "description": "Whether the webhook is enabled. It becomes false when you disable it, and also when deliveries to\nthe URL have failed for 5 days, in which case AgentMail sends no notification. Re-enable it with\nupdate and `enabled` set to true."
-                    },
-                    "updated_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Time at which webhook was last updated."
-                    },
-                    "created_at": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "Time at which webhook was created."
-                    },
-                    "client_id": {
-                      "$ref": "#/components/schemas/webhooks_ClientId"
-                    }
-                  },
-                  "required": [
-                    "webhook_id",
-                    "url",
-                    "enabled",
-                    "updated_at",
-                    "created_at"
-                  ],
-                  "title": "UpdatedWebhook"
+                  "$ref": "#/components/schemas/webhooks_Webhook"
                 }
               }
             }
@@ -23395,7 +23236,7 @@
       },
       "Query": {
         "type": "string",
-        "description": "Full-text search query. Matched against the sender, recipients, and\nsubject (substring) and the message body (tokenized full text).",
+        "description": "Full-text search query. Matched against the start of any word in the\nsender, recipients, and subject, and against whole words in the message\nbody.",
         "title": "Query"
       },
       "threads_SearchThreadHighlights": {
@@ -29065,7 +28906,7 @@
           },
           "app_connect": {
             "type": "boolean",
-            "description": "Sign in to apps as an inbox: connect an app, authorize an inbox, and mint the\nsign-in keys. Omitted on a new bearer key means false, whatever else the key holds."
+            "description": "Sign in to apps as an inbox: connect an app, authorize an inbox, and mint the\nsign-in keys. Leaving it out of a bearer key's `permissions` denies it, whatever else the\nkey holds."
           },
           "app_share_owner": {
             "type": "boolean",

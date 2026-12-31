@@ -36,7 +36,7 @@ The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization 
 | `message.bounced` | A sent message fails to deliver and bounces back | Suppression and remediation |
 | `message.complained` | A recipient reports your message as spam | Complaint handling and sender reputation |
 | `message.rejected` | A send is rejected before it goes out (validation or policy) | Send validation handling |
-| `message.opened` | A tracked message is opened for the first time | Track opens on inbox webhooks |
+| `message.opened` | A tracked message is opened for the first time | Seeing which tracked messages were opened |
 | `domain.verified` | A custom domain finishes verification | Starting work that waited on the domain |
 
 What to know when picking from this list:
@@ -45,7 +45,7 @@ What to know when picking from this list:
 - Subscribing to `message.received.spam`, `message.received.blocked`, or `message.received.unauthenticated` requires the API key creating the webhook to hold the matching label permission (`label_spam_read`, `label_blocked_read`, or `label_unauthenticated_read`).
 - `message.sent` fires for your own outgoing mail. An inbound agent that subscribes to it must not treat those events as new work, or it will answer its own messages in a loop.
 - `message.sent` and `message.delivered` are different stages: `sent` means the message left AgentMail's servers, `delivered` means the receiving server answered that it accepted it. Delivered does not mean it landed in the recipient's primary inbox. The provider decides placement after accepting.
-- You can include `message.opened` in `event_types` when you create or update an inbox HTTP webhook or create an inbox polling webhook. The event represents the first recorded open per message. Open tracking requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body. AgentMail adds one tracking pixel per message. If you send to several recipients, you can’t tell which one opened it. Clients that block remote images suppress opens, and image proxies can register an open within seconds of delivery without anyone reading the message.
+- You can include `message.opened` in `event_types` on organization, pod and inbox webhooks, HTTP or polling. The event represents the first recorded open per message. Open tracking requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body. AgentMail adds one tracking pixel per message. If you send to several recipients, you can’t tell which one opened it. Clients that block remote images suppress opens, and image proxies can register an open within seconds of delivery without anyone reading the message.
 - After a hard bounce, spam complaint, or unsubscribe, AgentMail stops future sends to that address to protect your [deliverability](/advanced/deliverability). Monitor bounces and complaints across your organization.
 
 <Accordion title="Troubleshooting">
@@ -151,13 +151,13 @@ If creation fails, here are the possible causes:
 
 - `400 validation_error` when `event_types` is missing or empty, names an event type that does not exist, or the `url` is not HTTPS.
 - `403` with `label_spam_read is forbidden` (or the `label_blocked_read` / `label_unauthenticated_read` equivalent) when you subscribe to a restricted receive variant without that permission on your key.
-- `403 limit_exceeded` when the webhook would watch more than 10 inboxes and pods combined, or when the organization already has 50 webhooks.
+- `403 limit_exceeded` when the webhook would watch more than 10 inboxes and pods combined, or when the scope you create it in already has 50 webhooks. The organization, each pod and each inbox count separately.
 
 </Accordion>
 
 ## Read queued events
 
-A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
+A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. In Python, that is `AutoConfigConsumer(token, SinkInCommon())`, with `SinkInCommon` from `svix.models`. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
 
 Call `receive` with the same consumer ID after a restart. Process events in order and commit each offset only after its work is durable. A commit covers earlier offsets too. If the second event fails, stop there. Committing the third would skip the second on restart. Deduplicate by `event_id` if uncommitted events return. Don’t assume the next `receive` will replay them immediately.
 
@@ -358,6 +358,7 @@ A delivery counts as acknowledged only when your endpoint returns a `2xx` status
 Design your receiver around that contract:
 
 - Delivery is at least once. A receiver that times out or errors after doing the work sees the same event again, with the same `svix-id` header and the same `event_id` in the payload.
+- Events can arrive out of order. Sort them by the timestamps in the payload, not by arrival time.
 - For inbound mail, insert a job with a unique key on `inbox_id` and `message_id`. If you keep a separate deduplication record, write it and the job in one transaction. Otherwise a crash between the two writes can leave a message marked as handled with no job to run.
 - Return `200` once the transaction commits, or when a duplicate matches a job you already saved. If the write fails, let AgentMail retry.
 - An endpoint that fails every delivery for about 5 days is disabled automatically. Its `enabled` flag turns `false` and deliveries stop. Fix the receiver, then [update the webhook](/api-reference/webhooks/update) with `enabled: true`. Check the inbox for mail you missed while it was disabled.
@@ -449,7 +450,7 @@ Scoped webhooks pair with pod- and inbox-scoped API keys: such a key sees and ma
 
 Results cover every webhook visible to your API key, newest first, with `limit`, `page_token`, and `ascending` as optional paging parameters.
 
-AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. To recover the secret, find the `webhook_id` in the list and pass it to the get endpoint for your scope.
+AgentMail returns the signing `secret` when you create, update or get an HTTP webhook by ID, and when you rotate the secret. Organization, pod and inbox lists all omit it. To recover the secret, find the `webhook_id` in the list and pass it to the get endpoint for your scope.
 
 To replace a secret, [rotate it](/api-reference/webhooks/rotate-secret). The previous secret also signs deliveries for 24 hours by default, so you have time to update your receiver.
 
@@ -596,7 +597,7 @@ The rules from create carry over, plus a few of update's own:
 - The combined inbox and pod count stays capped at 10, and a scoped webhook cannot drop its last subscription.
 - To move a webhook to a new address, update its `url`. You don't need to create another webhook.
 
-Check the updated `event_types`, `inbox_ids`, and `pod_ids` in the response. Updates don’t return the signing secret.
+Check the updated `event_types`, `inbox_ids`, and `pod_ids` in the response. The response also includes the signing secret, so keep it out of logs.
 
 <Accordion title="Troubleshooting">
 
@@ -800,7 +801,7 @@ webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
   }')
 ```
 
-Leave heavy work to the queue. Save the job and deduplication record in one transaction before returning a `2xx` within 15 seconds. Deduplicate events across webhooks by `event_id` and inbound jobs by `inbox_id` and `message_id`. On a duplicate, acknowledge the saved job. If the write fails, let AgentMail retry.
+Leave heavy work to the queue. Save the job and deduplication record in one transaction before returning a `2xx` within 15 seconds. Deduplicate events across webhooks by `event_id` and inbound jobs by `inbox_id` and `message_id`. On a duplicate, acknowledge the saved job. If the write fails, let AgentMail retry. Events can arrive out of order, so sort them by the timestamps in the payload.
 
 If a worker sends a reply and crashes before recording success, the job can run again. Save the exact request and a unique [`Idempotency-Key`](/advanced/errors#make-sends-safe-to-retry) before sending. Reuse both on retry. For 24 hours after the send completes, an identical retry returns the original IDs without sending again. After that, check sent mail before deciding whether to retry.
 
@@ -819,12 +820,12 @@ Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python),
 | Update headers | `client.webhooks.updateHeaders(...)` | `client.webhooks.update_headers(...)` | `agentmail webhooks update-headers` |
 | Rotate the secret | `client.webhooks.rotateSecret("<webhook_id>")` | `client.webhooks.rotate_secret(webhook_id=...)` | `agentmail webhooks rotate-secret` |
 
-- AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs.
+- AgentMail returns the signing `secret` when you create, update or get an HTTP webhook by ID, and when you rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs.
 - `POST /v0/webhooks/<webhook_id>/rotate-secret` replaces the secret and returns the new one. The previous secret also signs deliveries for `grace_period_seconds`, from `0` to `604800` (default `86400`, 24 hours). Send an `Idempotency-Key` so a retry returns the first attempt's secret instead of rotating again.
 
 ## Read queued events
 
-A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
+A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. In Python, that is `AutoConfigConsumer(token, SinkInCommon())`, with `SinkInCommon` from `svix.models`. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
 
 Call `receive` with the same consumer ID after a restart. Process events in order and commit each offset only after its work is durable. A commit covers earlier offsets too. If the second event fails, stop there. Committing the third would skip the second on restart. Deduplicate by `event_id` if uncommitted events return. Don’t assume the next `receive` will replay them immediately.
 
@@ -862,11 +863,11 @@ The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization 
 
 - `POST https://api.agentmail.to/v0/webhooks` creates a webhook. Required: `url` (HTTPS) and `event_types` (at least one). Optional: `client_id`, `description`, `inbox_ids`, `pod_ids`, `headers`.
 - Creating again with a known `client_id` returns the existing webhook unchanged and ignores any new `url` or `event_types` in the request, so creation is safe to retry.
-- Limits: at most 10 inboxes and pods combined per webhook, at most 50 webhooks per organization.
+- Limits: at most 10 inboxes and pods combined per webhook, at most 50 webhooks per scope. The organization, each pod and each inbox count separately, by the route that created the webhook.
 - A spam-classified message fires only `message.received.spam`, never `message.received`. The blocked and unauthenticated variants replace `message.received` the same way.
 - Subscribing to a restricted receive variant requires its label permission on the key: `label_spam_read` for `message.received.spam`, `label_blocked_read` for `message.received.blocked`, and `label_unauthenticated_read` for `message.received.unauthenticated`. Creating or updating without it returns `403`.
 - `message.sent` fires for your own outgoing mail. An inbound agent that treats it as new work answers its own messages in a loop.
-- You can include `message.opened` in `event_types` when you create or update an inbox HTTP webhook or create an inbox polling webhook. The event represents the first recorded open per message. Open tracking requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body.
+- You can include `message.opened` in `event_types` on organization, pod and inbox webhooks, HTTP or polling. The event represents the first recorded open per message. Open tracking requires `track_opens` on the send, a custom domain with tracking enabled, and an HTML body.
 - Every delivery carries `svix-id` (unique delivery id, reused on retries), `svix-timestamp` (Unix seconds), and `svix-signature` (space-separated values, each `v1,<base64>`), signed with the webhook `secret` (prefix `whsec_`).
 - The signature covers the exact raw bytes of the body, so verify before parsing. Header names match case-insensitively. A timestamp more than 5 minutes off fails verification.
 - A delivery is acknowledged only by a `2xx` returned within 15 seconds. `3xx` redirects count as failures.
@@ -916,7 +917,7 @@ The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization 
 | --- | --- | --- | --- |
 | `validation_error` | 400 | `event_types` missing or empty, an event type that does not exist, a non-HTTPS `url`, or the same header name in both `headers` and `remove_headers` | Correct the named fields and resend |
 | `label_spam_read is forbidden` | 403 | Subscribing to a restricted receive variant without its label permission on the key (`label_blocked_read` for blocked, `label_unauthenticated_read` for unauthenticated) | Use a key that holds the label permission |
-| `limit_exceeded` | 403 | The webhook would watch more than 10 inboxes and pods combined, or the organization already has 50 webhooks | Remove a webhook or narrow the subscription |
+| `limit_exceeded` | 403 | The webhook would watch more than 10 inboxes and pods combined, or the scope it is created in already has 50 webhooks | Narrow the subscription, delete a webhook, or create it under another scope |
 | `Webhook not found` | 404 | The `webhook_id` does not match a webhook visible to the key, including webhooks outside a scoped key's scope | Check the id and the key's scope |
 
 ## Verify

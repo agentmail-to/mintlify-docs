@@ -53,7 +53,7 @@ Receivers make their own delivery decisions. The `rua` tag gives them a destinat
 
 Authentication alone doesn't guarantee inbox placement. [Gmail's sender guidelines](https://support.google.com/a/answer/81126) cover domain and IP reputation, spam reports and sending patterns. Check [Postmaster Tools](https://postmaster.google.com) for Gmail's view of your domain.
 
-AgentMail doesn't support cold outreach, including automated sales sequences to people who haven't asked to hear from you. Send replies to support requests, confirmations for orders people placed, or updates they signed up for. Honor opt-outs immediately.
+AgentMail doesn't support cold outreach, including automated sales sequences to people who haven't asked to hear from you. Send replies to support requests, confirmations for orders people placed, or updates they signed up for. Honor opt-outs immediately. Where the law requires it, tell recipients that a message comes from an AI agent. Section 8 of the [Terms](https://www.agentmail.to/legal/terms) asks for this too.
 
 ## Why sends bounce
 
@@ -62,7 +62,7 @@ A bounce reports a delivery problem. Check the kind of failure before you act.
 - **Permanent bounces** can mean the mailbox doesn't exist or the recipient's server refuses the message. Check the reason before correcting the address or content.
 - **Transient bounces** are temporary conditions: a full mailbox, a receiving server that is briefly down, or greylisting, where a server turns away a first-time sender and accepts the retry. AgentMail retries transient bounces automatically and treats a message that keeps failing as permanently bounced.
 
-The `message.bounced` event reports the provider's classification in its `bounce` object, a `type` and `sub_type` plus the affected recipients, so a handler can tell the two apart. The scope of the bounces tells you what broke:
+The `message.bounced` event reports the provider's classification in its `bounce` object, a `type` (`Permanent`, `Transient` or `Undetermined`) and `sub_type` plus the affected recipients, so a handler can tell them apart. The scope of the bounces tells you what broke:
 
 - For one recipient, check the address and the reason the receiving server gave.
 - Bounces across many recipients or receiving domains are a sending problem. Check the domain's authentication and recent sending pattern before sending more.

@@ -192,6 +192,10 @@ fmt.Println(answer.Event.ResponseStatus)
 
 Expect `tentative`. If the organizer changed the meeting, `If-Match` prevents a stale response. Review the new version before retrying. For recurring meetings, use the dated ID for one date or the series ID for all dates.
 
+### Edit your copy
+
+A `PATCH` to an event you were invited to changes only your copy. The organizer isn't told. Their next update replaces the fields it carries, such as the time, title and attendees. It never changes `metadata`, so use `metadata` to link the event to your own records.
+
 ## Meetings your inbox organizes
 
 Run the setup and this [create request](/calendar/overview#reserve-half-an-hour) independently of the RSVP. Set `AGENTMAIL_TEST_ATTENDEE` to a mailbox you control. This saves one attendee without sending mail.
@@ -266,6 +270,8 @@ To cancel, send `DELETE` to the meeting URL with `?send_invites=true`. Otherwise
 ### Send limits
 
 Invitations and cancellations count as one send per attendee, except cancellations to attendees removed during an update. An emailed RSVP counts as one send. If a limit blocks the request, AgentMail returns `429` without saving the change. Honor `Retry-After` when present.
+
+Invitations also go through the spam checks and new-sender limits that apply to other mail. If AgentMail refuses one, the event is still saved, but that invitation isn't sent or retried.
 
 ## Check a missing invitation
 

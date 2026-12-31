@@ -76,7 +76,7 @@ print(domain.domain_id, domain.status)
 
 | Param | Type | What it means |
 | --- | --- | --- |
-| `domain` | string | The domain or subdomain to register, like `example.com` or `mail.example.com`. Needs at least one dot. |
+| `domain` | string | The domain or subdomain to register, like `example.com` or `agents.example.com`. Needs at least one dot. Don't register `mail.example.com` together with `example.com`, which uses that host for bounces. |
 | `client_id` | string | Your own ID for the domain. Creating again with the same `client_id` returns the existing domain instead of a duplicate. |
 | `feedback_enabled` | boolean | Deliver bounce and complaint notifications to your inboxes as emails, so your agent learns when an address is dead or a recipient marked its mail as spam. Defaults to `true`. Set `false` to stop the notification emails. |
 | `inbound_enabled` | boolean | Receive mail on this domain. Defaults to `true`. Set `false` for send-only. |
@@ -355,6 +355,7 @@ For a pod-owned domain, create the inbox in that pod with `POST /v0/pods/{pod_id
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "support@example.com",
   "email": "support@example.com",
+  "aliases": [],
   "display_name": "Support",
   "created_at": "2026-08-25T10:12:04Z",
   "updated_at": "2026-08-25T10:12:04Z"
@@ -390,13 +391,13 @@ The new inbox's address is in `email`. Use its `inbox_id` to [send](/core/send) 
 
 - **Records added at the wrong provider.** Records only count at the provider that controls the domain's active nameservers. Records added in a registrar panel are ignored when the nameservers point elsewhere (a domain bought at Namecheap but served by Cloudflare, for example).
 - **The domain got appended twice.** Many editors add your domain to the host automatically, so entering `<selector>._domainkey.example.com` creates `<selector>._domainkey.example.com.example.com`. Enter the relative host exactly as returned.
-- **Extra quotes or spaces in TXT values.** Some providers wrap TXT values in quotes for you, so pasting a pre-quoted value double-quotes it. Paste values exactly as returned and let the provider handle quoting.
+- **Extra quotes or spaces in TXT values.** Some providers wrap TXT values in quotes for you, so pasting a pre-quoted value double-quotes it. Paste values exactly as returned and let the provider handle quoting. Route 53 is the exception: type the quotes yourself.
 - **Conflicting records.** Check for an old DKIM key at the same selector. Keep other services' selectors intact.
 - **More than one MX on the `mail` host.** The bounce return path host must carry exactly one MX record.
 - **Cached answers.** Check the authoritative nameservers first. Once the new records resolve, call verify again.
 - **Status reads `FAILED`.** For `ses_dkim_failed`, check the selector. For `ses_mail_from_failed`, check the `mail` MX and SPF. Request verification again after correcting the records.
 
-Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
+Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. The one exception is `include:agentmail.to`, which an older guide may have had you add there. Remove it: `agentmail.to` publishes no SPF record, so checks against the root policy end in `permerror`. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
 
 Check how your provider expects names and values.
 
@@ -408,9 +409,9 @@ Open [DNS > Records](https://developers.cloudflare.com/dns/manage-dns-records/ho
 In the DNS settings, enter the relative name, such as `mail` for `mail.example.com`. Follow GoDaddy's instructions to [add an MX record](https://www.godaddy.com/help/add-an-mx-record-19234) or [add a TXT record](https://www.godaddy.com/help/add-a-txt-record-19232).
 </Accordion>
 <Accordion title="Route 53">
-In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT <selector>._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
+In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), type double quotes around every TXT value, SPF and DMARC included. Put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT <selector>._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
 
-For MX, enter the priority and target together, like `10 inbound-smtp.us-east-1.amazonaws.com`. You can also [import a zone file](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-creating-importing.html).
+For MX, enter the priority and target together, like `10 inbound-smtp.us-east-1.amazonaws.com`. For the receiving MX on the root domain, leave **Record name** blank. You can also [import a zone file](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/resource-record-sets-creating-importing.html).
 </Accordion>
 <Accordion title="Namecheap">
 When Namecheap hosts your DNS, open **Advanced DNS**. Enter relative hosts for [TXT records](https://www.namecheap.com/support/knowledgebase/article.aspx/317/2237/how-do-i-add-txtspfdkimdmarc-records-for-my-domain). For [MX records](https://www.namecheap.com/support/knowledgebase/article.aspx/434/2237/how-can-i-set-up-mx-records-required-for-mail-service/), review **Mail Settings** before changing the existing configuration.
@@ -682,13 +683,13 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - Use the exact regional targets in `records`. The receiving MX (`@` for the apex) uses `inbound-smtp`. For US domains the example priority is 10. The `mail` MX uses `feedback-smtp`.
 - AgentMail uses 1024-bit RSA keys for new domains. Older domains can still have a 2048-bit key or three DKIM CNAMEs. Keep working records in place. [RFC 8301](https://www.rfc-editor.org/rfc/rfc8301#section-3.2) sets a 1024-bit minimum and recommends at least 2048 bits. Contact [support@agentmail.cc](mailto:support@agentmail.cc) if your organization requires 2048 bits.
 - The DKIM record carries only the public half of the signing key. AgentMail holds the private key and signs outgoing mail with it.
-- Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
+- Publish one SPF policy at the returned MAIL FROM host (`mail.example.com` for `example.com`). Leave the root SPF policy alone. The one exception is `include:agentmail.to`, which an older guide may have had you add there. Remove it: `agentmail.to` publishes no SPF record, so checks against the root policy end in `permerror`. Multiple `v=spf1` records at the same name cause [SPF `permerror`](https://www.rfc-editor.org/rfc/rfc7208#section-4.5). If another service uses that return path, resolve the conflict before changing it.
 
 ### Register a subdomain
 
 - For a single subdomain, register `agents.example.com` with `subdomains_enabled` off. In the `example.com` zone, use `agents`, `mail.agents`, `_dmarc.agents` and `<selector>._domainkey.agents`. Avoid appending the zone twice.
 - For multiple subdomains enable `subdomains_enabled` on the parent and publish the required wildcard MX (`*.agents` for `agents.example.com` in that zone). An existing A record needs an explicit MX at that name. Use another name for a CNAME. With tracking enabled, `link` and its descendants are reserved.
-- The `mail` host (bounce return path) must carry exactly one `MX` record.
+- The `mail` host (bounce return path) must carry exactly one `MX` record. Don't register `mail.example.com` together with `example.com`, which uses that host for bounces.
 - Domain `status` values and next action: `NOT_STARTED` (call verify), `PENDING` (required records not found yet, wait for propagation), `INVALID` (a record was found but is misconfigured, fix the value and MX priority of each record whose own `status` is `INVALID`), `FAILED` (check reason, correct errors and verify again), `VERIFYING` (records correct, get again until it changes), `VERIFIED` (create inboxes).
 - Per-record `status` values: `MISSING` (not found in DNS), `INVALID` (found with the wrong value), `VALID`.
 - `POST /v0/domains/{domain_id}/verify` starts verification without returning a result. Watch for `domain.verified` or get the domain again. Inspect `reason` for details. Check for cached DNS answers before editing a record again.
@@ -706,7 +707,7 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 ### Customize DMARC policy
 
 - Keep a single DMARC policy at `_dmarc`. Preserve an existing policy and make sure it includes a `rua=mailto:` address for aggregate reports. AgentMail requires that address for verification. Check all your senders before tightening the policy. `p=reject` asks for rejection, `p=quarantine` for suspicious treatment and `p=none` for no special handling. Receivers decide.
-- In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT <selector>._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
+- In the [Route 53 console](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/ResourceRecordTypes.html#TXTFormat), type double quotes around every TXT value, SPF and DMARC included. Put an ASCII DKIM value of up to 255 characters in one quoted string. For a longer value, use chunks of at most 255 characters on **one line** in the same TXT record, like `"first-part" "second-part"`. The space between quoted strings stays outside the value. A new line creates another record. Check with `dig +short TXT <selector>._domainkey.example.com` using your selector. Join the strings on one answer line without inserting spaces and compare the result with `records`.
 - If verification still fails, email `support@agentmail.cc` with the domain name and a screenshot of the DNS records.
 
 ## Requirements

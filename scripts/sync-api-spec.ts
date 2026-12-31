@@ -86,8 +86,8 @@ if (/inboxes > files|inboxes_files_|#\/components\/schemas\/files_/.test(JSON.st
   throw new Error("Review new Drive references before publishing");
 }
 
-// Only create and get-by-ID return the signing secret. Mint generates samples
-// from the response schema. Stop adapting each response once Fern splits it.
+// The list omits the signing secret. Mint generates samples from the response
+// schema. Stop adapting the list once Fern splits it.
 const list = fields.optional().parse(schemas.webhooks_ListWebhooksResponse);
 const properties = fields.optional().parse(list?.properties);
 const webhooks = fields.optional().parse(properties?.webhooks);
@@ -106,19 +106,6 @@ if (webhook.success && "secret" in webhook.data.properties) {
       ...list,
       properties: { ...properties, webhooks: { ...webhooks, items: { ...summary, title: "WebhookListItem" } } },
     };
-  }
-  for (const scope of ["/v0", "/v0/pods/{pod_id}", "/v0/inboxes/{inbox_id}"]) {
-    const item = spec.paths[`${scope}/webhooks/{webhook_id}`];
-    if (!item?.patch) continue;
-    const patch = fields.parse(item.patch);
-    const responses = fields.parse(patch.responses);
-    const ok = fields.optional().parse(responses["200"]);
-    const content = fields.optional().parse(ok?.content);
-    const json = fields.optional().parse(content?.["application/json"]);
-    if (!json || !fullItem.safeParse(json.schema).success) continue;
-    json.schema = { ...summary, title: "UpdatedWebhook" };
-    responses["200"] = { ...ok, content: { ...content, "application/json": json } };
-    item.patch = { ...patch, responses };
   }
 }
 

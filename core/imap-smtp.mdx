@@ -81,11 +81,12 @@ When a connection fails, the error points at the value that is off:
 
 ## Read a mailbox over IMAP
 
-The same messages the API returns are organized into five folders:
+The same messages the API returns are organized into six folders:
 
 - `INBOX` holds received mail.
 - `Sent` holds every message the inbox sent, through the API or through SMTP.
 - `Trash` and `Spam` hold trashed and spam mail.
+- `Archive` holds mail with the `archive` label. Moving a message there adds the label, and the message stays in `INBOX` too.
 - `Drafts` is listed for client compatibility and stays empty. Create and manage drafts through the API.
 
 Reading takes the credentials from the settings table plus a folder name. `INBOX` matches in any casing. The other folder names are exact.
@@ -173,13 +174,13 @@ The `Message-ID` header on each message is the value the API calls `message_id`,
 <Accordion title="Troubleshooting">
 Two errors come up in practice:
 
-- `Mailbox not found` means the folder name does not match one of the five folders (usually a casing mismatch, such as `sent` instead of `Sent`).
+- `Mailbox not found` means the folder name does not match one of the six folders (usually a casing mismatch, such as `sent` instead of `Sent`).
 - If login works but mail stays stale, check for a permissions alert. Point the tool at `INBOX`, then trigger its sync or reconnect the account.
 </Accordion>
 
 ## Send over SMTP
 
-SMTP sends from the inbox you log in with. Set the From address to that same inbox address. The server enforces three limits:
+SMTP sends from the inbox in your From address. Use the inbox you log in with, or another inbox your API key can access. An [alias](/core/inboxes#addresses-and-aliases) works too, and the email still goes out from the inbox’s main address. The server enforces three limits:
 
 - Up to 50 recipients per message, counting To, Cc, and Bcc together.
 - Up to 10 MB per message, attachments included.
@@ -254,7 +255,7 @@ That id is the message's `message_id` everywhere else in AgentMail. The message 
 <Accordion title="Troubleshooting">
 A rejected send names the rule it broke:
 
-- `550 5.1.8 Sender address rejected` means the From address is not one this login can send as (it must be the inbox you authenticated as).
+- `550 5.1.8 Sender address rejected` means your API key can’t send from that From address. Use an address of an inbox the key can access.
 - `452 4.5.3 Too many recipients` means the message went past 50 recipients.
 - `538 Error: Must issue a STARTTLS command first` means the client tried to log in before encrypting on port `587`. Turn on STARTTLS, or use port `465`.
 </Accordion>
@@ -337,8 +338,9 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - Username for both protocols: the full inbox address including its domain, for example `example@agentmail.to`. If the inbox has [aliases](/core/inboxes#addresses-and-aliases), any of its addresses works.
 - Password for both protocols: an AgentMail API key.
 - For a restricted key, IMAP login needs `inbox_read`, and reading needs `message_read`. Sync also needs `label_spam_read`, `label_trash_read`, `label_blocked_read` and `label_unauthenticated_read` because the event log can include any of those labels. Use `message_update` for flag changes, moves and copies. SMTP login accepts any key scoped to the inbox. Sending needs `message_send`. Without it, the server answers `550 5.7.1 Access denied` after the message data.
-- IMAP exposes five folders: `INBOX`, `Sent`, `Trash`, `Spam`, `Drafts`.
-- `INBOX` matches in any casing. `Sent`, `Trash`, `Spam`, and `Drafts` are exact names.
+- IMAP exposes six folders: `INBOX`, `Sent`, `Trash`, `Spam`, `Archive`, `Drafts`.
+- `INBOX` matches in any casing. `Sent`, `Trash`, `Spam`, `Archive`, and `Drafts` are exact names.
+- `Archive` holds mail with the `archive` label. Moving a message there adds the label, and the message stays in `INBOX` too.
 - `Sent` holds every message the inbox sent, through the API or through SMTP.
 - The `RFC822` fetch above returns the whole message. Request header fields alone if you only need the sender and subject.
 - The `Message-ID` header on an IMAP message is the value the API calls `message_id`. Use it through the API to reply in the message's thread or download its attachments.
@@ -346,7 +348,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - SMTP limit: 50 recipients per message, counting To, Cc, and Bcc together.
 - SMTP limit: 10 MB per message, attachments included.
 - SMTP sessions time out after 30 minutes. Open a connection per batch instead of holding one long term.
-- The SMTP From address must be the inbox address you authenticated as.
+- The SMTP From address must belong to an inbox your API key can access. An alias is accepted, and the email goes out from that inbox's main address.
 - A successful SMTP send returns `250 Message queued as` followed by the new message's id. That id is the message's `message_id` everywhere else in AgentMail.
 - A message sent over SMTP appears in the message list with the `sent` label and in the IMAP `Sent` folder. A `250` confirms acceptance. Check a separate recipient inbox to verify delivery.
 - On the Free and Agent plans, mail carries a `Sent via AgentMail` footer.
@@ -359,7 +361,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 ## Not supported
 
 - Drafts cannot be created or managed over IMAP. The `Drafts` folder exists for client compatibility and stays empty. Create and manage drafts through the API.
-- SMTP cannot send from a From address other than the authenticated inbox.
+- SMTP cannot send from an address that does not belong to an inbox your API key can access.
 - The Google and Microsoft sign-in buttons in mail clients do not work for AgentMail addresses. They run OAuth flows for accounts at those providers. Pick the custom, other, or generic IMAP/SMTP account type.
 
 ## Good to know
@@ -374,9 +376,9 @@ Configuring a settings form instead: pick the account type named custom, other, 
 | `535 5.7.8 Authentication credentials invalid` | SMTP | Wrong login, same causes as the IMAP variant. | Log in with the full inbox address and an AgentMail API key. |
 | TLS handshake error such as `wrong version number` | TLS | The encryption mode does not match the port, usually SSL/TLS selected for port `587`, which expects STARTTLS. | Use STARTTLS on `587`. Use SSL/TLS on `993` and `465`. |
 | Connection times out or is refused | TCP | The network cannot reach the server, usually a firewall blocking outbound `993`, `465`, or `587`. An unencrypted connection to `465` stalls the same way. | Allow outbound traffic on the port, and encrypt from the first byte on `465`. |
-| `Mailbox not found` | IMAP | The folder name does not match one of the five folders, usually a casing mismatch such as `sent` instead of `Sent`. | Use `INBOX`, `Sent`, `Trash`, `Spam`, or `Drafts` exactly. |
+| `Mailbox not found` | IMAP | The folder name does not match one of the six folders, usually a casing mismatch such as `sent` instead of `Sent`. | Use `INBOX`, `Sent`, `Trash`, `Spam`, `Archive`, or `Drafts` exactly. |
 | Zero or stale messages | IMAP | A restricted key can log in but lack sync permissions. | Check `[ALERT]` for missing permissions. Point the tool at `INBOX`, then trigger its sync or reconnect the account. |
-| `550 5.1.8 Sender address rejected` | SMTP | The From address is not one this login can send as. | Set From to the inbox address you authenticated as. |
+| `550 5.1.8 Sender address rejected` | SMTP | The API key cannot send from that From address. | Set From to an address of an inbox the key can access. |
 | `452 4.5.3 Too many recipients` | SMTP | The message went past 50 recipients across To, Cc, and Bcc. | Keep each message at 50 recipients or fewer. |
 | `538 Error: Must issue a STARTTLS command first` | SMTP | The client tried to log in before encrypting on port `587`. | Turn on STARTTLS, or use port `465`. |
 
