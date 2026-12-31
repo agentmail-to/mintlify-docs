@@ -929,14 +929,16 @@ Earlier releases know only the former names: earlier SDKs drop `appConnect` the 
 
 <CodeGroup>
 ```python Python
-from agentmail import AgentMail
+from agentmail import AgentMail, CreateBearerApiKeyRequest
 
 client = AgentMail(api_key="YOUR_API_KEY")
 
 # before: permissions={"inbox_read": True, "provider_connect": True}
 key = client.api_keys.create(
-    name="sign-in agent",
-    permissions={"inbox_read": True, "app_connect": True},
+    request=CreateBearerApiKeyRequest(
+        name="sign-in agent",
+        permissions={"inbox_read": True, "app_connect": True},
+    )
 )
 print(key.api_key_id)
 ```
@@ -1200,9 +1202,9 @@ for item in accounts.accounts:
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // disable an inbox's sign-in at a provider
 const account = await client.accounts.update("3f1c2a4e-8b7d-4c6e-9a1f-2d3e4f5a6b7c", {
@@ -1502,7 +1504,7 @@ const draft = await client.inboxes.drafts.create("agent@agentmail.to", {
 });
 
 // review, then send when ready
-await client.inboxes.drafts.send("agent@agentmail.to", draft.draftId);
+await client.inboxes.drafts.send("agent@agentmail.to", draft.draftId, {});
 ```
 
 </CodeGroup>
@@ -1603,6 +1605,8 @@ Build agents that:
 <CodeGroup>
 
 ```python Python
+from datetime import datetime, timezone
+
 from agentmail import AgentMail
 
 client = AgentMail(api_key="your-api-key")
@@ -1610,7 +1614,7 @@ client = AgentMail(api_key="your-api-key")
 # storage growth for the last week, one point per hour
 usage = client.metrics.query_usage(
     usage_types=["storage_bytes"],
-    start="2026-06-05T00:00:00Z",
+    start=datetime(2026, 6, 5, tzinfo=timezone.utc),
     period=3600,
 )
 
@@ -1635,7 +1639,7 @@ const client = new AgentMailClient({ apiKey: "your-api-key" });
 // storage growth for the last week, one point per hour
 const usage = await client.metrics.queryUsage({
   usageTypes: ["storage_bytes"],
-  start: "2026-06-05T00:00:00Z",
+  start: new Date("2026-06-05T00:00:00Z"),
   period: 3600,
 });
 
@@ -1688,6 +1692,7 @@ Build agents that:
 
 ```python Python
 from agentmail import AgentMail
+from agentmail.inboxes import CreateInboxRequest
 
 client = AgentMail(api_key="your-api-key")
 
@@ -1695,7 +1700,7 @@ client = AgentMail(api_key="your-api-key")
 domain = client.domains.update("example.com", subdomains_enabled=True)
 
 # Publish the new wildcard MX record, then create inboxes on any subdomain
-inbox = client.inboxes.create(username="agent", domain="bot.example.com")
+inbox = client.inboxes.create(request=CreateInboxRequest(username="agent", domain="bot.example.com"))
 print(inbox.inbox_id)  # agent@bot.example.com
 ```
 
@@ -1837,13 +1842,16 @@ Build agents that:
 
 ```python Python
 from agentmail import AgentMail
+from agentmail.inboxes import CreateInboxRequest
 
 client = AgentMail(api_key="your-api-key")
 
 # attach metadata when creating an inbox
 inbox = client.inboxes.create(
-    username="support-agent",
-    metadata={"tenant_id": "acme", "tier": "pro", "active": True},
+    request=CreateInboxRequest(
+        username="support-agent",
+        metadata={"tenant_id": "acme", "tier": "pro", "active": True},
+    ),
 )
 
 # merge in a change; omitted keys are preserved
@@ -1901,23 +1909,23 @@ Build agents that:
 
 <CodeGroup>
 ```python Python
-from agentmail import AgentMail
+from agentmail import AgentMail, CreateBearerApiKeyRequest
 
 client = AgentMail(api_key="your-api-key")
 
 # create an api key scoped to a single inbox
 key = client.inboxes.api_keys.create(
     inbox_id="user@example.com",
-    name="integration-key"
+    request=CreateBearerApiKeyRequest(name="integration-key"),
 )
 
 # Store key.api_key in your secret manager without printing it.
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create an api key scoped to a single inbox
 const key = await client.inboxes.apiKeys.create("user@example.com", {
@@ -2067,9 +2075,9 @@ client.domains.verify(domain_id=domain.domain_id)
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create a domain
 const domain = await client.domains.create({
@@ -2154,9 +2162,9 @@ client.inboxes.drafts.send(
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create a draft in an inbox
 const draft = await client.inboxes.drafts.create("support@example.com", {
@@ -2174,7 +2182,7 @@ await client.inboxes.drafts.update(
 );
 
 // send the draft
-await client.inboxes.drafts.send("support@example.com", draft.draftId);
+await client.inboxes.drafts.send("support@example.com", draft.draftId, {});
 ```
 </CodeGroup>
 
@@ -2267,9 +2275,9 @@ async with client.websockets.subscribe(
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // subscribe to events for an inbox
 for await (const event of client.websockets.subscribe("support@example.com")) {
@@ -2343,9 +2351,9 @@ for pod in pods.pods:
 ```
 
 ```typescript TypeScript
-import { AgentMail } from "agentmail";
+import { AgentMailClient } from "agentmail";
 
-const client = new AgentMail({ apiKey: "your-api-key" });
+const client = new AgentMailClient({ apiKey: "your-api-key" });
 
 // create a pod for your sales team
 const pod = await client.pods.create({
