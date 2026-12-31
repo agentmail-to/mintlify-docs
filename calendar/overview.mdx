@@ -13,14 +13,14 @@ The agenda lists the events scheduled during a proposed meeting, including any t
 
 ### Permissions
 
-Calendar is in beta for US inboxes and unavailable in the EU region. Use a [US inbox and API key](/quickstart) with `calendar_event_read`. Grant create, update or delete access only for actions your agent needs.
+Every inbox in US production has a calendar, with nothing to turn on. Calendar isn't available in the EU region yet. Use a [US inbox and API key](/quickstart) with `calendar_event_read`. Grant create, update or delete access only for actions your agent needs.
 
 Set `AGENTMAIL_API_KEY` and `AGENTMAIL_INBOX_ID` for a test inbox. Choose one tab and append the steps you want to run to the same file, in order.
 
 <CodeGroup>
 
 ```bash CLI
-# Bash with jq and agentmail-cli@1.10.3 (Calendar is pre-release)
+# Bash with jq and agentmail-cli@1.10.3
 set -euo pipefail
 inbox=$AGENTMAIL_INBOX_ID
 ```
