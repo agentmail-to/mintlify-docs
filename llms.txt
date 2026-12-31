@@ -70,6 +70,7 @@ Build from an example:
 - [Share a domain with Google Workspace](https://docs.agentmail.to/advanced/google-workspace.md): Keep Gmail handling existing addresses and route unrecognized addresses to AgentMail.
 - [Provision inboxes with SCIM](https://docs.agentmail.to/advanced/scim.md): Map Okta or Microsoft Entra users to inboxes and plan for deactivation.
 - [Stream with a stored credential](https://docs.agentmail.to/advanced/proxy-stream.md): Point a server SDK at the credential proxy and detect incomplete responses.
+- [Watch and take over a browser](https://docs.agentmail.to/advanced/browser-live-view.md): Open a cloud browser's live view so a person can act in it, and leave its dialogs to them.
 
 ## Support
 
