@@ -23,7 +23,7 @@ On shared `@agentmail.to` addresses, there's no DNS setup for you. On a [custom 
 ### Suppression
 If you send an email to an address that hard bounces, files a spam complaint, or unsubscribes, that email address is blocked from future sends automatically.
 
-Sends to it fail with a `403` `message_rejected`, the entry is read-only, and only support can remove it. Do not reintroduce a suppressed address through another list. [Control who can email your agent](/core/inbound-control) shows how these entries appear when you list them.
+Sends to it fail with a `403` `message_rejected`, and the entry is read-only. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email [support@agentmail.cc](mailto:support@agentmail.cc). Do not reintroduce a suppressed address through another list. [Control who can email your agent](/core/inbound-control) shows how these entries appear when you list them.
 
 ### Content spam screening
 Outbound content is scored for spam patterns. A message classified as spam can be rejected with a `403` `message_rejected` that names the reason, and content that passes keeps sending normally.
@@ -56,11 +56,19 @@ curl "https://api.agentmail.to/v0/metrics/rates" \
 ```
 
 ```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
 const rates = await client.metrics.queryRates();
 console.log(rates.bounce, rates.complaint);
 ```
 
 ```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
 rates = client.metrics.query_rates()
 print(rates.get("bounce"), rates.get("complaint"))
 ```
@@ -162,7 +170,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - **SPF** checks the sending IP against the envelope sender's policy. Publish one SPF policy at the returned `mail` host and leave the root SPF record alone.
 - **DKIM** lets receivers verify the signing domain and the signed parts of a message using the public key in DNS.
 - **DMARC** passes when SPF or DKIM passes with a domain aligned with the visible `From` domain. The domain's [DMARC policy](/advanced/custom-domains#customize-dmarc-policy) tells receivers how you'd like them to handle failures. Each receiver decides what to do.
-- An address that hard bounces, files a spam complaint, or unsubscribes is suppressed automatically. Sends to it fail with `403` `message_rejected`. The suppression entry is read-only and only support can remove it.
+- An address that hard bounces, files a spam complaint, or unsubscribes is suppressed automatically. Sends to it fail with `403` `message_rejected`. The suppression entry is read-only. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email [support@agentmail.cc](mailto:support@agentmail.cc).
 - Outbound content is scored for spam patterns. A message classified as spam can be rejected with `403` `message_rejected` that names the reason.
 ### Warning and suspension
 
@@ -173,7 +181,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 ## Not supported
 
-- There is no API call to remove an automatic suppression entry. The entry is read-only and only support can remove it.
+- There is no API call to remove an automatic suppression entry. An organization admin reactivates a hard-bounced address in the [Console](https://console.agentmail.to/dashboard/lists). Only support can lift the other entries.
 
 ## Good to know
 
@@ -184,7 +192,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 | Error | HTTP | Cause | Fix |
 | --- | --- | --- | --- |
-| `message_rejected` | 403 | The recipient is suppressed after a hard bounce, spam complaint, or unsubscribe. | The entry is read-only. Correct the cause, and email support@agentmail.cc if the entry genuinely needs review. |
+| `message_rejected` | 403 | The recipient is suppressed after a hard bounce, spam complaint, or unsubscribe. | The entry is read-only. Correct the cause. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, in the [Console](https://console.agentmail.to/dashboard/lists). For other entries, email support@agentmail.cc. |
 | `message_rejected` | 403 | Outbound content was classified as spam. The message names the reason. | Revise the content and resend. |
 
 ## Verify

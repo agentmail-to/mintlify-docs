@@ -11,7 +11,7 @@ AgentMail adds a small image to the HTML of each email you choose to track. It r
 
 ## Set up the domain
 
-Before enabling tracking, confirm that it’s available to your organization and that your privacy policy and the recipient’s consent allow it.
+Open tracking is included on every plan. Before enabling it, confirm that your privacy policy and the recipient’s consent allow it.
 
 The image loads from your own domain. For example, if your address is `team@example.com`, AgentMail uses `link.example.com`. You’ll need access to the domain’s DNS settings to point that name to AgentMail.
 
@@ -21,7 +21,7 @@ The image loads from your own domain. For example, if your address is `team@exam
 
 ## Track an individual email
 
-For an expected email, include these fields in the [send request](/core/send). Plain text alone can’t load the image.
+For an expected email, include these fields in the [send request](/core/send). Plain text alone can’t load the image. `track_opens` works when you send, reply or forward, but not yet on drafts or scheduled sends.
 
 ```json
 {

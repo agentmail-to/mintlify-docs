@@ -1,6 +1,6 @@
 ---
 title: "Account lifecycle"
-description: "Claim an inbox, manage billing, request a suspension review, delete data, or close your account."
+description: "Claim an inbox, manage billing, request a suspension review, or delete data."
 icon: "door-open"
 ---
 
@@ -24,7 +24,7 @@ Email [support@agentmail.cc](mailto:support@agentmail.cc) with your organization
 
 ## Change or cancel your plan
 
-Organization admins manage billing in the [Console](https://console.agentmail.to) under **Settings** → **Billing**. Choose **Change plan** to upgrade or downgrade. Upgrades start immediately. Downgrades take effect at renewal.
+Organization admins manage billing in the [Console](https://console.agentmail.to) under **Settings** → **Billing**. Choose **Change plan** to upgrade or downgrade. Upgrades start immediately. Downgrades take effect at renewal. For a Vercel Marketplace installation, manage the subscription in Vercel.
 
 Under **Manage billing**, choose **Payment methods and invoices** to update a card or download an invoice. To return to Free, choose **Cancel plan**, review the end date, then confirm with **Schedule cancellation**. Under [section 6 of the Terms](https://www.agentmail.to/legal/terms), cancellation takes effect at the end of the subscription period without a refund for that period.
 
@@ -35,10 +35,11 @@ Check the resource ID before you delete it. Save any messages you need to keep.
 | Resource | Endpoint | What happens |
 | --- | --- | --- |
 | Thread | `DELETE /v0/inboxes/{inbox_id}/threads/{thread_id}` | Permanently deletes the thread and its messages. |
+| Message | `DELETE /v0/inboxes/{inbox_id}/messages/{message_id}` | Permanently deletes the message. |
 | Inbox | `DELETE /v0/inboxes/{inbox_id}` (also pod-scoped: `DELETE /v0/pods/{pod_id}/inboxes/{inbox_id}`) | A `202` means deletion has started. If you get `409 cannot_delete` because the inbox has its own keys, revoke those keys first. |
 | Draft | `DELETE /v0/inboxes/{inbox_id}/drafts/{draft_id}` | Permanently deletes the draft. |
-| Domain | `DELETE /v0/domains/{domain_id}` (also pod-scoped) | Removes the domain from AgentMail. |
-| Pod | `DELETE /v0/pods/{pod_id}` | Deletes the pod. A pod that still contains inboxes or domains cannot be deleted; empty it first. |
+| Domain | `DELETE /v0/domains/{domain_id}` (also pod-scoped) | Removes the domain from AgentMail. If you get `409 cannot_delete`, an inbox still has its main address or an alias on the domain. Delete that inbox or remove the alias first. |
+| Pod | `DELETE /v0/pods/{pod_id}` | Deletes the pod. Delete its inboxes, domains and pod-scoped API keys first. Otherwise you get `409 cannot_delete`. The Default Pod can't be deleted. |
 | Webhook | `DELETE /v0/webhooks/{webhook_id}` | Deletes the webhook. |
 | API key | `DELETE /v0/api-keys/{api_key_id}` | Revokes an active key by ID. |
 
@@ -59,9 +60,3 @@ Organizations can ask [support](mailto:support@agentmail.cc) for early access to
 Depending on applicable law, you can request access, correction, deletion or a copy of your personal information, object to or restrict processing, or withdraw consent. Contact [contact@agentmail.cc](mailto:contact@agentmail.cc) for requests under the Privacy Notice.
 
 If you use AgentMail through a company with a written agreement covering your data, direct requests about that data to the company. Its agreement governs how AgentMail processes that data.
-
-## Closing an account
-
-[Section 11 of the Terms](https://www.agentmail.to/legal/terms) covers account cancellation through the site or service. If you need help closing an organization, contact [support@agentmail.cc](mailto:support@agentmail.cc).
-
-Before closing, check your subscription, save mail you need, and revoke keys you no longer use. For a paid subscription, check the [cancellation date](#change-or-cancel-your-plan). For a Vercel Marketplace installation, manage the subscription in Vercel.

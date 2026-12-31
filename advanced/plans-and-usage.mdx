@@ -110,11 +110,19 @@ curl "https://api.agentmail.to/v0/organizations" \
 ```
 
 ```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
 const org = await client.organizations.get();
 console.log(org.inboxCount, org.inboxLimit, org.domainCount, org.domainLimit);
 ```
 
 ```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
 org = client.organizations.get()
 print(org.inbox_count, org.inbox_limit, org.domain_count, org.domain_limit)
 ```
@@ -212,7 +220,7 @@ Handle a `429` by honoring `Retry-After` and backing off exponentially (the [SDK
 Habits that keep high-volume agents inside the limits:
 
 - Make retries safe. Reuse `client_id` on creates that accept it. For a send, retry the same request with the same `Idempotency-Key`. See [errors and idempotency](/advanced/errors) for the replay window.
-- Watch usage before launches. The [Console](https://console.agentmail.to) and the [usage metrics](#measure-your-usage) both show send volume against your window.
+- Watch usage before launches. The [Console](https://console.agentmail.to) shows your usage. To count your sends over a window, [query `message.sent` events](#count-email-events-over-a-window).
 
 Developer and Startup customers can buy extra capacity on top of their plan, one unit at a time, instead of jumping tiers:
 
@@ -273,7 +281,7 @@ Every parameter is optional, and all of them go in the query string:
 <CodeGroup>
 
 ```bash API
-curl "https://api.agentmail.to/v0/metrics/events?event_types=message.sent,message.bounced&period=3600" \
+curl "https://api.agentmail.to/v0/metrics/events?event_types=message.sent&event_types=message.bounced&period=3600" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
@@ -295,7 +303,7 @@ events = client.metrics.query_events(
 
 | Param | Type | What it means |
 | --- | --- | --- |
-| `event_types` | string[] | The event types to count, comma separated in the URL. Omit it to count every type. |
+| `event_types` | string[] | The event types to count. In the URL, repeat the parameter for each type. Omit it to count every type. |
 | `start` | RFC 3339 timestamp | Beginning of the window. Defaults to 24 hours ago, and must be within the last 90 days. |
 | `end` | RFC 3339 timestamp | End of the window. Defaults to now. A future value is clamped to now. |
 | `period` | integer | Bucket size as a whole number of seconds, 1 through 86400. Omit it for individual event counts. |
@@ -354,7 +362,7 @@ The usage query returns running totals. Use it when the question is about amount
 <CodeGroup>
 
 ```bash API
-curl "https://api.agentmail.to/v0/metrics/usage?usage_types=storage_bytes,message_count&period=86400" \
+curl "https://api.agentmail.to/v0/metrics/usage?usage_types=storage_bytes&usage_types=message_count&period=86400" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 ```
 
@@ -536,7 +544,7 @@ curl "https://api.agentmail.to/v0/organizations" \
 # Compare inbox_count and domain_count with inbox_limit and domain_limit when present.
 
 # 3. Count email events over a window: sent and bounced, 1-hour buckets, last 24 hours.
-curl "https://api.agentmail.to/v0/metrics/events?event_types=message.sent,message.bounced&period=3600" \
+curl "https://api.agentmail.to/v0/metrics/events?event_types=message.sent&event_types=message.bounced&period=3600" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY"
 
 # 4. Read current resource totals. The newest usage point carries the total right now.
@@ -586,7 +594,7 @@ Client setup and the full surface reference: /integrations/sdks-and-cli
 
 - Metrics queries require the `metrics_read` permission. A child key cannot exceed its parent’s grants. A key created with a `permissions` object holds only the operations set to `true`, and the key's resource scope still applies.
 - Metrics windows default to the last 24 hours. History goes back 90 days. A future `end` is clamped to the current time.
-- `GET /v0/metrics/events` params, all optional and in the query string: `event_types` (comma separated, omit to count every type), `start` and `end` (RFC 3339), `period` (whole seconds, 1 through 86400, omit for individual event counts), `limit` (buckets per type, 1 through 1000, default 1000), `descending` (default `false`, oldest first).
+- `GET /v0/metrics/events` params, all optional and in the query string: `event_types` (repeat the parameter for each type, omit to count every type), `start` and `end` (RFC 3339), `period` (whole seconds, 1 through 86400, omit for individual event counts), `limit` (buckets per type, 1 through 1000, default 1000), `descending` (default `false`, oldest first).
 - Documented metrics `event_types`: `message.received`, `message.received.spam`, `message.received.blocked`, `message.received.unauthenticated`, `message.sent`, `message.delivered`, `message.bounced`, `message.complained`, `message.rejected`, `domain.verified`. Check webhook subscription support separately.
 - Event responses map each queried type to `{ timestamp, count }` buckets. A bucket's timestamp is the end of its window, the newest bucket closes at the query time, and a type with no matching events returns an empty list.
 - An event window spanning more than 1000 buckets is still served, truncated to the 1000 buckets nearest the oldest edge (nearest the newest edge with `descending=true`).

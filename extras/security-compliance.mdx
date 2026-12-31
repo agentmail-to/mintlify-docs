@@ -62,7 +62,7 @@ To prevent spam and phishing, the modern email ecosystem relies on these three c
 - **How it works:** We generate a unique, secure key for your domain. When we send an email, we "sign" it with this key. The public part of that key is published in your DNS. Receiving servers use this public key to verify the signature.
 - **Your Records:**
   ```text
-  TXT | agentmail._domainkey.example.com | v=DKIM1; k=rsa; p=MIIB...
+  TXT | <selector>._domainkey.example.com | v=DKIM1; k=rsa; p=MIIB...
   ```
   AgentMail gives you a custom DKIM selector host and TXT value. Publishing the key directly at that selector gives receiving servers a precise public key to verify signatures from your domain.
 
@@ -102,7 +102,7 @@ AgentMail automatically scans every inbound message for spam and viruses before 
 
 ### Virus detection
 
-AgentMail rejects messages it identifies as infected.
+AgentMail drops messages it identifies as infected. They never reach your inbox, and the sender gets no bounce.
 
 ### Spam detection
 
@@ -122,11 +122,19 @@ agentmail inboxes threads list \
   --include-spam true
 ```
 ```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
 const threads = await client.inboxes.threads.list("example@agentmail.to", {
     includeSpam: true,
 });
 ```
 ```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
 threads = client.inboxes.threads.list(
     inbox_id="example@agentmail.to",
     include_spam=True,
@@ -141,8 +149,8 @@ Check the thread’s `labels` for `spam` to handle flagged threads separately.
   "thread_id": "thread_abc123",
   "subject": "You have won a prize!",
   "labels": ["spam"],
-  "from": "suspicious@example.com",
-  "to": ["your-agent@your-domain.com"]
+  "senders": ["suspicious@example.com"],
+  "recipients": ["your-agent@your-domain.com"]
 }
 ```
 
@@ -154,3 +162,5 @@ Organizations evaluating AgentMail can request compliance and legal documentatio
 - **Subprocessors** — the current list is published at [agentmail.to/legal/subprocessors](https://www.agentmail.to/legal/subprocessors)
 - **Privacy Notice** — [agentmail.to/legal/privacy](https://www.agentmail.to/legal/privacy)
 - **Security overview** — [agentmail.to/security](https://www.agentmail.to/security)
+
+For a data processing agreement, HIPAA, encryption at rest or penetration tests, email [support@agentmail.cc](mailto:support@agentmail.cc). Use the same address to report a vulnerability.

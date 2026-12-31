@@ -17,7 +17,7 @@ For a brand logo, review [Gmail's BIMI requirements](https://support.google.com/
 
 DomainKeys Identified Mail (DKIM) lets a receiving mail system check a digital signature on a message. The sending service signs with a private key. The receiver looks up the matching public key in DNS, the system that publishes records for a domain.
 
-If a scanner reports a 1024-bit key, open the headers of an existing test message from the support address. In `DKIM-Signature`, the `d=` value names the signing domain. The `s=` value is the selector, which identifies the key on that domain. For `s=mail` and `d=example.com`, the receiver looks for a text record (TXT) at `mail._domainkey.example.com`.
+AgentMail uses 1024-bit RSA keys for new domains, and some scanners flag that size. If a scanner reports a 1024-bit key, open the headers of an existing test message from the support address. In `DKIM-Signature`, the `d=` value names the signing domain. The `s=` value is the selector, which identifies the key on that domain. For `s=mail` and `d=example.com`, the receiver looks for a text record (TXT) at `mail._domainkey.example.com`.
 
 Compare the public key in `p=` with the record shown in AgentMail Console. Join adjacent quoted chunks of the **same** TXT record first. Leave separate records alone. Check the receiver’s `Authentication-Results` header for the DKIM result.
 

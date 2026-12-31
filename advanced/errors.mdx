@@ -71,6 +71,8 @@ If a request fails validation, the response names every field to correct before 
 
 If a `401` or `403` only says `Unauthorized` or `Forbidden`, check the `Authorization: Bearer <api_key>` header. Confirm the key is complete, hasn't expired or been revoked, and matches the [region](/advanced/eu-region). Never log the key.
 
+A `413` that only says `Request Entity Too Large` has no `code`. The request is over 6 MB, counting the message body, metadata and inline attachments. Send larger files through an attachment's `url`. Keep those to about 30 MB in total per message.
+
 Try a read your key permits, such as `agentmail inboxes list`. Success confirms access to that operation. If several operations start failing at once, check [service status](https://status.agentmail.to).
 
 ```mermaid
@@ -88,7 +90,7 @@ The HTTP status alone does not tell you what to do. A `403` can mean a missing p
 
 {/* Anchor targets for the `docs` links in live error bodies (https://docs.agentmail.to/errors#<code>).
     One span per code in the API's AGENT_ERROR_CODES enum; keep in sync with agentmail-api. */}
-<span id="unauthorized" /><span id="missing_authorization" /><span id="invalid_token_type" /><span id="unknown_api_key" /><span id="api_key_expired" /><span id="inbox_deactivated" /><span id="inbox_suspended" /><span id="pod_suspended" /><span id="forbidden" /><span id="missing_permission" /><span id="permission_escalation" /><span id="unrestricted_key_required" /><span id="not_found" /><span id="validation_error" /><span id="already_exists" /><span id="resource_taken" /><span id="limit_exceeded" /><span id="domain_not_verified" /><span id="message_rejected" /><span id="account_suspended" /><span id="race_condition" /><span id="conflict" /><span id="unprocessable" /><span id="resource_deleting" /><span id="cannot_delete" /><span id="rate_limit_exceeded" /><span id="service_unavailable" /><span id="query_range_too_wide" /><span id="internal_error" />
+<span id="unauthorized" /><span id="missing_authorization" /><span id="invalid_token_type" /><span id="unknown_api_key" /><span id="api_key_expired" /><span id="inbox_deactivated" /><span id="inbox_suspended" /><span id="pod_suspended" /><span id="forbidden" /><span id="missing_permission" /><span id="permission_escalation" /><span id="unrestricted_key_required" /><span id="not_found" /><span id="validation_error" /><span id="already_exists" /><span id="resource_taken" /><span id="limit_exceeded" /><span id="domain_not_verified" /><span id="message_rejected" /><span id="account_suspended" /><span id="race_condition" /><span id="conflict" /><span id="unprocessable" /><span id="resource_deleting" /><span id="cannot_delete" /><span id="rate_limit_exceeded" /><span id="service_unavailable" /><span id="query_range_too_wide" /><span id="internal_error" /><span id="payload_too_large" /><span id="precondition_required" /><span id="precondition_failed" /><span id="idempotency_conflict" /><span id="event_starting" /><span id="event_already_started" /><span id="event_in_progress" /><span id="future_edit_start_move_not_supported" /><span id="recurrence_density_limit" /><span id="materialization_failed" /><span id="page_token_stale" /><span id="calendar_response_invalid" /><span id="calendar_inbox_required" /><span id="event_expired" />
 
 | Status | `code` | What happened | What to do |
 | --- | --- | --- | --- |
@@ -100,7 +102,7 @@ The HTTP status alone does not tell you what to do. A `403` can mean a missing p
 | 403 | `missing_permission` | The key lacks a permission this operation needs. | The `fix` names the missing permission and how to get a key that holds it. A key cannot grant a permission it lacks, and when the gate is your key's scope or the organization's state (like pending agent verification), a new key at the same scope cannot help. |
 | 403 | `permission_escalation` | An API key create or update asked for a permission the calling key does not hold. | Remove the extra permissions, or use a key that already holds them. |
 | 403 | `unrestricted_key_required` | Creating or reconfiguring an unrestricted key needs an unrestricted credential. | Retry with a dashboard session or an unrestricted key. |
-| 403 | `forbidden` | The key's scope may not cover this action, or the operation may be unavailable in this region. | Check scope and regional availability. |
+| 403 | `forbidden` | The key's scope may not cover this action, or the operation may be unavailable in this region. Changing [smart labels](/core/smart-labels) also needs Labs and a verified organization. A wrong [auto-forwarding](/core/auto-forwarding) code returns it too. | Check scope, regional availability and Labs. For a wrong code, correct it while attempts remain, or request a new one. |
 | 403 | `already_exists` | A resource with these details already exists in your organization. | Fetch or update the existing resource. On username collisions, `suggestions` lists available alternatives. |
 | 403 | `resource_taken` | The requested value, like an inbox username, belongs to another organization. | Pick a different value. `suggestions` lists up to 3 available ones. |
 | 403 | `limit_exceeded` | A resource limit was reached. | Remove a resource, or raise the cap as the `fix` directs. This check runs before the name-collision check, so at a cap a duplicate username returns this code rather than `already_exists`. |
@@ -110,9 +112,10 @@ The HTTP status alone does not tell you what to do. A `403` can mean a missing p
 | 403 | `inbox_suspended` or `pod_suspended` | Sending is suspended for this inbox or pod. | Check `suspended_reason` and contact support@agentmail.cc. |
 | 403 | `account_suspended` | The account is suspended, so sends and other operations are refused. `suspended_reason` names the cause. | Email support@agentmail.cc. Retrying keeps failing until the suspension is resolved. On a send, `name` and `message` still read like a rejected message, so branch on the code. |
 | 400 | `validation_error` | One or more request fields failed validation. | Correct the fields named in `errors[]` and resend. |
-| 400 | `query_range_too_wide` | A metrics query asked for too wide a time range. | Narrow the range, or increase the period or bucket size. |
+| 400 | `query_range_too_wide` | A metrics query asked for too wide a time range. Calendar lists return it too, for a window over 366 days or one with too many dates of a recurring event. | Narrow the range. For metrics, you can also increase the period or bucket size. |
 | 404 | `not_found` | No resource with this identifier is visible to your key. | Check the id, your key's scope, and your label-read permissions. |
 | 409 | `conflict` | The request clashes with another request under the same `Idempotency-Key`. | Wait for an in-flight send. For a mismatch, restore the original request. Give a new message a new key. See [Make sends safe to retry](#make-sends-safe-to-retry). |
+| 409 | `idempotency_conflict` | A create reused a `client_id`, either for a different event or for a bearer API key. Or a calendar delete reused another delete's `Idempotency-Key`. | To retry an event request, repeat it unchanged. Otherwise choose a new `client_id` or key. Creating a bearer key always needs a new `client_id`. |
 | 409 | `race_condition` | A concurrent modification collided with yours. | Re-fetch the resource for its latest state, then retry. |
 | 409 | `resource_deleting` | The resource is being deleted and cannot be used. | Wait for the deletion to finish, or use a different resource. |
 | 409 | `cannot_delete` | Dependent resources still block the deletion. | Resolve the blocker named in the message, then retry. |
@@ -121,9 +124,29 @@ The HTTP status alone does not tell you what to do. A `403` can mean a missing p
 | 500 | `internal_error` | A server-side failure, not a problem with your request. | Retry with exponential backoff. If it persists, email support@agentmail.cc. |
 | 503 | `service_unavailable` | A downstream dependency is temporarily unavailable. | Retry after a short delay with exponential backoff. |
 
+The [calendar API](/calendar/overview#limits-and-retries) adds these codes:
+
+| Status | `code` | What happened | What to do |
+| --- | --- | --- | --- |
+| 428 | `precondition_required` | The request needs an `If-Match` header and has none. Public calendar endpoints accept requests without it. | Read the resource, copy its `etag` into `If-Match`, then retry. |
+| 412 | `precondition_failed` | The resource changed since you read the version in `If-Match`. | Read it again, reapply your change, then retry with the new `etag`. |
+| 409 | `event_starting` | The event or date is starting right now, so its schedule can't change for a few seconds. | Retry shortly. |
+| 409 | `event_already_started` | The event or date has started, so its start is fixed. Once it has ended, only its title, description, location, metadata and attendees can change. | Send the unchanged start with a new end, or change only the status. Apply a wider change from a later date. |
+| 409 | `event_in_progress` | A recurring event with edited dates can't become a one-off event. A date first edited with one `mode` can't be changed with the other. | Create a replacement event, or repeat the change with the date's original `mode`. |
+| 409 | `future_edit_start_move_not_supported` | A `mode=future` change tried to move `start`. | Use `mode=single` to move one date, or update the series to move every date. |
+| 409 | `recurrence_density_limit` | The rule produces more than 730 dates in some 90-day window. | Increase `INTERVAL`, add `COUNT` or `UNTIL`, remove extra dates, or use a lower `FREQ`. |
+| 409 | `materialization_failed` | AgentMail couldn't find the rule's first date. | Add `COUNT` or `UNTIL`, or simplify the rule. |
+| 409 | `page_token_stale` | The recurring event changed while you were paging through its dates. | Restart the list without `page_token`. |
+| 409 | `calendar_response_invalid` | Your inbox can send invitations or cancellations only for events it organizes. It can respond only to invitations it received. | Check who organizes the event. |
+| 409 | `calendar_inbox_required` | Sending invitations or cancellations needs the inbox the calendar belongs to. This isn't expected in normal use. | Email support@agentmail.cc. To apply the change without emailing attendees, retry with `send_invites` set to `false`. |
+| 410 | `event_expired` | The date ended more than 30 days ago, or was removed from its series. | You can no longer read or change it. |
+| 413 | `payload_too_large` | The request body is over 128 KB for an event, or 8 KB for calendar settings. | Shorten the description or metadata, then retry. |
+
+If creating an event returns `race_condition`, check `event_count` on the calendar. At the event limit, retrying can't help.
+
 If a send fails with `message_rejected`, no email went out. Check the `fix` for possible causes, including these common ones.
 
-- A recipient is on a send block list. The `fix` names the stored entry (which can be a whole domain) and the exact delete path at the scope where it lives. Deleting an entry at a broader scope than your key, like an organization-level block hit by an inbox-scoped key, needs a key at that scope. Entries added automatically from bounces, complaints, and unsubscribes are read-only, so email support@agentmail.cc to have one reviewed.
+- A recipient is on a send block list. The `fix` names the stored entry (which can be a whole domain) and the exact delete path at the scope where it lives. Deleting an entry at a broader scope than your key, like an organization-level block hit by an inbox-scoped key, needs a key at that scope. Entries added automatically from bounces, complaints, and unsubscribes are read-only. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email support@agentmail.cc.
 - An active send allow list does not include the recipient. Add the recipient to the allow list. An unverified agent can only email its attached human. If no human is attached, it can’t send. See [agent sign-up limits](/advanced/plans-and-usage#start-on-the-free-plan).
 - An attachment URL could not be fetched. Use a URL that returns a final `2xx` without custom headers or cookies, or send the attachment inline as base64.
 
@@ -133,7 +156,7 @@ A few `403` and `404` behaviors are deliberate and worth knowing before you debu
 
 - A scoped key receives `404 not_found` for a real resource outside its organization, pod, or inbox scope. That case is intentionally indistinguishable from a resource that does not exist. List the resource type with the same key, or retry with a broader-scoped key, before treating the identifier as wrong.
 - A `404` whose message is `Route not found` means no route matches the path and HTTP method (usually, it is a typo like `/inbox` instead of `/inboxes`, or the wrong method). Check the path and method against the reference for that operation.
-- An empty path parameter, like a blank `inbox_id` in the URL, can surface as a `403` instead of a `400`. Check that every path parameter is filled in.
+- An empty path parameter, like a blank `inbox_id` in the URL, matches no route and returns `404 not_found`. Check that every path parameter is filled in.
 
 ### Catch errors in the SDKs
 
@@ -240,11 +263,12 @@ When you log a failure, record what decides the recovery: the route, the HTTP st
 
 ### Make creates safe to retry with client_id
 
-If a create times out, you may not know whether the resource exists. For operations that accept `client_id`, such as creating inboxes, pods, HTTP webhooks and drafts, generate one identifier for the resource and save it before the first request.
+If a create times out, you may not know whether the resource exists. For operations that accept `client_id`, such as creating inboxes, domains, pods, HTTP webhooks and drafts, generate one identifier for the resource and save it before the first request.
 
 - The first request with a `client_id` creates the resource and stores your identifier against it.
 - While the resource exists, repeating the create with that `client_id` returns the existing resource. Use an update to change its fields.
 - Two simultaneous first requests with the same `client_id` can leave one with a `409 race_condition`. Retry it and you get the original resource back.
+- Bearer API keys are different. Repeating the create with the same `client_id` returns `409 idempotency_conflict`, because AgentMail shows the secret only once. Registering the same public key again returns the existing key.
 
 For a [polling webhook](/api-reference/webhooks/polling/create), repeating the create on the same route with the same `client_id` keeps the subscription but issues a new token. The old token stops working immediately. Save the new token securely and update the consumer that reads the events.
 
@@ -405,6 +429,7 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - Error body fields: `code` is a stable snake_case identifier of the cause, `name` and `message` keep long-standing human wording, `fix` is the concrete next action (omitted when no generic remedy applies), `docs` links to the code's reference entry at `https://docs.agentmail.to/errors`.
 - Extra fields by case: `errors` array on validation failures (each entry names the invalid field in `path` and explains it in `message`), `suggestions` on name collisions (up to 3 currently available alternatives), `resource` plus `limit` when known plus `upgrade_url` on plan caps, `suspended_reason` on suspensions.
 - For a bare `401` or `403`, check the Bearer header, key completeness, expiry, revocation and region. Never log the key. In CLI JSON output, read `error.details.code` when present.
+- A `413` that only says `Request Entity Too Large` has no `code`. The request is over 6 MB, counting the message body, metadata and inline attachments. Send larger files through an attachment's `url`. Keep those to about 30 MB in total per message.
 - For `account_suspended`, receiving and reading still work. Sending and inbox creation are blocked. Check `suspended_at` and `suspended_reason` on `GET /v0/organizations` with an organization key. See [suspension review](/extras/account-lifecycle#request-a-suspension-review).
 - API keys start with `am_` and are shown once.
 
@@ -414,7 +439,7 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - Pace API requests across the organization. A `429` from a daily or monthly send quota only resets with its window.
 - Do not automatically retry `400`, `401`, ordinary `403`, `404`, or `422`. Resending the same request reproduces the same error.
 - [Polling webhooks](/api-reference/webhooks/polling/create) require `client_id`. Repeating the create on the same route with the same ID returns the existing subscription with a new token. The previous token stops working immediately. Store the replacement securely and use it for subsequent reads.
-- Inbox, pod, HTTP webhook and draft creates accept `client_id`. Check the request schema before using it elsewhere. Domain creation doesn't take it.
+- Inbox, domain, pod, HTTP webhook and draft creates accept `client_id`. Check the request schema before using it elsewhere. Bearer API key creates accept it too, but repeating one returns `409` `idempotency_conflict` and creates no key. Registering the same public key again returns the existing key.
 - Two simultaneous first creates with the same `client_id` can leave one with `409` `race_condition`. Retrying it returns the original resource.
 - `client_id` and `Idempotency-Key` values are 1 to 256 characters from `A-Z a-z 0-9 - . _ ~`. `@` is not allowed, so replace it when deriving from an email address (`user_at_example.com`). A disallowed character in `client_id` fails as `400` `validation_error` before anything is created.
 - Do not reuse one `client_id` across different resources, like an inbox and a webhook.
@@ -432,7 +457,7 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - `message_rejected` means no email went out. Possible causes include an unverified agent with no attached human or a recipient other than that human, a recipient on a send block list (the `fix` names the stored entry, which can be a whole domain, and its exact delete path), an active send allow list that does not include the recipient, or an attachment URL that could not be fetched (use a URL that returns a final `2xx` without custom headers or cookies, or send the attachment inline as base64).
 - A scoped key receives `404` `not_found` for a real resource outside its organization, pod, or inbox scope, intentionally indistinguishable from a resource that does not exist. List the resource type with the same key, or retry with a broader-scoped key, before treating the identifier as wrong.
 - A `404` whose message is `Route not found` means no route matches the path and HTTP method. Check the path and method against the reference for that operation.
-- An empty path parameter, like a blank `inbox_id` in the URL, can surface as `403` instead of `400`.
+- An empty path parameter, like a blank `inbox_id` in the URL, matches no route and returns `404` `not_found`.
 - When logging a failure, record the route, HTTP status, `code`, `fix` when present, the resource ids from the path, your own `client_id`, the retry attempt, and the honored `Retry-After`. Never log API keys, `Authorization` headers, or email content such as bodies, attachments, previews, and recipients.
 - Keep a record of the send in your application. A deleted draft's `client_id` isn't a permanent record of delivery.
 
@@ -443,7 +468,7 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 ## Not supported
 
 - A key cannot grant a permission it lacks. When the gate is the key's scope or the organization's state, like pending agent verification, a new key at the same scope cannot help.
-- Block list entries added automatically from bounces, complaints, and unsubscribes are read-only. Email support@agentmail.cc to have one reviewed. Deleting an entry stored at a broader scope than your key, like an organization-level block hit by an inbox-scoped key, needs a key at that scope.
+- Block list entries added automatically from bounces, complaints, and unsubscribes are read-only. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email support@agentmail.cc. Deleting an entry stored at a broader scope than your key, like an organization-level block hit by an inbox-scoped key, needs a key at that scope.
 
 ## Good to know
 
@@ -466,7 +491,7 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `missing_permission` | 403 | The key lacks a permission this operation needs. | The `fix` names the missing permission and how to get a key that holds it. |
 | `permission_escalation` | 403 | An API key create or update asked for a permission the calling key does not hold. | Remove the extra permissions, or use a key that already holds them. |
 | `unrestricted_key_required` | 403 | Creating or reconfiguring an unrestricted key needs an unrestricted credential. | Retry with a dashboard session or an unrestricted key. |
-| `forbidden` | 403 | The key's scope may not cover this action, or the operation may be unavailable in this region. | Check scope and regional availability. |
+| `forbidden` | 403 | The key's scope may not cover this action, or the operation may be unavailable in this region. Changing [smart labels](/core/smart-labels) also needs Labs and a verified organization. A wrong [auto-forwarding](/core/auto-forwarding) code returns it too. | Check scope, regional availability and Labs. For a wrong code, correct it while attempts remain, or request a new one. |
 | `already_exists` | 403 | A resource with these details already exists in your organization. | Fetch or update the existing resource. On username collisions, `suggestions` lists available alternatives. |
 | `resource_taken` | 403 | The requested value, like an inbox username, belongs to another organization. | Pick a different value. `suggestions` lists up to 3 available ones. |
 | `limit_exceeded` | 403 | A resource limit was reached. This check runs before the name-collision check, so at a cap a duplicate username returns this code, not `already_exists`. | Remove a resource, or raise the cap as the `fix` directs. |
@@ -476,9 +501,10 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `inbox_suspended` or `pod_suspended` | 403 | Sending is suspended for this inbox or pod. | Check `suspended_reason` and contact support@agentmail.cc. |
 | `account_suspended` | 403 | The account is suspended. `suspended_reason` names the cause. On a send, `name` and `message` still read like a rejected message, so branch on the code. | Email support@agentmail.cc. Retrying keeps failing until the suspension is resolved. |
 | `validation_error` | 400 | One or more request fields failed validation. | Correct the fields named in `errors[]` and resend. |
-| `query_range_too_wide` | 400 | A metrics query asked for too wide a time range. | Narrow the range, or increase the period or bucket size. |
+| `query_range_too_wide` | 400 | A metrics query asked for too wide a time range. Calendar lists return it too, for a window over 366 days or one with too many dates of a recurring event. | Narrow the range. For metrics, you can also increase the period or bucket size. |
 | `not_found` | 404 | No resource with this identifier is visible to your key. | Check the id, your key's scope, and your label-read permissions. |
 | `conflict` | 409 | The request clashes with another request under the same `Idempotency-Key`. | Wait for an in-flight send. For a mismatch, restore the original request. Give a new message a new key. |
+| `idempotency_conflict` | 409 | A create reused a `client_id`, either for a different event or for a bearer API key. Or a calendar delete reused another delete's `Idempotency-Key`. | To retry an event request, repeat it unchanged. Otherwise choose a new `client_id` or key. Creating a bearer key always needs a new `client_id`. |
 | `race_condition` | 409 | A concurrent modification collided with yours. | Re-fetch the resource for its latest state, then retry. |
 | `resource_deleting` | 409 | The resource is being deleted and cannot be used. | Wait for the deletion to finish, or use a different resource. |
 | `cannot_delete` | 409 | Dependent resources still block the deletion. | Resolve the blocker named in the message, then retry. |
@@ -486,6 +512,26 @@ More on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `rate_limit_exceeded` | 429 | Requests came too fast, or a usage quota ran out. | Honor the `Retry-After` header, then retry with exponential backoff. A daily or monthly quota only resets with its window. |
 | `internal_error` | 500 | A server-side failure, not a problem with your request. | Retry with exponential backoff. If it persists, email support@agentmail.cc. |
 | `service_unavailable` | 503 | A downstream dependency is temporarily unavailable. | Retry after a short delay with exponential backoff. |
+
+The [calendar API](/calendar/overview#limits-and-retries) adds these codes:
+
+| `code` | Status | Cause | Fix |
+| --- | --- | --- | --- |
+| `precondition_required` | 428 | The request needs an `If-Match` header and has none. Public calendar endpoints accept requests without it. | Read the resource, copy its `etag` into `If-Match`, then retry. |
+| `precondition_failed` | 412 | The resource changed since you read the version in `If-Match`. | Read it again, reapply your change, then retry with the new `etag`. |
+| `event_starting` | 409 | The event or date is starting right now, so its schedule can't change for a few seconds. | Retry shortly. |
+| `event_already_started` | 409 | The event or date has started, so its start is fixed. Once it has ended, only its title, description, location, metadata and attendees can change. | Send the unchanged start with a new end, or change only the status. Apply a wider change from a later date. |
+| `event_in_progress` | 409 | A recurring event with edited dates can't become a one-off event. A date first edited with one `mode` can't be changed with the other. | Create a replacement event, or repeat the change with the date's original `mode`. |
+| `future_edit_start_move_not_supported` | 409 | A `mode=future` change tried to move `start`. | Use `mode=single` to move one date, or update the series to move every date. |
+| `recurrence_density_limit` | 409 | The rule produces more than 730 dates in some 90-day window. | Increase `INTERVAL`, add `COUNT` or `UNTIL`, remove extra dates, or use a lower `FREQ`. |
+| `materialization_failed` | 409 | AgentMail couldn't find the rule's first date. | Add `COUNT` or `UNTIL`, or simplify the rule. |
+| `page_token_stale` | 409 | The recurring event changed while you were paging through its dates. | Restart the list without `page_token`. |
+| `calendar_response_invalid` | 409 | Your inbox can send invitations or cancellations only for events it organizes. It can respond only to invitations it received. | Check who organizes the event. |
+| `calendar_inbox_required` | 409 | Sending invitations or cancellations needs the inbox the calendar belongs to. This isn't expected in normal use. | Email support@agentmail.cc. To apply the change without emailing attendees, retry with `send_invites` set to `false`. |
+| `event_expired` | 410 | The date ended more than 30 days ago, or was removed from its series. | You can no longer read or change it. |
+| `payload_too_large` | 413 | The request body is over 128 KB for an event, or 8 KB for calendar settings. | Shorten the description or metadata, then retry. |
+
+If creating an event returns `race_condition`, check `event_count` on the calendar. At the event limit, retrying can't help.
 
 ## Verify
 

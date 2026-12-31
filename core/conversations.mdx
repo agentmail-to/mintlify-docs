@@ -28,6 +28,10 @@ curl "https://api.agentmail.to/v0/inboxes/example@agentmail.to/threads" \
 ```
 
 ```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
 const threads = await client.inboxes.threads.list("example@agentmail.to");
 for (const thread of threads.threads) {
   console.log(thread.threadId, thread.subject, thread.messageCount);
@@ -35,6 +39,10 @@ for (const thread of threads.threads) {
 ```
 
 ```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
 threads = client.inboxes.threads.list(inbox_id="example@agentmail.to")
 for thread in threads.threads:
     print(thread.thread_id, thread.subject, thread.message_count)

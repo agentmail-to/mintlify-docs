@@ -58,6 +58,10 @@ Each entry is a summary: who sent it, who got it, the subject, its labels, and a
 ```
 
 ```typescript TypeScript
+import { AgentMailClient } from "agentmail";
+
+const client = new AgentMailClient();
+
 let pageToken: string | undefined;
 do {
   const page = await client.inboxes.messages.list("example@agentmail.to", { pageToken });
@@ -69,6 +73,10 @@ do {
 ```
 
 ```python Python
+from agentmail import AgentMail
+
+client = AgentMail()
+
 page_token = None
 while True:
     page = client.inboxes.messages.list(inbox_id="example@agentmail.to", page_token=page_token)
@@ -504,7 +512,7 @@ The SDKs and CLI URL-encode `message_id` automatically. Full reference: [/integr
 - Direction labels: `received` marks incoming mail, `sent` went out from the inbox. Every received message starts with `unread`.
 - Hidden labels and their include flags: `spam` (`include_spam`), `blocked` (`include_blocked`), `unauthenticated` (`include_unauthenticated`), `trash` (`include_trash`).
 - `spam` means the message failed spam screening on arrival. `blocked` means the sender is barred by inbound rules. `unauthenticated` means the sender could not be verified (usually no SPF, DKIM, or DMARC). `trash` is added by the update call.
-- Messages carrying a virus are rejected before storage. The same applies to an enforcing DMARC failure (`quarantine` or `reject`) unless trusted ARC results establish that the original sender passed.
+- Messages carrying a virus are dropped before storage. The same applies to an enforcing DMARC failure (`quarantine` or `reject`) unless trusted ARC results establish that the original sender passed.
 - On an enforcing DMARC failure, an ARC chain sealed by google.com, microsoft.com, outlook.com, or icloud.com substitutes the original sender's authentication results, so mail auto-forwarded from Gmail or Outlook can still pass.
 - Mail that fails authentication under a permissive policy, or arrives with no authentication, is delivered with the `unauthenticated` label.
 - Include flags require `message_read` and the matching `label_spam_read`, `label_blocked_read`, `label_unauthenticated_read` or `label_trash_read` permission. Combine `labels=trash` with `include_trash=true` for trash alone. Search excludes hidden mail.
