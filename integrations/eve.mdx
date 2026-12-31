@@ -45,7 +45,7 @@ export default defineMcpClientConnection({
 });
 ```
 
-eve connects to AgentMail's hosted MCP server and discovers its tools. The model finds them through eve's built-in `connection_search` tool and calls them by qualified name, such as `agentmail__send_message`. Write the `description` for the model, not for yourself: it is the main signal `connection_search` uses to pick this connection for email work.
+eve connects to AgentMail's hosted MCP server and discovers its tools. The model finds them with eve's built-in `eve__search` tool and calls them with `eve__tool`. eve shows each call by its qualified name, such as `agentmail__send_message`. Write the `description` for the model, not for yourself: it is the main signal the model uses to pick this connection for email work.
 
 The URL and the key stay out of the model's context. eve itself sends the `x-api-key` header on every request, so keep the key in the environment rather than in the URL. The hosted server's full catalog and the other ways to connect to it are on [MCP and Skills](/integrations/mcp-and-skills).
 
@@ -70,7 +70,7 @@ Omit the username to let AgentMail generate an address. Named usernames are firs
 <Accordion title="Troubleshooting">
 
 - **`403` when the name is taken.** `agentmail__create_inbox` fails with a `403` that includes up to three available alternatives in `suggestions`, and the error returns to the model as the tool result, so the agent can pick one and retry on its own.
-- **`Inbox limit exceeded` at your plan's inbox limit.** The call fails with this error instead, before any name check.
+- **`Inbox limit exceeded` at your plan's inbox limit.** The call fails with this error when the name is free. A taken name still returns the error above.
 
 </Accordion>
 
@@ -112,13 +112,13 @@ A gated call pauses the session on an approval prompt. Approve and the run resum
 
 <img src="/images/integrations/eve-approval.png" alt="eve dev session paused on an approval prompt for the agentmail__list_inboxes tool call" />
 
-An `approval` policy covers every tool the connection serves. To shrink what the model can discover in the first place, set `tools: { allow: [...] }` on the connection with the tool names you allow, or write your own typed tools in `agent/tools/` with the [AgentMail SDKs](/integrations/sdks-and-cli).
+`once()` and `always()` cover every tool the connection serves. To gate only some tools, pass your own function instead, such as `approval: ({ toolName }) => toolName.endsWith("__send_message") ? "user-approval" : "not-applicable"`. To shrink what the model can discover in the first place, set `tools: { allow: [...] }` on the connection with the tool names you allow, or write your own typed tools in `agent/tools/` with the [AgentMail SDKs](/integrations/sdks-and-cli).
 
 <Accordion title="Troubleshooting">
 
 - **Running eve on Node.js 23 or older.** Every eve command stops with `eve requires Node.js >=24`. Upgrade Node, then retry.
-- **Missing `AGENTMAIL_API_KEY`.** eve validates the connection at startup, so `npm run dev` and `eve build` exit with `The "headers.x-api-key" value must be a string, Promise, or function`. That error means the header value is empty (usually, the variable is not set in the environment eve runs in). A shell `export` covers local runs. A deployed agent needs the key in the project's environment settings.
-- **Missing model credential.** The dev session opens with a `model provider not linked` setup warning. Set `AI_GATEWAY_API_KEY`, link a Vercel project, or configure a direct provider.
+- **Missing `AGENTMAIL_API_KEY`.** eve validates the connection at startup, so `npm run dev` and `eve build` report `The "headers.x-api-key" value must be a string, Promise, or function`. That error means the header value is empty (usually, the variable is not set in the environment eve runs in). A shell `export` covers local runs. A deployed agent needs the key in the project's environment settings.
+- **Missing model credential.** The dev session opens a list of model providers to connect. Pick one, or set `AI_GATEWAY_API_KEY` before you start.
 
 </Accordion>
 
@@ -151,7 +151,7 @@ npx eve@1.11.0 init my-agent
 cd my-agent
 ```
 
-Create `agent/connections/agentmail.ts`. The filename registers the connection as `agentmail`. Write the `description` for the model, because `connection_search` uses it to pick this connection for email work.
+Create `agent/connections/agentmail.ts`. The filename registers the connection as `agentmail`. Write the `description` for the model, because the model uses it to pick this connection for email work.
 
 ```typescript
 import { defineMcpClientConnection } from "eve/connections";
@@ -179,9 +179,10 @@ Create an inbox for yourself, then send an email from it to you@example.com intr
 The integration surface is eve's connection and approval API, not an AgentMail package.
 
 - Register the MCP connection: `defineMcpClientConnection({ url, description, headers })` from `eve/connections`, default-exported from a file in `agent/connections/`
-- Gate tools behind a person: `approval: once()` or `approval: always()` on the connection, helpers imported from `eve/tools/approval`
+- Gate tools behind a person: `approval: once()` or `approval: always()` on the connection, helpers imported from `eve/tools/approval`. Both cover every tool the connection serves
+- Gate only some tools: pass your own function, such as `approval: ({ toolName }) => toolName.endsWith("__send_message") ? "user-approval" : "not-applicable"`
 - Shrink what the model can discover: `tools: { allow: [...] }` on the connection with the tool names you allow
-- The model finds the connection through eve's built-in `connection_search` tool and calls tools by qualified name, such as `agentmail__send_message`
+- The model finds tools with eve's built-in `eve__search` and calls them with `eve__tool`. eve shows each call by its qualified name, such as `agentmail__send_message`
 - For a hand-picked typed surface instead, write your own tools in `agent/tools/` over the AgentMail SDKs
 
 AgentMail SDK installs: `/integrations/sdks-and-cli`.
@@ -194,7 +195,7 @@ AgentMail SDK installs: `/integrations/sdks-and-cli`.
 - Connection file path: `agent/connections/agentmail.ts`. The filename becomes the connection's name.
 - Tool names carry the connection name as an `agentmail__` prefix: `agentmail__create_inbox`, `agentmail__send_message`, `agentmail__list_threads`, `agentmail__get_thread`, `agentmail__reply_to_message`.
 - The connection URL and the API key stay out of the model's context.
-- eve validates the connection at startup, so `npm run dev` and `eve build` fail fast on an empty header value.
+- eve validates the connection at startup, so `npm run dev` and `eve build` report an error for an empty header value.
 - `once()` asks the first time each tool runs in a session, then allows it for the rest of the session. `always()` asks before every call.
 - A gated call pauses the session on an approval prompt. Approve and the run resumes from that exact step. Deny and eve skips the tool and tells the model why.
 - Omit the username to let AgentMail generate an address. Named usernames are first come, first served. Your plan's inbox limit still applies.
@@ -208,12 +209,11 @@ AgentMail SDK installs: `/integrations/sdks-and-cli`.
 ## Not supported
 
 - The connection does not push inbound email to the agent. The agent checks mail only when prompted. To act the moment an email arrives, deliver inbound events to an endpoint you control with webhooks.
-- An `approval` policy cannot target a subset of tools. It covers every tool the connection serves. Narrow the surface with `tools: { allow: [...] }` or custom typed tools instead.
 
 ## Good to know
 
 - Keep the API key in the environment and pass it as a header, not in the connection URL. eve sends the `x-api-key` header on every request.
-- At the plan's inbox limit, `agentmail__create_inbox` fails before any name check.
+- At the plan's inbox limit, `agentmail__create_inbox` fails even with a free name. The name is checked first, so a taken name returns its own error.
 
 ## Errors
 
@@ -221,7 +221,7 @@ AgentMail SDK installs: `/integrations/sdks-and-cli`.
 | --- | --- | --- | --- |
 | `eve requires Node.js >=24` | none, every eve command | Node.js 23 or older | Upgrade Node, then retry |
 | `The "headers.x-api-key" value must be a string, Promise, or function` | none, at startup validation | The header value is empty, usually `AGENTMAIL_API_KEY` unset in the environment eve runs in | `export` it for local runs, or set it in the deployed project's environment settings |
-| `model provider not linked` | none, dev session setup warning | No model credential | Set `AI_GATEWAY_API_KEY`, link a Vercel project, or configure a direct provider |
+| Dev session opens a list of model providers | none, at dev session start | No model credential | Pick a provider in the list, or set `AI_GATEWAY_API_KEY` before you start |
 | 403 on `agentmail__create_inbox` with `suggestions` | 403 | Requested username is taken | The agent retries with a suggested name, or prompt without a username |
 | `Inbox limit exceeded` | 403 | Plan at its inbox limit | Raise the plan's inbox limit |
 

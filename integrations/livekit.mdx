@@ -16,14 +16,16 @@ Email your agent mid-call and it can pause what it's saying to read the message 
 You need three things:
 
 - An AgentMail API key. Generate one from the [AgentMail Console](https://console.agentmail.to/dashboard/api-keys), or follow the [Quickstart](/quickstart) if this is your first AgentMail project.
-- A working voice agent from the [LiveKit Voice AI quickstart](https://docs.livekit.io/agents/start/voice-ai/). This page modifies its `agent.py`.
+- A working voice agent from the [LiveKit Voice AI quickstart](https://docs.livekit.io/agents/start/voice-ai/). This page modifies its `agent.py`, which the starter project keeps in `src/`.
 - Python 3.11 or newer.
 
-Install the AgentMail packages into the same environment as your LiveKit project:
+The quickstart creates a `uv` project that allows Python 3.10, and the AgentMail toolkit needs 3.11. In `pyproject.toml`, set `requires-python` to `">=3.11, <3.15"`. Then install the AgentMail packages from the project folder:
 
 ```bash
-pip install agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2
+uv add agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2
 ```
+
+If your project doesn't use `uv`, run `pip install` with the same packages in its environment.
 
 Set your API key and pick a username for your agent's inbox:
 
@@ -94,7 +96,7 @@ A third `403` has nothing to do with the username:
 
 ## 2. Give the agent email tools
 
-Replace the quickstart's `Assistant` class with an `EmailAssistant`. It creates the inbox from the previous step, tells the model the address is its own, and passes in email tools from the AgentMail toolkit. `Agent` is already imported in your quickstart file.
+Replace the quickstart's `Assistant` class with an `EmailAssistant`. It creates the inbox from the previous step, tells the model the address is its own, and passes in email tools from the AgentMail toolkit. `Agent` is already imported in your quickstart file. If your `Assistant` passes `llm=` to `super().__init__`, copy that line into `EmailAssistant`. Without a model, the agent can't answer.
 
 ```python
 class EmailAssistant(Agent):
@@ -137,7 +139,7 @@ The instructions carry two values from the create response: the inbox's `email`,
 | `reply_to_message` | Answer a message in its existing thread |
 | `forward_message` | Pass a message along to another address |
 | `list_threads` | Browse the inbox's conversations |
-| `get_thread` | Read every message in one conversation |
+| `get_thread` | Read the messages in one conversation |
 | `get_attachment` | Fetch a file that arrived with a message |
 | `update_message` | Change a message's labels, such as marking it read |
 | `list_inboxes` | See every inbox your API key can use |
@@ -161,10 +163,10 @@ await session.start(
 )
 ```
 
-Run the agent in your terminal:
+Run the agent in your terminal, from the project folder:
 
 ```bash
-python agent.py console
+lk agent console
 ```
 
 Ask it out loud to send a short message to your personal address. Check that account for mail from `<username>@agentmail.to`.
@@ -213,9 +215,9 @@ How the pieces fit together:
 
 - LiveKit calls `on_enter` when your agent enters the session and `on_exit` when it leaves, so the connection lives exactly as long as the conversation.
 - The subscribe frame filters to `message.received`, so the loop wakes only for inbound mail.
-- The event carries the full message, body included. `session.interrupt()` stops whatever the agent is saying, and `generate_reply` feeds the email in as input, so the agent reads it in its own voice.
+- The event includes the message body unless the event would be larger than 30 KiB. For a larger email, the agent can read the body with `get_thread`. `session.interrupt()` stops whatever the agent is saying, and `generate_reply` feeds the email in as input, so the agent reads it in its own voice.
 
-Run `python agent.py console` again. Mid-conversation, send an email from your regular account to your agent's address. When the agent receives the event, listen for it to pause and read the message aloud. Ask it to reply, then check the same thread in your regular account.
+Run `lk agent console` again. Mid-conversation, send an email from your regular account to your agent's address. When the agent receives the event, listen for it to pause and read the message aloud. Ask it to reply, then check the same thread in your regular account.
 
 Events are delivered only while the connection is open. For reconnecting after a drop and the other events you can subscribe to, see [WebSockets](/advanced/websockets).
 
@@ -249,15 +251,15 @@ Extend the `agent.py` from LiveKit's Voice AI quickstart so the voice agent owns
 
 ## Do this
 
-Install the AgentMail packages into the LiveKit project's environment and set both variables. They can also go in the `.env.local` file the quickstart project loads.
+The quickstart creates a `uv` project that allows Python 3.10, and `agentmail-toolkit` needs 3.11. First set `requires-python` to `">=3.11, <3.15"` in `pyproject.toml`. Then install the packages from the project folder and set both variables. They can also go in the `.env.local` file the quickstart project loads.
 
 ```bash
-pip install agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2
+uv add agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2
 export AGENTMAIL_API_KEY="<API_KEY>"
 export AGENTMAIL_USERNAME="<username for your agent's inbox>"
 ```
 
-In `agent.py`, replace the quickstart's `Assistant` class. `Agent` is already imported there.
+In `agent.py` (`src/agent.py` in the starter project), replace the quickstart's `Assistant` class. `Agent` is already imported there. If `Assistant` passes `llm=` to `super().__init__`, copy that line into `EmailAssistant`. Without a model, the agent can't answer.
 
 ```python
 import os
@@ -315,15 +317,15 @@ class EmailAssistant(Agent):
             self.ws_task.cancel()
 ```
 
-In the function that starts the session, replace `Assistant()` with `EmailAssistant()` in the `session.start` call, keeping every other option the file already passes. Then run in the terminal:
+In the function that starts the session, replace `Assistant()` with `EmailAssistant()` in the `session.start` call, keeping every other option the file already passes. Then run in the terminal, from the project folder:
 
 ```bash
-python agent.py console
+lk agent console
 ```
 
 ## SDK
 
-Install: `pip install agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2`.
+Install in a `uv` project: `uv add agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2`. In other projects, run `pip install` with the same packages.
 
 - Toolkit adapter: `AgentMailToolkit` from `agentmail_toolkit.livekit`. `AgentMailToolkit(client=client).get_tools([...])` returns LiveKit tools by name, and calling it with no argument returns all of them.
 - Sync client: `AgentMail()`. Idempotent inbox create: `client.inboxes.create(request=CreateInboxRequest(username=..., client_id=...))`.
@@ -340,7 +342,7 @@ Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 - The create response carries `email`, the address the agent announces, and `inbox_id`, which the model passes to every email tool.
 - Toolkit built-ins: while a tool call runs, the agent speaks a short update, and when a call fails, the API's error message goes back to the model as the tool result.
 - The WebSocket subscribe frame filters by `inbox_ids` and `event_types`, so the loop wakes only for `message.received`.
-- The `message.received` event carries the full message, body included.
+- The `message.received` event includes the message body unless the event would be larger than 30 KiB. For a larger email, the agent can read the body with `get_thread`.
 - LiveKit calls `on_enter` when the agent enters the session and `on_exit` when it leaves, so the WebSocket lives exactly as long as the conversation.
 - WebSocket events are delivered only while the connection is open.
 - Usernames are claimed once, for everyone on AgentMail. Username errors carry up to three available variants in `suggestions`.
@@ -369,7 +371,7 @@ Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 
 ## Verify
 
-Run `python agent.py console`. Listen for the agent to announce its address. Email that address from a separate account and check whether the agent reads the message aloud during the call.
+Run `lk agent console`. Listen for the agent to announce its address. Email that address from a separate account and check whether the agent reads the message aloud during the call.
 
 ## Related
 

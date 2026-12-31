@@ -84,7 +84,7 @@ The prompt above names no username, so AgentMail generates an available one.
 
 <Accordion title="Troubleshooting">
 - **`403` with `resource_taken` or `already_exists` on the create.** Your prompt asked for a specific username that is unavailable: `resource_taken` means it is owned by a different organization than yours, `already_exists` means it is already owned by your own organization. Both responses list up to three available variants of the name in `suggestions`. Prompt again with a different username, or leave the username out.
-- **`403` with `limit_exceeded`.** Creating an inbox past your plan's inbox limit fails this way, whatever the username.
+- **`403` with `limit_exceeded`.** Creating an inbox past your plan's inbox limit fails this way, even when the username is free.
 - **The run ends on a failed tool call.** Whatever the cause, `Runner.run_sync` raises `UserError` with the API's error message:
 
   ```text
