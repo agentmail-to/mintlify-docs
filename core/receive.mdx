@@ -96,7 +96,7 @@ while True:
 | `labels` | string[] | Only messages that carry every label you list, for example `unread`. |
 | `before`, `after` | RFC 3339 timestamp | Bound the results by time, like `2026-08-24T00:00:00Z`. |
 | `ascending` | boolean | Oldest first instead of newest first. |
-| `from`, `to`, `subject` | string[] | Match the start of any word in the sender, any recipient (`to`, `cc`, or `bcc`), or the subject. `acme` finds `jane@acme.com`, and `cme` doesn’t. Every word you pass needs at least two characters. Repeatable, and every value must match. |
+| `from`, `to`, `subject` | string[] | Match the start of any word in the sender, any recipient (`to`, `cc`, or `bcc`), or the subject. `acme` finds `jane@acme.com`, and `cme` doesn’t. Every word you pass needs 2 to 24 characters. Repeatable, and every value must match. |
 | `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash` | boolean | Also return messages those labels normally hide. See [Choose which messages you list](#choose-which-messages-you-list). |
 
 For example, `subject=metrics` finds "Weekly metrics report".
@@ -499,7 +499,7 @@ The SDKs and CLI URL-encode `message_id` automatically. Full reference: [/integr
 - Search returns highlights. `POST /v0/inboxes/{inbox_id}/messages/batch-get` takes up to 500 unique `message_ids` and returns metadata in request order, without bodies. Compare ids when `count` is below `limit`. Missing, cross-inbox and restricted ids are omitted.
 - List parameters: `limit`, `page_token`, `labels`, `before`, `after`, `from`, `to`, `subject`, `include_spam`, `include_blocked`, `include_unauthenticated`, `include_trash`.
 - A listed message must carry every label passed in `labels`. `before` and `after` take full RFC 3339 timestamps like `2026-08-24T00:00:00Z`.
-- The `from`, `to`, and `subject` filters match the start of any word, ignoring case, and every word you pass needs at least two characters: `acme` finds `jane@acme.com`, and `cme` does not. They are repeatable and every value must match. The `to` filter matches recipients in `to`, `cc`, or `bcc`.
+- The `from`, `to`, and `subject` filters match the start of any word, ignoring case, and every word you pass needs 2 to 24 characters: `acme` finds `jane@acme.com`, and `cme` does not. They are repeatable and every value must match. The `to` filter matches recipients in `to`, `cc`, or `bcc`.
 - For example, `subject=metrics` finds "Weekly metrics report".
 - A list response carries `count` (messages in the current page) and, when more remain, `next_page_token`. Pass `next_page_token` as `page_token` to resume.
 - `limit` above 100 fails validation when the request also has a `labels`, `from`, `to`, or `subject` filter.

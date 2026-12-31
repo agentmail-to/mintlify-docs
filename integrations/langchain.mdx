@@ -69,9 +69,9 @@ Each tool wraps one AgentMail operation:
 | `agentmail_list_inboxes` | List the inboxes the agent owns, with each `inbox_id`. |
 | `agentmail_create_inbox` | Create an inbox with a generated username. |
 | `agentmail_list_threads` | List conversations across the agent's inboxes, with a label filter. |
-| `agentmail_get_thread` | Read one conversation, up to its 100 newest messages. |
+| `agentmail_get_thread` | Read one conversation's messages, with each text cut to 4,000 characters. |
 | `agentmail_list_messages` | List one inbox's messages with previews. |
-| `agentmail_get_message` | Read one message's full plain-text body. |
+| `agentmail_get_message` | Read one message, with its text cut to 6,000 characters. |
 | `agentmail_send_message` | Send a new email, with optional attachments. |
 | `agentmail_reply_to_message` | Reply inside the same thread, with optional reply-all. |
 | `agentmail_update_message_labels` | Add or remove labels on a message. |
@@ -373,7 +373,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - A delivery passes `verify_signature` only when signed with the webhook's secret over the exact raw request body.
 - `agentmail_create_inbox` can't set a username or display name in this version of the package. To choose them, create the inbox with the core SDK and give the agent its address.
 - `agentmail_list_threads` and `agentmail_list_messages` can't filter by time in this version of the package. Filter by label instead.
-- `agentmail_get_thread` returns up to the 100 newest messages of a conversation.
+- `agentmail_get_thread` returns a conversation's messages and cuts each text to 4,000 characters. `agentmail_get_message` cuts a message's text to 6,000 characters.
 - A reply-only agent needs three tools: `agentmail_list_threads`, `agentmail_get_thread`, `agentmail_reply_to_message`. Filter `toolkit.get_tools()` by `tool.name` before passing the list to `create_agent`.
 
 <span id="not-supported" />
