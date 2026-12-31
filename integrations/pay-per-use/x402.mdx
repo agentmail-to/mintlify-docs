@@ -24,8 +24,13 @@ Pick this path when your agent already holds a funded wallet. If your applicatio
 
 Use Node.js 18 or later for the EVM example. The Solana example requires Node.js 20.18.0 or later for `@solana/kit`. You also need a wallet private key and USDC on one of the supported networks:
 
-- Base, Polygon, Avalanche C-Chain, or X Layer with an EVM wallet
-- Solana with a Solana wallet
+| Network | Network ID | Wallet |
+| --- | --- | --- |
+| Base | `eip155:8453` | EVM |
+| Polygon | `eip155:137` | EVM |
+| Avalanche C-Chain | `eip155:43114` | EVM |
+| X Layer | `eip155:196` | EVM, with [an extra setting](#pay-on-x-layer) |
+| Solana | `solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp` | Solana |
 
 This walkthrough makes one paid request: creating an inbox costs $2.00 in USDC. Every other call on this page is free.
 
@@ -61,6 +66,8 @@ npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/svm@2.34.0 @solana/kit@8.6
 
 Create an x402 client, register the payment scheme for your chain, and pass it to `AgentMailClient`. The client selects the x402 hosts automatically. Then make a free call to check that everything works: list your inboxes.
 
+The EVM example pays on Base. If your USDC is on another EVM network, register that network's ID instead. Don't register `eip155:*`: it matches every EVM network, so the client pays on the first one that AgentMail quotes, currently Base.
+
 You should get back the list of inboxes this wallet owns. On a first run it is empty.
 
 <CodeGroup>
@@ -74,7 +81,7 @@ import { AgentMailClient } from "agentmail";
 const signer = privateKeyToAccount(process.env.EVM_PRIVATE_KEY as `0x${string}`);
 
 const x402 = new x402Client();
-x402.register("eip155:*", new ExactEvmScheme(signer));
+x402.register("eip155:8453", new ExactEvmScheme(signer)); // Base
 
 const client = new AgentMailClient({ x402 });
 
@@ -114,7 +121,28 @@ console.log(inboxes);
 
 Listing is free, but the response still proves the whole payment loop ran: the host answered with a `402 Payment Required` challenge quoting a zero-amount payment, and the client signed it and retried. That signature is how AgentMail knows which wallet is calling, which is why the list contains only inboxes your wallet created.
 
+### Pay on X Layer
+
+On X Layer, AgentMail takes bridged USDC, the token at `0x74b7f16337b8972027f6196a17a631ac6de26d22`. It doesn't take the USDC that Circle issues there. The x402 client doesn't recognize the bridged token, so it refuses every request, free ones included, until you allow it. Replace the `x402.register` line in the EVM example with:
+
+```typescript
+x402.register("eip155:196", new ExactEvmScheme(signer));
+x402.setSpendControls({
+  allowedAssets: [
+    {
+      network: "eip155:196",
+      asset: "0x74b7f16337b8972027f6196a17a631ac6de26d22",
+      // Six decimals: 2000000 is $2.00, 10000000 is $10.00.
+      maxAmountPerPayment: "2000000",
+    },
+  ],
+});
+```
+
+Set this cap as a whole number in the token's smallest unit, not as a dollar amount. Without it, the client signs any amount in this token.
+
 <Accordion title="Troubleshooting">
+- **A call fails with `All payment requirements were rejected by spendControls`.** The x402 client refuses the token or the amount. On X Layer, [allow the token and set its cap](#pay-on-x-layer). On the other networks, raise the cap as in [step 2](#2-test-creating-an-inbox-with-a-paid-request).
 - **An unfunded Solana wallet fails with `transaction_simulation_failed`.** On Solana the payment transaction is simulated on chain even when the amount is zero, so the wallet's USDC account must exist before the first call. An EVM wallet can make free calls before it is funded.
 </Accordion>
 
@@ -123,6 +151,8 @@ Listing is free, but the response still proves the whole payment loop ran: the h
 The price is $2.00 in USDC today, and [step 4](#4-check-a-price-before-you-pay) shows how to read the current price of any endpoint before you pay it.
 
 By default the x402 client refuses to sign any payment above $1. Raise its per-payment cap to cover the price, then create the inbox. If your agent will also register a domain, which costs $10.00, set the cap to `"$10"`. Pick your own `username`, or omit it and AgentMail generates one.
+
+On X Layer, leave out the `setSpendControls` line below. It would replace the settings from step 1, which already allow $2.00.
 
 You should get back the new address. That means the wallet paid and the inbox exists.
 
@@ -220,7 +250,7 @@ Free endpoints answer the same way with an `amount` of `"0"`. Probe `GET /v0/inb
 
 <Accordion title="Troubleshooting">
 
-- **Paying from an unfunded wallet.** A `402` error after the client signed the payment means the payment failed verification (usually, the wallet holds no USDC on the selected network, which reads `invalid_exact_evm_insufficient_balance`). Fund the wallet and retry. The request was not processed.
+- **Paying from an unfunded wallet.** A `402` error after the client signed the payment means the payment failed verification (usually, the wallet holds no USDC on the selected network, which reads `invalid_exact_evm_insufficient_balance`). Fund the wallet, or register the network that holds your USDC, and retry. The request was not processed.
 - **Signing with a different wallet than the one that created the inbox.** A request that names an inbox owned by another wallet returns a `403` with the message `This wallet does not own the requested resource.` Ownership follows the wallet, so use the same private key across a workflow.
 - **Overriding the base URL.** With `{ x402 }` the client picks the x402 hosts automatically, so leave `baseUrl` and `environment` unset. The regular `api.agentmail.to` host authenticates with API keys and answers wallet-paid requests with `401` instead of a payment challenge.
 
@@ -263,7 +293,8 @@ import { AgentMailClient } from "agentmail";
 const signer = privateKeyToAccount(process.env.EVM_PRIVATE_KEY as `0x${string}`);
 
 const x402 = new x402Client();
-x402.register("eip155:*", new ExactEvmScheme(signer));
+// Base. Register the ID of the network that holds the wallet's USDC.
+x402.register("eip155:8453", new ExactEvmScheme(signer));
 
 // Selects the x402 hosts automatically. Leave baseUrl and environment unset.
 const client = new AgentMailClient({ x402 });
@@ -309,21 +340,43 @@ npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/evm@2.34.0 viem@2.58.13   
 npm install agentmail@0.5.58 @x402/fetch@2.34.0 @x402/svm@2.34.0 @solana/kit@8.6.0 @scure/base@2.5.1   # Solana
 ```
 
-- Register an EVM signer: `x402.register("eip155:*", new ExactEvmScheme(signer))` with a signer from `privateKeyToAccount` in `viem/accounts`.
+- Register an EVM signer: `x402.register("eip155:8453", new ExactEvmScheme(signer))` with a signer from `privateKeyToAccount` in `viem/accounts`. Use the ID of the network that holds the USDC, not `eip155:*`.
 - Register a Solana signer: `x402.register("solana:*", new ExactSvmScheme(toClientSvmSigner(keypair)))` with a keypair from `createKeyPairSignerFromBytes(base58.decode(...))`.
 - Pay per request: `new AgentMailClient({ x402 })`.
-- Raise the payment cap: `x402.setSpendControls({ maxAmountPerPayment: "$2" })`. Use `"$10"` if the agent will also register a domain.
+- Raise the payment cap: `x402.setSpendControls({ maxAmountPerPayment: "$2" })`. Use `"$10"` if the agent will also register a domain. Each call replaces the earlier settings. On X Layer, use the settings below instead.
 - List inboxes, free: `client.inboxes.list()`.
 - Create an inbox, $2.00: `client.inboxes.create({ username: "wallet-agent" })`.
 - Receive events, free: `client.websockets.connect()`, then `socket.sendSubscribe({ type: "subscribe", inboxIds: [...] })`.
 
 More SDK surface: `/integrations/sdks-and-cli`.
 
+### X Layer
+
+The x402 client refuses every X Layer request, free ones included, until the token AgentMail takes there is allowed. Register and allow it before the first call, in place of the `register` line above. Leave out the `maxAmountPerPayment: "$2"` call, because it would replace these settings.
+
+```typescript
+x402.register("eip155:196", new ExactEvmScheme(signer));
+x402.setSpendControls({
+  allowedAssets: [
+    {
+      network: "eip155:196",
+      asset: "0x74b7f16337b8972027f6196a17a631ac6de26d22",
+      // Six decimals: 2000000 is $2.00, 10000000 is $10.00.
+      maxAmountPerPayment: "2000000",
+    },
+  ],
+});
+```
+
+- The token is bridged USDC. AgentMail doesn't take the USDC that Circle issues on X Layer.
+- The cap is a whole number in the token's smallest unit, not a dollar amount. Without it, the client signs any amount in this token.
+
 ## Facts
 
 - API host `https://x402.api.agentmail.to`, WebSocket host `wss://x402.ws.agentmail.to`. Paths match the regular AgentMail API and start with `/v0`. The API host serves only the endpoints in `https://x402.api.agentmail.to/openapi.json` and returns `404` for the rest.
 - The wallet is the credential. Every request, free ones included, carries a wallet signature, and the signature determines which inboxes the caller sees and owns.
-- Supported networks: Base, Polygon, Avalanche C-Chain, and X Layer with an EVM wallet, Solana with a Solana wallet. All payments are in USDC.
+- Supported networks: Base (`eip155:8453`), Polygon (`eip155:137`), Avalanche C-Chain (`eip155:43114`), and X Layer (`eip155:196`) with an EVM wallet, Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) with a Solana wallet. All payments are in USDC, bridged USDC on X Layer.
+- `eip155:*` matches every EVM network. The client then pays on the first one that AgentMail quotes, currently Base, wherever the wallet's USDC is.
 - Creating an inbox costs $2.00 in USDC and registering a domain costs $10.00. Listing inboxes, WebSocket connections, and unpaid price probes are free.
 - The x402 client refuses to sign any payment above $1 by default. `x402.setSpendControls({ maxAmountPerPayment: "$2" })` must run before a $2.00 inbox create can succeed. A domain needs `"$10"`.
 - A request with no payment attached returns `402` with a base64-encoded JSON `payment-required` header. `accepts` lists one entry per supported network, all quoting the same price.
@@ -352,7 +405,8 @@ More SDK surface: `/integrations/sdks-and-cli`.
 
 | Error | Status | Cause | Fix |
 | --- | --- | --- | --- |
-| `invalid_exact_evm_insufficient_balance` | 402 | Payment failed verification, the wallet holds no USDC on the selected network. The request was not processed. | Fund the wallet, then retry. |
+| `invalid_exact_evm_insufficient_balance` | 402 | Payment failed verification, the wallet holds no USDC on the selected network. The request was not processed. | Fund the wallet, or register the network that holds the USDC, then retry. |
+| `All payment requirements were rejected by spendControls` | - | The x402 client refuses the token or the amount. Nothing was signed. | On X Layer, allow the token and set its cap. On the other networks, raise the cap with `setSpendControls`. |
 | `transaction_simulation_failed` | - | The Solana wallet's USDC account does not exist yet. | Create and fund the wallet's USDC account before the first call. |
 | `resource_taken` | 403 | The `username` is owned by a different organization. | Pick one of the up to 3 names in `suggestions`, or omit `username`. |
 | `already_exists` | 403 | The `username` is already owned by the calling wallet's own organization. | Pick one of the up to 3 names in `suggestions`, or omit `username`. |
