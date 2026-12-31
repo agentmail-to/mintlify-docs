@@ -144,6 +144,15 @@ A bearer key is the secret you send in the `Authorization` header. A key created
 
 If your application [registers a public key](/advanced/agentid/public-key-authentication) to sign requests instead, omitting `permissions` gives it the registering key's permissions.
 
+### Update permissions
+
+[Updating a key](/api-reference/api-keys/update) works differently from creating one:
+
+- If the key has a `permissions` object, leaving a permission out of the update doesn't revoke it. Set it to `false`.
+- If the key has no `permissions` object, it keeps only the permissions you set to `true`. List every one it still needs.
+
+In both cases, send `app_connect: false` if the key shouldn't connect apps.
+
 ## Agent verification
 
 For an organization created through [agent signup](/agent-onboarding), verify the owner before creating keys, storing credentials, changing list entries or pods, connecting apps or reading blocked mail. A new key doesn't bypass verification. Inspect the error's `code` and `fix` before changing permissions.

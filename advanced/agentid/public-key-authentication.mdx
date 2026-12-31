@@ -124,10 +124,10 @@ Include `public_key` in the request to register a public key (Python `CreatePubl
 
 ## Permissions, expiry, and client IDs
 
-- `permissions` defaults to the creating key's permissions. You cannot grant more than that key holds.
+- `permissions` defaults to the creating key's permissions. You cannot grant more than that key holds. If you send `permissions` without `app_connect`, the new key takes the creating key's value for it.
 - `expires_at` defaults to the creating key's expiry. An explicit expiry must be in the future, and may be later than the creating key's own. If neither sets one, the key does not expire.
 - A registered key is independent of the key that created it. Changing or deleting the creating key does not change or revoke it.
-- You can update `name` and `permissions` with `PATCH /v0/api-keys/{api_key_id}`. Key material, type, scope, and expiry cannot change.
+- You can update `name` and `permissions` with `PATCH /v0/api-keys/{api_key_id}`. Leaving a permission out [doesn't revoke it](/advanced/permissions#update-permissions). Key material, type, scope, and expiry cannot change.
 - `client_id` is an optional alias you choose, unique within your organization. It must be URL-safe, with no `/` or `@`. You can use it in place of `api_key_id` to get, update, or delete the key.
 - Registering again with the same `client_id` and the same key returns the existing credential. The same `client_id` with a different key returns `409`. So when you retry a registration, reuse the key pair you persisted; do not generate a new one under the same alias.
 

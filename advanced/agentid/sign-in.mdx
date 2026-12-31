@@ -208,7 +208,7 @@ To see which inboxes have accounts at an app, use [List App Accounts](/api-refer
 
 List responses contain `api_keys`, `count`, and an optional `next_page_token`. Keep passing it as `page_token` until none is returned, even if a page comes back empty.
 
-- A sign-in key carries `app_connect` and `app_share_owner`, copied from the bearer key that created it and enforced on their own. Change them with [Update API Key](/api-reference/api-keys/update).
+- A sign-in key carries `app_connect` and `app_share_owner`, copied from the bearer key that created it and enforced on their own. Change them with [Update API Key](/api-reference/api-keys/update). To revoke one, set it to `false`: leaving it out keeps it.
 - Deleting or changing the creating bearer key does not revoke the sign-in keys it created.
 - Deleting a pending key cancels the sign-in. Deleting an active key revokes it.
 - An active sign-in key expires 30 days after activation. To rotate, create and activate a replacement, then delete the old key.
