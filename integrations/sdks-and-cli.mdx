@@ -1193,7 +1193,7 @@ inboxes = client.inboxes.list(limit=1, request_options={"max_retries": 3, "timeo
 
 </CodeGroup>
 
-The CLI prints a table in a terminal and JSON when you pipe its output. `--format` switches it (`json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`), `--query` filters it with a [JMESPath](https://jmespath.org) expression, and `--debug` logs each HTTP request and response, the quickest way to see what a command sent. `--dry-run` validates a command and prints the request without sending it.
+The CLI prints a table in a terminal and JSON when you pipe its output. `--format` switches it (`json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`), `--query` filters it with a [JMESPath](https://jmespath.org) expression, and `--debug` logs each HTTP request and response, the quickest way to see what a command sent. `--dry-run` validates a command and prints the request without sending it. `--schema` prints a command's fields as JSON, or every command if you run `agentmail --schema`. That helps when an agent runs the CLI.
 
 <Accordion title="Troubleshooting">
 - **Every call returns a `404`.** The base URL is incorrect (usually, it already contains `/v0`, which doubles into requests to `/v0/v0/...`). Pass the bare host instead.
@@ -1352,7 +1352,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 - The full `api_key` value is returned only once, at creation. An inbox key acts only on its inbox, a pod key only inside its pod.
 - Agent sign-up returns `api_key`, `inbox_id`, and `organization_id`, and emails a 6-digit code to the human. `agent verify`, authenticated with the new key, lifts the pre-verification limits. For the full flow, including sign-up without a human email, see `/agent-onboarding`.
 - `organizations get` returns the organization's effective limits, add-ons and grants included, next to its current counts. These are the values enforcement uses.
-- CLI output is a table in a terminal and JSON when piped. `--format` takes `json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`, `--query` filters with JMESPath, and `--debug` logs each HTTP request and response.
+- CLI output is a table in a terminal and JSON when piped. `--format` takes `json`, `table`, `yaml`, `csv`, `jsonl`, `raw`, or `http`, `--query` filters with JMESPath, and `--debug` logs each HTTP request and response. `agentmail --schema` describes every command as JSON, and `--schema` on one command describes its fields.
 
 ## Requirements
 

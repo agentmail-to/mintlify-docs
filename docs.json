@@ -542,6 +542,16 @@
       "permanent": true
     },
     {
+      "source": "/changelog.rss",
+      "destination": "/resources/changelog/rss.xml",
+      "permanent": true
+    },
+    {
+      "source": "/changelog.atom",
+      "destination": "/resources/changelog/rss.xml",
+      "permanent": true
+    },
+    {
       "source": "/api-reference/openapi.json",
       "destination": "/api-reference/openapi.txt"
     },
