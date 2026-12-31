@@ -552,6 +552,46 @@
       "permanent": true
     },
     {
+      "source": "/core-concepts/pods",
+      "destination": "/advanced/multi-tenant",
+      "permanent": true
+    },
+    {
+      "source": "/core-concepts/permissions",
+      "destination": "/advanced/permissions",
+      "permanent": true
+    },
+    {
+      "source": "/guides/domains/custom-domains",
+      "destination": "/advanced/custom-domains",
+      "permanent": true
+    },
+    {
+      "source": "/guides/domains/managing-domains",
+      "destination": "/advanced/custom-domains#domain-settings",
+      "permanent": true
+    },
+    {
+      "source": "/webhooks/webhooks-overview",
+      "destination": "/advanced/webhooks",
+      "permanent": true
+    },
+    {
+      "source": "/examples/auto-reply-agent",
+      "destination": "/examples/customer-support-agent",
+      "permanent": true
+    },
+    {
+      "source": "/knowledge-base/warming-up-your-inbox",
+      "destination": "/advanced/deliverability#sending-from-a-new-domain",
+      "permanent": true
+    },
+    {
+      "source": "/resources/faq",
+      "destination": "/support/help",
+      "permanent": true
+    },
+    {
       "source": "/api-reference/openapi.json",
       "destination": "/api-reference/openapi.txt"
     },
