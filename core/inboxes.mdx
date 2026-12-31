@@ -186,7 +186,7 @@ An inbox [provisioned through SCIM](/advanced/scim) can’t change its main addr
 
 To pause the inbox itself, send `PATCH` to the inbox URL with `{"status":"deactivated"}`. The first `GET` after a change can still show the previous status. If it does, wait briefly and read again before relying on the new state.
 
-A new send during a pause fails with `403 inbox_deactivated`. Check any scheduled draft’s `send_status` before deciding whether to reschedule.
+A new send during a pause fails with `403 inbox_deactivated`. The inbox also can't [sign in to apps with AgentID](/advanced/agentid/sign-in) until you reactivate it. Check any scheduled draft’s `send_status` before deciding whether to reschedule.
 
 A manual pause keeps existing mail and API keys. To remove access, revoke the worker’s credentials and retire [polling subscriptions](/advanced/webhook-polling#pause-or-retire-a-consumer) separately. A [SCIM suspension](/advanced/scim#review-removal-behavior) through a directory can also revoke inbox credentials.
 

@@ -357,7 +357,7 @@ curl "$AGENTMAIL_BASE_URL/v0/threads/<thread_id>" \
 ```typescript TypeScript
 const thread = await client.threads.get("<thread_id>");
 const newest = thread.messages[thread.messages.length - 1];
-console.log(newest.extractedText ?? newest.text);
+console.log(newest.extractedText || newest.text);
 ```
 
 ```python Python

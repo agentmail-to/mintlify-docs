@@ -125,7 +125,7 @@ The updated rule list should include `invoice`.
 
 [Read a new incoming message](/core/receive#read-one-message-in-full) and look for the invoice question's score in `smart_label_scores`. A score of `0.92` meets the `0.9` threshold, so `invoice` should appear in `labels`. A score of `0.75` falls below it.
 
-If the score is missing, check the message again in case scoring was slow. Changing the definition won't reclassify older mail. Use [label filters](/extras/labels-and-system-labels) to find new matches.
+If the score is missing, check the message again in case scoring was slow. A slow answer adds its label about a minute after the email arrives, and no webhook or WebSocket event reports it. If your agent acts on `message.received`, also list mail by label from time to time. Changing the definition won't reclassify older mail. Use [label filters](/extras/labels-and-system-labels) to find new matches.
 
 ## Share a rule across inboxes
 

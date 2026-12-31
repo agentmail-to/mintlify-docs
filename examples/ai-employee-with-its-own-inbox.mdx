@@ -135,7 +135,7 @@ export async function source(id: string) {
     return null;
   return { id, thread: m.threadId, from, reply, to: m.to.map(a => mailbox.parse(a)),
     cc: (m.cc ?? []).map(a => mailbox.parse(a)), subject: m.subject,
-    text: m.extractedText ?? m.text ?? "(no text body)",
+    text: m.extractedText || m.text || "(no text body)",
     quoted:m.text !== m.extractedText ? m.text?.slice(0,20000) : undefined,
     bodyHash:key(m.html,m.text,m.attachments), files: m.attachments?.map(a => a.attachmentId) ?? [] };
 }

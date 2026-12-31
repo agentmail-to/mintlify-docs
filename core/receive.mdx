@@ -196,7 +196,7 @@ The response carries the body in up to four fields:
 
 - `text` is the plain-text body as the sender's client produced it, quoted history from earlier messages included.
 - `html` is the rich version of the same content.
-- `extracted_text` and `extracted_html` hold only the new content, without the quoted history or trailing lines such as "Sent from my iPhone". The sender's own signature stays. Each describes one message; no field holds a quote-stripped rendition of a whole thread.
+- `extracted_text` and `extracted_html` hold only the new content, without the quoted history or trailing lines such as "Sent from my iPhone", unsubscribe footers and confidentiality notices. Everything below the first such line is removed too. The sender's own signature stays. Each describes one message; no field holds a quote-stripped rendition of a whole thread.
 
 For replies, read `extracted_text` first so your agent sees what the sender just wrote instead of the whole conversation replayed. Fall back to `text`, then `html`. For forwarded mail, read `text` or `html`, because extraction can drop the forwarded content. Some clients, Gmail and Outlook forwards in particular, send HTML with no plain-text part, and then `text` and `preview` are absent. When the reply's markup, links, or formatting are the input to your workflow, prefer `extracted_html` first instead, with a fallback that matches how your application handles HTML.
 
@@ -269,7 +269,11 @@ file = httpx.get(attachment.download_url).content
 The call returns links, not bytes:
 
 - `download_url` serves the original file. Fetch it with any HTTP client, no `Authorization` header needed.
-- When AgentMail can pull text out of the file (PDFs, Word documents, spreadsheets), `text_url` serves that text as a plain file, ready to hand to a model without any parsing on your side. The extraction runs on AgentExtract, the same AgentMail engine that produces a message's `extracted_text`.
+- When AgentMail can pull text out of the file, `text_url` serves that text as a plain file, ready to hand to a model without any parsing on your side. The extraction runs on AgentExtract, the same AgentMail engine that produces a message's `extracted_text`.
+
+Text comes from PDFs with a text layer, Word (`.docx`, `.doc`), Excel (`.xlsx`), plain text, CSV, Markdown, JSON and HTML files. Scanned PDFs, images, PowerPoint, RTF, `.xls`, archives and `.eml` files have no `text_url`. Neither do files over 10 MB, and the text stops at 250,000 characters.
+
+Right after `message.received`, `text_url` can be missing because extraction is still running. Get the attachment again before you treat the file as unreadable, or fetch `download_url`.
 
 Both links stop working at `expires_at`, one hour after the call. The ids stay valid, so get the attachment again whenever you need fresh links.
 
@@ -520,7 +524,8 @@ The SDKs and CLI URL-encode `message_id` automatically. Full reference: [/integr
 
 ### Download an attachment from a message
 
-- `GET https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/attachments/{attachment_id}` returns `download_url` (the original file, no `Authorization` header needed) and, for files AgentMail can extract text from (PDFs, Word documents, spreadsheets), `text_url`.
+- `GET https://api.agentmail.to/v0/inboxes/{inbox_id}/messages/{message_id}/attachments/{attachment_id}` returns `download_url` (the original file, no `Authorization` header needed) and, for files AgentMail can extract text from, `text_url`. Right after `message.received` it can be missing because extraction is still running, so get the attachment again before you treat the file as unreadable.
+- Text comes from PDFs with a text layer, `.docx`, `.doc`, `.xlsx`, plain text, CSV, Markdown, JSON and HTML files up to 10 MB, and stops at 250,000 characters. Scanned PDFs, images, PowerPoint, RTF, `.xls`, archives and `.eml` files have none.
 - Attachment links expire at `expires_at`, one hour after the call. The ids stay valid, so repeat the call for fresh links.
 
 ## Pause and resume an inbox
