@@ -129,7 +129,6 @@ You get back the stored entry. Check `entry_type` when a rule does not behave as
 
 ```json Sample response
 {
-  "scope_key": "inbox#example@agentmail.to#send#allow",
   "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
@@ -312,8 +311,6 @@ The draft comes back with a `draft_id` and the `draft` label. The `draft_id` is 
 
 ```json Sample response
 {
-  "organization_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
-  "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
   "inbox_id": "example@agentmail.to",
   "draft_id": "2b3c4d5e-6f7a-4b1c-8c2d-3e4f5a6b7c8d",
   "subject": "Contract proposal",
@@ -366,7 +363,6 @@ Each entry is a summary with the `inbox_id` that owns the draft, so approval cod
   "count": 1,
   "drafts": [
     {
-      "pod_id": "1a2b3c4d-5e6f-4a1b-8c2d-3e4f5a6b7c8d",
       "inbox_id": "example@agentmail.to",
       "draft_id": "2b3c4d5e-6f7a-4b1c-8c2d-3e4f5a6b7c8d",
       "labels": ["draft"],
