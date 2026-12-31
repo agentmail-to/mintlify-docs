@@ -23,6 +23,12 @@ flowchart LR
 
 If messages land in spam, check the authentication results in a received message. Review [bounces and complaints](/advanced/deliverability#monitoring-bounce-and-complaint-rates) for the same period and confirm that the recipients asked for this mail.
 
+Then check the message itself.
+
+- **Send `text` along with `html`.** Filters can distrust mail that comes only as HTML.
+- **Write as you would to one person.** Avoid subjects in all caps, rows of exclamation marks and phrases like "act now".
+- **Limit links and images.** Leave images out of a first message, and leave [open tracking](/advanced/open-tracking) off for it, because tracking adds a small image.
+
 ## How SPF, DKIM, and DMARC work
 
 Anyone can write an address into an email's `From` header. Receivers use DNS to check the domains behind the message.

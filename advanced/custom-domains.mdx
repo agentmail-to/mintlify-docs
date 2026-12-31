@@ -204,7 +204,7 @@ with open("example.com.zone", "wb") as f:
 
 </CodeGroup>
 
-Review how your provider handles existing records before importing. Add records manually if the import would overwrite records you need.
+Review how your provider handles existing records before importing. Porkbun's import, for example, replaces all of them. Add records manually if the import would overwrite records you need.
 
 </Step>
 <Step title="Verify the domain">
@@ -240,14 +240,14 @@ print(domain.status, domain.records)
 
 </CodeGroup>
 
-Instead of polling the get, you can subscribe to the `domain.verified` [webhook event](/advanced/webhooks) and start creating inboxes when it fires.
+AgentMail also checks unverified domains on its own, so the status can change without another verify call. Instead of polling the get, you can subscribe to the `domain.verified` [webhook event](/advanced/webhooks) and start creating inboxes when it fires.
 
 The domain's `status` tells you where you are.
 
 | Status | Meaning | Next action |
 | --- | --- | --- |
 | `NOT_STARTED` | Verification has not been requested. | Call verify. |
-| `PENDING` | Required records have not been found yet. | Publish the records, then wait for DNS propagation. |
+| `PENDING` | Required records have not been found yet. | Publish the records, then wait for DNS propagation. It can take from a few minutes to 48 hours. |
 | `INVALID` | At least one record was found but is misconfigured. | Find the record whose `status` is `INVALID` and fix its value (for MX records, the priority too). |
 | `FAILED` | Verification failed. | Check `reason`, correct any errors and call verify again. |
 | `VERIFYING` | Records are correct and authorization is in progress. | Get the domain again until the status changes. |
@@ -690,9 +690,9 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - For a single subdomain, register `agents.example.com` with `subdomains_enabled` off. In the `example.com` zone, use `agents`, `mail.agents`, `_dmarc.agents` and `<selector>._domainkey.agents`. Avoid appending the zone twice.
 - For multiple subdomains enable `subdomains_enabled` on the parent and publish the required wildcard MX (`*.agents` for `agents.example.com` in that zone). An existing A record needs an explicit MX at that name. Use another name for a CNAME. With tracking enabled, `link` and its descendants are reserved.
 - The `mail` host (bounce return path) must carry exactly one `MX` record. Don't register `mail.example.com` together with `example.com`, which uses that host for bounces.
-- Domain `status` values and next action: `NOT_STARTED` (call verify), `PENDING` (required records not found yet, wait for propagation), `INVALID` (a record was found but is misconfigured, fix the value and MX priority of each record whose own `status` is `INVALID`), `FAILED` (check reason, correct errors and verify again), `VERIFYING` (records correct, get again until it changes), `VERIFIED` (create inboxes).
+- Domain `status` values and next action: `NOT_STARTED` (call verify), `PENDING` (required records not found yet, wait for propagation, from a few minutes to 48 hours), `INVALID` (a record was found but is misconfigured, fix the value and MX priority of each record whose own `status` is `INVALID`), `FAILED` (check reason, correct errors and verify again), `VERIFYING` (records correct, get again until it changes), `VERIFIED` (create inboxes).
 - Per-record `status` values: `MISSING` (not found in DNS), `INVALID` (found with the wrong value), `VALID`.
-- `POST /v0/domains/{domain_id}/verify` starts verification without returning a result. Watch for `domain.verified` or get the domain again. Inspect `reason` for details. Check for cached DNS answers before editing a record again.
+- `POST /v0/domains/{domain_id}/verify` starts verification without returning a result. AgentMail also checks unverified domains on its own. Watch for `domain.verified` or get the domain again. Inspect `reason` for details. Check for cached DNS answers before editing a record again.
 - If a required record disappears, the domain can lose verification and block new inbox creation. Catch drift by getting the domain periodically and alerting when any record's `status` leaves `VALID`.
 - For pod-owned domains use `/v0/pods/{pod_id}/domains` and create inboxes with `POST /v0/pods/{pod_id}/inboxes`. The setup-link route is organization-level only.
 
@@ -724,7 +724,7 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - The verify call returns no verification result. Read progress with `GET /v0/domains/{domain_id}` or the `domain.verified` webhook event.
 - SPF, DKIM and DMARC TXT records do not route incoming messages.
 - Copy DNS record values from the returned `records` array, not from documentation samples. The DKIM value is generated per domain, and only the returned `records` array is the source of truth.
-- Don't import a zone file if it would overwrite existing records.
+- Don't import a zone file if it would overwrite existing records. Porkbun's import replaces all of them.
 
 ## Errors
 
