@@ -35,7 +35,7 @@ The CLI prebuilt binaries for macOS, Linux, and Windows are on the [releases pag
 There is also a Go SDK ([agentmail-go](https://github.com/agentmail-to/agentmail-go)), installed with `go get github.com/agentmail-to/agentmail-go`. The examples on this page show the CLI, TypeScript, and Python.
 </Note>
 
-All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also set it another way: run `agentmail auth login` to store a key for the CLI, or pass `apiKey` in the TypeScript constructor and `api_key` in the Python one. Make a first call to check that the key works. The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
+All three read your API key from the `AGENTMAIL_API_KEY` environment variable, so exporting it once is enough. You can also set it another way: run `agentmail auth login` to store a key for the CLI, or pass `apiKey` in the TypeScript constructor and `api_key` in the Python one. The Python SDK reads the variable when you import it, so load a `.env` file before `from agentmail import AgentMail`, or pass `api_key`. Make a first call to check that the key works. The CLI command `agentmail auth me` and the SDK call `auth.me` return the key's identity: which organization, pod, or inbox it is scoped to, which is how code holding a key discovers what it can act on.
 
 <CodeGroup>
 
@@ -1328,7 +1328,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 
 ## Facts
 
-- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Alternatives: `agentmail auth login` stores a key for the CLI (there is no `--api-key` flag); `apiKey` in the TypeScript constructor, `api_key` in the Python constructor.
+- All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Alternatives: `agentmail auth login` stores a key for the CLI (there is no `--api-key` flag); `apiKey` in the TypeScript constructor, `api_key` in the Python constructor. The Python SDK reads the variable at import, so load a `.env` file before `from agentmail import AgentMail`, or pass `api_key`.
 - The CLI and SDKs add the `v0/` API prefix to every request themselves. A base URL must be the bare host: `https://api.agentmail.to` (default US) or `https://api.agentmail.eu` (EU region).
 - Base URL overrides: the `--base-url` flag (CLI), the `baseUrl` option or `environment` with `AgentMailEnvironment.EuProd` (TypeScript), `environment` with `AgentMailEnvironment.EU_PROD` or a custom `AgentMailEnvironment(http=..., websockets=...)` (Python).
 - Both SDKs retry failed requests with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx`, waiting out a `Retry-After` header first. The Python SDK also retries `409`. The request timeout defaults to 60 seconds.

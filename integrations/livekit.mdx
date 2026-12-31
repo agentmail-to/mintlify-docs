@@ -54,13 +54,15 @@ from agentmail_toolkit.livekit import AgentMailToolkit
 This is the create call. It goes inside the agent class in the next step:
 
 ```python
-client = AgentMail()
+client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 
 username = os.environ["AGENTMAIL_USERNAME"]
 inbox = client.inboxes.create(
     request=CreateInboxRequest(username=username, client_id=f"{username}-livekit")
 )
 ```
+
+Pass the key to the client as shown. Without `api_key`, the SDK reads `AGENTMAIL_API_KEY` when Python imports it, before the starter project loads `.env.local`.
 
 The `client_id` makes the create idempotent. The first startup creates `<username>@agentmail.to`. Every later startup with the same `client_id` returns that same inbox instead of failing, so your agent keeps one address across restarts.
 
@@ -101,7 +103,7 @@ Replace the quickstart's `Assistant` class with an `EmailAssistant`. It creates 
 ```python
 class EmailAssistant(Agent):
     def __init__(self) -> None:
-        client = AgentMail()
+        client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 
         username = os.environ["AGENTMAIL_USERNAME"]
         inbox = client.inboxes.create(
@@ -188,7 +190,7 @@ Add three methods to `EmailAssistant`. They use the `ws_task` attribute the cons
 
 ```python
     async def _watch_inbox(self) -> None:
-        client = AsyncAgentMail()
+        client = AsyncAgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 
         async with client.websockets.connect() as socket:
             await socket.send_subscribe(
@@ -226,7 +228,7 @@ Events are delivered only while the connection is open. For reconnecting after a
 - **Testing delivery from another account.** An inbox can send mail to itself. To test the path from an external sender, use a separate email account.
 - **Creating the inbox without a `client_id`.** The first run works, then every restart returns a `403` with `already_exists`, because your own organization now owns the username. With the `client_id`, restarts return the same inbox.
 - **Misspelling a tool name in `get_tools`.** Unknown names are skipped. Check the returned tool names before starting the agent.
-- **Missing environment variables where the agent runs.** A missing `AGENTMAIL_USERNAME` raises a `KeyError` as the session starts, and a missing `AGENTMAIL_API_KEY` surfaces as a `401` on the inbox create. Set both in the shell you run the agent from, or in `.env.local`.
+- **Missing environment variables where the agent runs.** A missing `AGENTMAIL_API_KEY` or `AGENTMAIL_USERNAME` raises a `KeyError` as the session starts. Set both in the shell you run the agent from, or in `.env.local`.
 
 </Accordion>
 
@@ -272,7 +274,7 @@ from agentmail_toolkit.livekit import AgentMailToolkit
 
 class EmailAssistant(Agent):
     def __init__(self) -> None:
-        client = AgentMail()
+        client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 
         username = os.environ["AGENTMAIL_USERNAME"]
         inbox = client.inboxes.create(
@@ -294,7 +296,7 @@ class EmailAssistant(Agent):
         )
 
     async def _watch_inbox(self) -> None:
-        client = AsyncAgentMail()
+        client = AsyncAgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 
         async with client.websockets.connect() as socket:
             await socket.send_subscribe(
@@ -328,8 +330,8 @@ lk agent console
 Install in a `uv` project: `uv add agentmail==2.0.30 agentmail-toolkit==0.3.2 livekit-agents==1.9.2`. In other projects, run `pip install` with the same packages.
 
 - Toolkit adapter: `AgentMailToolkit` from `agentmail_toolkit.livekit`. `AgentMailToolkit(client=client).get_tools([...])` returns LiveKit tools by name, and calling it with no argument returns all of them.
-- Sync client: `AgentMail()`. Idempotent inbox create: `client.inboxes.create(request=CreateInboxRequest(username=..., client_id=...))`.
-- Async events: `AsyncAgentMail()`, then `async with client.websockets.connect() as socket`, `await socket.send_subscribe(Subscribe(inbox_ids=[...], event_types=["message.received"]))`, and iterate the socket for `MessageReceivedEvent`.
+- Sync client: `AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])`. Pass the key. `AgentMail()` reads `AGENTMAIL_API_KEY` when Python imports the SDK, before the starter project loads `.env.local`. Idempotent inbox create: `client.inboxes.create(request=CreateInboxRequest(username=..., client_id=...))`.
+- Async events: `AsyncAgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])`, then `async with client.websockets.connect() as socket`, `await socket.send_subscribe(Subscribe(inbox_ids=[...], event_types=["message.received"]))`, and iterate the socket for `MessageReceivedEvent`.
 
 Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 
@@ -366,8 +368,8 @@ Installs and the full SDK surface: `/integrations/sdks-and-cli`.
 | `resource_taken` | 403 | Another organization owns the username | Set `AGENTMAIL_USERNAME` to one of the `suggestions`, restart |
 | `already_exists` | 403 | Your own organization created the username outside this `client_id` | Set `AGENTMAIL_USERNAME` to one of the `suggestions`, restart |
 | `limit_exceeded` (`Inbox limit exceeded`) | 403 | Organization at its plan's inbox limit | Follow the error's `fix` field: delete an inbox or use `upgrade_url` |
-| `KeyError` on `AGENTMAIL_USERNAME` | none, at session start | Variable unset where the agent runs | Set it in the shell or `.env.local` |
-| 401 on the inbox create | 401 | `AGENTMAIL_API_KEY` missing | Set it in the shell or `.env.local` |
+| `KeyError` on `AGENTMAIL_API_KEY` or `AGENTMAIL_USERNAME` | none, at session start | Variable unset where the agent runs | Set it in the shell or `.env.local` |
+| 401 on the inbox create | 401 | The client was created without `api_key` before `.env.local` was loaded | Pass `api_key` as shown |
 
 ## Verify
 

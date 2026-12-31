@@ -475,7 +475,7 @@
         ],
         "operationId": "inboxes_delete",
         "summary": "Delete Inbox",
-        "description": "Deletion is asynchronous. A `202` means it has started. While it runs, requests for this inbox return `409` `resource_deleting`. Poll `GET /v0/inboxes/{inbox_id}` until it returns `404`, then the address is free. If the inbox still has its own API keys, delete returns `409` `cannot_delete`: revoke those keys first.\n\n**CLI:**\n```bash\nagentmail inboxes delete --inbox-id <inbox_id>\n```",
+        "description": "Deletion is asynchronous. A `202` means it has started. While it runs, requests for this inbox return `409` `resource_deleting`. Poll `GET /v0/inboxes/{inbox_id}` until it returns `404`. Your organization can then create the address again. If the inbox still has its own API keys, delete returns `409` `cannot_delete`: revoke those keys first.\n\n**CLI:**\n```bash\nagentmail inboxes delete --inbox-id <inbox_id>\n```",
         "parameters": [
           {
             "name": "inbox_id",
@@ -15307,7 +15307,7 @@
         ],
         "operationId": "pods_inboxes_delete",
         "summary": "Delete Inbox",
-        "description": "Deletion is asynchronous. A `202` means it has started. While it runs, requests for this inbox return `409` `resource_deleting`. Poll `GET /v0/pods/{pod_id}/inboxes/{inbox_id}` until it returns `404`, then the address is free. If the inbox still has its own API keys, delete returns `409` `cannot_delete`: revoke those keys first.\n\n**CLI:**\n```bash\nagentmail pods inboxes delete --pod-id <pod_id> --inbox-id <inbox_id>\n```",
+        "description": "Deletion is asynchronous. A `202` means it has started. While it runs, requests for this inbox return `409` `resource_deleting`. Poll `GET /v0/pods/{pod_id}/inboxes/{inbox_id}` until it returns `404`. Your organization can then create the address again. If the inbox still has its own API keys, delete returns `409` `cannot_delete`: revoke those keys first.\n\n**CLI:**\n```bash\nagentmail pods inboxes delete --pod-id <pod_id> --inbox-id <inbox_id>\n```",
         "parameters": [
           {
             "name": "pod_id",
