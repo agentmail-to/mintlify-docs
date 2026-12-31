@@ -36,9 +36,9 @@ What it does:
   writes the proposed answer as an AgentMail reply draft (in_reply_to, not
   sent), labels the thread needs-human-review, and forwards the customer's
   message to the operator's own email address so a person knows right away.
-  The team reviews every pending draft across all inboxes with one org-wide
-  drafts list call, edits, and sends. A thread labeled needs-human-review
-  belongs to a person until the label is removed.
+  The team reviews every pending draft across all inboxes by paging through
+  the org-wide drafts list, edits, and sends. A thread labeled
+  needs-human-review belongs to a person until the label is removed.
 - Inbound is screened before the agent sees it: AgentMail hides spam,
   unauthenticated, and blocked mail from listings by default, and receive
   block lists reject known bad senders. The agent never replies to a message
@@ -49,7 +49,7 @@ What it does:
 ## Before you start
 
 - Bun 1.4.0 or newer for the worker, Node.js 24 or newer for Eve, and an [AI Gateway](https://vercel.com/docs/ai-gateway) key (or any model provider key) for Eve.
-- An AgentMail API key. The Developer plan if the support address should live on your own domain.
+- An AgentMail API key. The Free plan includes one custom domain, so the support address can live on yours.
 - Public help articles in Markdown. Use a heading for each question and put the answer below it. Add an `Also:` line for another way to ask and a `Source:` line for the public HTTPS link you want in the reply.
 
 Set up the agent and its worker on the same host. Both need the same `SUPPORT_DOCS` and `SUPPORT_DB` paths. Use a private directory for the database and an internal address for the reviewer, who receives forwarded customer mail.
@@ -103,9 +103,9 @@ const inbox = await agentmail.inboxes.create({
 });
 ```
 
-If your company's mail already lives in Google Workspace or another provider, do not touch the main domain. Put the agent on a subdomain: the root's MX records keep pointing at Gmail, and `help.example.com` points at AgentMail. Neither side sees the other's mail. Read the [custom domains guide](/advanced/custom-domains#register-a-subdomain) to set this up.
+If your company's mail already lives in Google Workspace or another provider, do not touch the main domain. Put the agent on a subdomain: the root's MX records keep pointing at Gmail, and `help.example.com` points at AgentMail. Read the [custom domains guide](/advanced/custom-domains#register-a-subdomain) to set this up. Workspace can deliver mail from your own team to that subdomain internally, so it never reaches AgentMail. If that happens, ask a Workspace admin to add a rule under **Apps > Google Workspace > Gmail > Routing** that sends the subdomain's mail to its external MX records.
 
-Inbound mail is screened before the agent sees any of it. Messages that fail the virus scan or an enforced DMARC policy are rejected outright. Spam, unverified senders, and block-list matches are stored but labeled (`spam`, `unauthenticated`, `blocked`) and hidden from listings by default, so those messages do not appear in the agent's default view. To block a known bad sender:
+Inbound mail is screened before the agent sees any of it. AgentMail drops messages that fail the virus scan or an enforced DMARC policy. They never reach the inbox, and the sender gets no bounce. Spam, unverified senders, and block-list matches are stored but labeled (`spam`, `unauthenticated`, `blocked`) and hidden from listings by default, so those messages do not appear in the agent's default view. To block a known bad sender:
 
 ```typescript
 await agentmail.inboxes.lists.create(INBOX, "receive", "block", { entry: "spammy.example" });
@@ -190,7 +190,7 @@ const webhook = await agentmail.webhooks.create({
   clientId: "support-agent-v1",
 });
 // Store webhook.secret privately as AGENTMAIL_WEBHOOK_SECRET.
-// Only create and get by ID return the secret. The list leaves it out.
+// To read it again later, get the webhook by ID. The list leaves it out.
 ```
 
 The Eve channel verifies the signature over the original request body before parsing it. It uses the inbox and message IDs to recognize retries. Bounce and complaint reports stop further mail to the affected addresses. For customer questions, `from(threadId)` keeps the conversation in one session.
@@ -250,8 +250,8 @@ export default defineChannel({
 Here is an example:
 
 ```markdown
-You are Acme's support agent. When a message arrives: fetch it and read its
-extracted_text (what the customer wrote, without quoted history). Then
+You are Acme's support agent. When a message arrives: read its extractedText
+(what the customer wrote, without quoted history) and its files. Then
 search_docs and search_past_threads for the answer.
 
 If a returned passage or past thread clearly answers the question: reply
@@ -268,6 +268,8 @@ thread without a human involved.
 ```
 
 The `reply_to_customer` tool queues a proposed reply. The worker checks the question against your articles and public answers, then sends the approved wording and any source link with an idempotency key. If the sources disagree or the worker can’t confirm an answer, it leaves a draft for review.
+
+The worker handles only simple one-to-one mail. It skips a message that has CC, BCC or `Reply-To` addresses, goes to more than one mailbox, comes from a new sender in an existing thread, has a comma in the sender's name, carries an `Auto-Submitted` header or doesn't pass DMARC. Skipped mail gets no reply, draft or notice. Run `bun support/live.ts status` to find it, marked `skipped`, and answer it yourself.
 
 ```typescript agent/tools/reply_to_customer.ts
 import { defineTool } from "eve/tools";
@@ -287,7 +289,7 @@ Start the worker with `bun support/live.ts worker`, then run `bun run dev` in a 
 
 ## 4. Escalate when it is not sure
 
-When the agent needs your help, it saves an unsent reply and labels the thread `needs-human-review`. The worker can also forward the customer's message to your reviewer so they know there's a draft to check.
+When the agent needs your help, the worker saves an unsent reply and labels the thread `needs-human-review`. The draft holds the matching approved answer, or a short question for the customer when nothing matches. It never holds the agent's own wording. The worker also forwards the customer's message to your reviewer so they know there's a draft to check. To see the reason the agent gave, run `bun support/live.ts status`.
 
 ```typescript agent/tools/escalate.ts
 import { defineTool } from "eve/tools";
@@ -296,7 +298,7 @@ import { store } from "../lib/store";
 
 export default defineTool({
   description:
-    "Escalate a thread to a person. Saves the proposed reply as an unsent draft, " +
+    "Escalate a thread to a person. The worker saves an unsent draft, " +
     "labels the thread needs-human-review, and notifies the operator by email.",
   inputSchema: z.strictObject({
     messageId: z.string(),
@@ -310,10 +312,16 @@ export default defineTool({
 });
 ```
 
-List the review queue with one call. Without an inbox id, the drafts listing spans every inbox in the organization, including agents you add later such as `billing@` and `sales@`:
+Page through the drafts to list the whole review queue. Without an inbox ID, the listing spans every inbox in the organization, including agents you add later such as `billing@` and `sales@`:
 
 ```typescript
-const pending = await agentmail.drafts.list(); // every unsent draft, newest first
+const pending = []; // every unsent draft, newest first
+let pageToken: string | undefined;
+do {
+  const page = await agentmail.drafts.list({ pageToken });
+  pending.push(...page.drafts);
+  pageToken = page.nextPageToken;
+} while (pageToken);
 ```
 
 In the [Console](https://console.agentmail.to), open the **Inbox** dropdown and choose **Drafts**. Select the subject to open **Edit Draft**. The `inReplyTo` field keeps your reply in the customer's thread when you send it.
@@ -333,5 +341,5 @@ Common next steps:
 - An embeddings index behind `search_docs`
 - Try a question in an attached PDF. The worker reads extracted text from up to three files and leaves the question for you if it can’t read a file or the requests conflict.
 - WebSockets instead of the webhook during local development
-- Weekly volume and label counts from the metrics API
+- Weekly volume from the metrics API, and counts per label from thread lists with a `labels` filter
 - More addresses (`billing@`, `sales@`) sharing the same org-wide review queue
