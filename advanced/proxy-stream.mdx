@@ -9,7 +9,7 @@ AgentMail can forward a request to another service, add its stored key and strea
 
 Your server authenticates to AgentMail with an AgentMail API key. The proxy uses a separate key for the service you’re calling. Keep both out of the browser.
 
-For a provider whose API starts at `https://api.example.com/v1`, ask an administrator to [store a credential](/api-reference/credentials/create) of type `api_key`. Set `origin` to `https://api.example.com` and use `auth` to specify where the provider expects its key.
+For a provider whose API starts at `https://api.example.com/v1`, ask an administrator to [store a credential](/api-reference/credentials/create) of type `api_key`. Make `https://api.example.com` the first entry in `origins` and use `auth` to specify where the provider expects its key.
 
 Save the returned `credential_id`. Give your application `credential_use` within that credential’s scope. Leave retrieval and administration with the administrator. Set the allowed host and paths in your application so email content can’t change the destination.
 
@@ -99,4 +99,4 @@ func main() {
 
 The response header `x-agentmail-proxied: true` means the status came from the provider. Without it, inspect the AgentMail error and check your key, its scope and the credential ID.
 
-A stream can stop after your server receives `200`. Wait for the provider’s end-of-stream signal before saving a complete answer. For a single JSON response, use the [buffered proxy](/api-reference/credentials/proxy) at `POST https://api.agentmail.to/v0/credentials/{credential_id}/proxy`.
+A stream can stop after your server receives `200`. Wait for the provider’s end-of-stream signal before saving a complete answer. For a single JSON response, use the [buffered proxy](/api-reference/credentials/proxy) at `POST https://api.agentmail.to/v0/credentials/{credential_id}/proxy`. That call must finish within 22 seconds, while a stream can run for up to 14 minutes.

@@ -272,11 +272,15 @@ Invitations and cancellations count as one send per attendee, except cancellatio
 Fetch the message again in case processing is still underway. Check whether Agent Armor held the message for review. Forwarded invitations can fail the organizer check.
 
 <Accordion title="Which incoming invitations qualify?">
-  Messages marked `spam`, `blocked` or `unauthenticated` don’t update the calendar. AgentMail expects one event in a `text/calendar` or `application/ics` attachment of at most 1 MB. A file combining a series with separately edited dates won't import.
+  Messages marked `spam`, `blocked` or `unauthenticated` don’t update the calendar. AgentMail expects a `text/calendar` or `application/ics` attachment of at most 1 MB. All events in the file must share one calendar identifier (`UID`).
+
+  A file can combine a series with its changed dates. AgentMail applies the series first, then each change. The email’s `calendar_event_id` points to the series. If the file creates a series and moves one date, expect two `calendar.event.created` webhooks.
 
   The authenticated sender must be the organizer or a recognized service such as iCloud or Luma. For Google shared calendars, later changes must come from the first authenticated sender. Check the original email through `origin_message_id`.
 
-  All-day invitations use UTC. Later messages with the same calendar identifier (`UID`) can update or cancel one date or the whole meeting.
+  All-day invitations use UTC. In an all-day series, `UNTIL` is the inclusive last day. Exchange can send it as a UTC timestamp. AgentMail reads that as the date that starts at that moment in a time zone the invitation names. If it’s midnight in none of them, AgentMail keeps the UTC date. If the zones give two different dates, AgentMail rejects the invitation.
+
+  Later messages with the same `UID` can update or cancel one date or the whole meeting.
 </Accordion>
 
 ## Invitations you send yourself
@@ -284,7 +288,7 @@ Fetch the message again in case processing is still underway. Check whether Agen
 If your inbox already sent a calendar file by email, check the sent message for `calendar_event_id` before creating another meeting. AgentMail can import it without emailing attendees again.
 
 <Accordion title="Check the sent file and import limits">
-  Attach one event in a `text/calendar` or `application/ics` file of at most 1 MB. A filename ending in `.ics` also qualifies. The inbox must be the `ORGANIZER`. Use `METHOD:REQUEST` or `METHOD:CANCEL` for the whole event, without `RECURRENCE-ID`. Timed starts and ends need a `TZID` or UTC values ending in `Z`.
+  Attach a `text/calendar` or `application/ics` file of at most 1 MB with one event `UID`. A filename ending in `.ics` also qualifies. The inbox must be the `ORGANIZER`. Use `METHOD:REQUEST` or `METHOD:CANCEL` for the whole event, without `RECURRENCE-ID`. If the file also changes individual dates of a series, AgentMail imports only the series. Timed starts and ends need a `TZID` or UTC values ending in `Z`.
 
   Imported events have `source: api` and preserve the file’s `UID`. A higher revision number (`SEQUENCE`) updates the meeting while preserving replies. A cancellation with `STATUS:CANCELLED` cancels it. Without that status, naming only some attendees removes them. Naming everyone or no one cancels the event.
 

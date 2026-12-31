@@ -596,7 +596,7 @@ attachments = event.message.attachments
 
 The SDKs map the same JSON to different field names. For example, `extracted_html` becomes `extractedHtml` in TypeScript. HTML-only mail can lack both `text` and `preview`. Use the [attachment endpoint](/core/receive#download-an-attachment-from-a-message) to get files by ID.
 
-AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Some SDK versions incorrectly declare `secret` on list items. Use the [get endpoint for your scope](/advanced/webhooks#list-and-inspect-your-webhooks).
+AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Some SDK versions incorrectly declare `secret` on list items. Use the [get endpoint for your scope](/advanced/webhooks#list-and-inspect-your-webhooks).
 
 A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
 
@@ -1343,7 +1343,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 - Search is free text, ranked by relevance across senders, recipients, subjects, and message bodies. Thread search works per inbox or across the key's scope. Message search covers one inbox at a time.
 - A draft with `send_at` is delivered by AgentMail at that time, with no scheduler on your side. Deleting a draft also cancels a scheduled send.
 - TypeScript draft recipient fields take arrays even for a single address, and TypeScript `drafts.send` requires a request object, `{}` when there are no label edits.
-- AgentMail returns the signing `secret` only when you create an HTTP webhook or get it by ID. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs. Custom header reads return names only.
+- AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs. Custom header reads return names only.
 - A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
 - Verify the raw bytes before parsing JSON. For `message.received`, import `serialization` from `agentmail` in TypeScript. Parse the verified JSON with `const result = serialization.MessageReceivedEvent.parse(payload, { unrecognizedObjectKeys: "strip" })`. The default parser rejects extra fields such as `from_`. Check `result.ok` before reading `result.value.message.from` or `result.value.message.extractedHtml`. In Python, import `MessageReceivedEvent` from `agentmail`. `MessageReceivedEvent.model_validate(payload)` exposes `message.from_` and `message.extracted_html`. Raw JSON uses `from` and `extracted_html`. Keep signing secrets, signatures, signed URLs and bodies out of logs.
 - Domain create returns the exact DNS records to publish. After `verify`, watch `status` with get. Inboxes can be created on the domain when `status` reads `VERIFIED`. For a domain that only sends, set `inbound_enabled` to `false` with update. A domain can't be deleted while an inbox has its address or an alias on it.

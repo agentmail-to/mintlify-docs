@@ -493,7 +493,7 @@ When you [create a webhook](/advanced/webhooks#create-a-webhook), include `calen
 
 ### Process a notification once
 
-[Verify the signature](/advanced/webhooks#verify-the-signature-on-every-delivery) and save one job per top-level `event_id` before acknowledging delivery. The meeting's ID is `calendar_event.event_id`. Notifications can arrive out of order, so compare `scheduled_at` with the current start time and skip cancelled meetings.
+[Verify the signature](/advanced/webhooks#verify-the-signature-on-every-delivery) and save one job per top-level `event_id` before acknowledging delivery. The meeting's ID is `calendar_event.event_id`. If the organizer postpones a one-off meeting after its start notification, you get another one with a new top-level `event_id`. Notifications can arrive out of order, so compare `scheduled_at` with the current start time and skip cancelled meetings.
 
 ### Choose other notifications
 

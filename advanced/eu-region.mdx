@@ -13,14 +13,14 @@ Each AgentMail organization belongs to one region. If yours is in the EU, use an
 
 ## Point your clients at the EU hosts
 
-AgentMail runs a separate deployment in the EU that serves the same API on its own hosts:
+AgentMail runs a separate deployment in the EU on its own hosts:
 
 | Host | US region | EU region |
 | --- | --- | --- |
 | API | `https://api.agentmail.to` | `https://api.agentmail.eu` |
 | WebSockets | `wss://ws.agentmail.to` | `wss://ws.agentmail.eu` |
 
-Check that the operation you need is available in the EU before switching hosts.
+These features work only in the US region for now: [Calendar](/calendar/overview), [Agent Armor](/advanced/agent-armor), [smart labels](/core/smart-labels), [auto-forwarding](/core/auto-forwarding), [polling webhooks](/advanced/webhook-polling) and [claiming an agent's inbox](/extras/account-lifecycle#claim-an-agents-inbox) in Console. Check that any other operation you need is available in the EU before switching hosts.
 
 API keys carry their region in the prefix, `am_eu_` for EU keys and `am_us_` for US keys. Here is how each surface targets the EU region:
 
@@ -129,7 +129,7 @@ Client configuration in depth is on [/integrations/sdks-and-cli](/integrations/s
 
 - EU API host: `https://api.agentmail.eu`. US API host: `https://api.agentmail.to`.
 - EU WebSocket host: `wss://ws.agentmail.eu`. US WebSocket host: `wss://ws.agentmail.to`.
-- Check availability for each operation before switching hosts.
+- These features work only in the US region for now: [Calendar](/calendar/overview), [Agent Armor](/advanced/agent-armor), [smart labels](/core/smart-labels), [auto-forwarding](/core/auto-forwarding), [polling webhooks](/advanced/webhook-polling) and [claiming an agent's inbox](/extras/account-lifecycle#claim-an-agents-inbox) in Console. Check availability for any other operation before switching hosts.
 - EU API keys start with `am_eu_`. US API keys start with `am_us_`.
 - Confirm processing and storage locations under your agreement. Review the [Privacy Notice](https://www.agentmail.to/legal/privacy) and [subprocessor locations](https://www.agentmail.to/legal/subprocessors).
 - Every API key an organization issues starts with the organization's region prefix, which is how a key can tell a client where to connect.

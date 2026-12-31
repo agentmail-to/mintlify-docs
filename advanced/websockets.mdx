@@ -285,7 +285,7 @@ The fields you will reach for:
 - `event_id` identifies this event. Store it and skip duplicate frames.
 - `labels` shows the classification. The restricted receive variants carry `spam`, `blocked`, or `unauthenticated` alongside `received`.
 
-For received mail, the SDKs expose typed fields: match with `isinstance` in Python and narrow on `event.type` and `event.eventType` in TypeScript, as in the subscribe example. If you prefer callbacks to iterating in Python, register them with `socket.on` using the `EventType` enum from `agentmail.core.events` (open, message, error, close) and run `socket.start_listening()`. In TypeScript, `socket.on` takes the same four events as strings, and `socket.close()` ends the connection.
+For received mail, the SDKs expose typed fields: match with `isinstance` in Python and narrow on `event.type` and `event.eventType` in TypeScript, as in the subscribe example. If you prefer callbacks to iterating in Python, register them with `socket.on` using the `EventType` enum from `agentmail.core.events` (open, message, error, close) and run `socket.start_listening()`. In TypeScript, `socket.on` takes the same four events as strings, and `socket.close()` ends the connection. Subscribe right after `connect()`, not in an `open` handler. The socket is already open by then, so a handler you add afterward runs only on later reconnects.
 
 ## Disconnection and recovery
 
@@ -430,7 +430,7 @@ Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python).
 | Receive | `socket.on("message", handler)`, narrow on `event.type` then `event.eventType` | `for event in socket:` with `isinstance` checks, or `socket.on(...)` plus `socket.start_listening()` using `EventType` from `agentmail.core.events` |
 | Close | `socket.close()` | leave the `with` block |
 
-TypeScript `connect()` resolves once the socket is open, so frames can be sent immediately. Install details: `/integrations/sdks-and-cli`.
+TypeScript `connect()` resolves once the socket is open, so frames can be sent immediately. Subscribe right after it, not in an `open` handler. A handler you add afterward runs only on later reconnects. Install details: `/integrations/sdks-and-cli`.
 
 ## Facts
 
