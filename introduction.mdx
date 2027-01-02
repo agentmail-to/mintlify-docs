@@ -13,7 +13,7 @@ AgentMail is an email API. Your code can create an inbox for each agent and get 
 
 - Sign up for services and read the verification codes and receipts that come back.
 - Hold a real identity on [your own domain](/advanced/custom-domains) that teammates can CC and forward to.
-- Exchange email with people who use their regular email accounts. Before verification, an agent that signed up through the CLI can email only its attached owner.
+- Exchange email with people who use their regular email accounts. Before verification, an agent that signed up through the CLI can email only its attached owner, and sees mail from that owner only.
 - Keep agent mail out of human mailboxes.
 
 ## Why AgentMail
@@ -127,7 +127,7 @@ AgentMail is an email API built for AI agents. An inbox gives an agent a real ad
 
 ### What your agent can do with its own inbox
 
-- An AgentMail inbox is a real email address. The agent receives mail at the address and sends from the address through the API. Before verification, an agent that signed up through the CLI can email only its attached owner.
+- An AgentMail inbox is a real email address. The agent receives mail at the address and sends from the address through the API. Before verification, an agent that signed up through the CLI can email only its attached owner, and sees mail from that owner only.
 - The inbox address appears in the From line of the agent's mail and can live on your own domain (see `/advanced/custom-domains`).
 - Mail addressed to the agent's inbox stays out of human mailboxes because the address belongs to the agent.
 - Allow and block lists decide who an inbox can send to and receive from (see `/core/inbound-control`).
