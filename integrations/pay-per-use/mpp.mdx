@@ -42,7 +42,7 @@ import { AgentMailClient } from "agentmail";
 const account = privateKeyToAccount(process.env.TEMPO_PRIVATE_KEY as `0x${string}`);
 const mppx = Mppx.create({
   methods: [tempo({ account })],
-  // The WebSocket host issues its challenge in the API host's name.
+  // Needed for WebSocket connections.
   trustedTempoProofRealms: { "https://mpp.ws.agentmail.to": "mpp.api.agentmail.to" },
 });
 
@@ -52,7 +52,7 @@ const inboxes = await client.inboxes.list();
 console.log(inboxes.count);
 ```
 
-When you pass `mppx`, the SDK sends API requests to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. The paths, methods, and responses match the regular API. The API host serves only some of the regular endpoints. Most of the others return `404`. Its [OpenAPI file](https://mpp.api.agentmail.to/openapi.json) lists every endpoint it serves, with prices.
+When you pass `mppx`, the SDK sends API requests to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. The paths, methods, and responses match the regular API. The API host serves only some of the regular endpoints. Its [OpenAPI file](https://mpp.api.agentmail.to/openapi.json) lists every endpoint it serves, with prices.
 
 A count in the output (`0` on a fresh wallet) means the client completed a full challenge and credential exchange with AgentMail.
 
@@ -125,7 +125,7 @@ socket.on("message", (event) => {
 socket.sendSubscribe({ type: "subscribe", inboxIds: [inbox.inboxId] });
 ```
 
-Connecting is free. The SDK completes the same challenge and credential exchange before the socket opens, so the connection is tied to your wallet like every other request. The WebSocket host issues its challenge in the API host's name, `mpp.api.agentmail.to`. `mppx` refuses to sign for a name other than the host that sent it, so the client from step 1 pins that name with `trustedTempoProofRealms`. Without it, `connect()` fails with `Refusing to sign Tempo proof for realm "mpp.api.agentmail.to"`.
+Connecting is free. The SDK completes the same challenge and credential exchange before the socket opens, so the connection is tied to your wallet like every other request. WebSocket connections need the `trustedTempoProofRealms` setting from step 1.
 
 ## 4. Know what each request costs
 
@@ -177,7 +177,7 @@ import { AgentMailClient } from "agentmail";
 const account = privateKeyToAccount(process.env.TEMPO_PRIVATE_KEY as `0x${string}`);
 const mppx = Mppx.create({
   methods: [tempo({ account })],
-  // The WebSocket host issues its challenge in the API host's name.
+  // Needed for WebSocket connections.
   trustedTempoProofRealms: { "https://mpp.ws.agentmail.to": "mpp.api.agentmail.to" },
 });
 
@@ -209,7 +209,7 @@ socket.sendSubscribe({ type: "subscribe", inboxIds: [inbox.inboxId] });
 npm install agentmail@0.5.58 mppx@0.22.14 viem@2.58.13
 ```
 
-- Create the payer: `Mppx.create({ methods: [tempo({ account })], trustedTempoProofRealms: { "https://mpp.ws.agentmail.to": "mpp.api.agentmail.to" } })` with an account from `privateKeyToAccount` in `viem/accounts`. The WebSocket host issues its challenge in the API host's name, and `mppx` refuses to sign it without that pin.
+- Create the payer: `Mppx.create({ methods: [tempo({ account })], trustedTempoProofRealms: { "https://mpp.ws.agentmail.to": "mpp.api.agentmail.to" } })` with an account from `privateKeyToAccount` in `viem/accounts`. WebSocket connections need the `trustedTempoProofRealms` entry.
 - Route every request through it: `new AgentMailClient({ mppx })`.
 - List inboxes, free: `client.inboxes.list()`.
 - Create an inbox, $2.00: `client.inboxes.create({ displayName: "Support agent" })`. Pass `username` to pick the part before `@agentmail.to`.
@@ -219,7 +219,7 @@ More SDK surface: `/integrations/sdks-and-cli`.
 
 ## Facts
 
-- With `mppx` set, API requests go to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. Paths, methods, and responses match the regular API. The API host serves only the endpoints in `https://mpp.api.agentmail.to/openapi.json`. Other paths return `404`, unless they fit a listed route with an ID in that place, such as `/v0/threads/search`.
+- With `mppx` set, API requests go to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. Paths, methods, and responses match the regular API. The API host serves only the endpoints in `https://mpp.api.agentmail.to/openapi.json`.
 - AgentMail charges MPP requests in USDC.e, a bridged form of USDC, on the Tempo blockchain, chain id `4217`.
 - Prices: create an inbox $2.00. Send an email (send, reply, forward, or send a draft) $0.01. Create a draft, webhook, pod, or inbound-control entry $0.01. Add a custom domain $10.00. Everything else, including reads and WebSocket connections, is free.
 - The price of a request is the `amount` in its challenge, in the currency's 6-decimal units, so `2000000` is $2.00. The client reads it before it pays and pays exactly what the challenge asks.

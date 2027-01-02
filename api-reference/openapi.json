@@ -7,7 +7,7 @@
         ],
         "operationId": "agent_signUp",
         "summary": "Sign Up",
-        "description": "Create a new agent organization with an inbox and API key. This endpoint is for signing up for the first time. If you've already signed up, you're all set — just use your existing API key.\n\nA 6-digit OTP is sent to the human's email for verification.\n\nThe new organization starts with 1 inbox, no custom domains, and 10 emails per day, which can be sent only to `human_email` until the organization is verified. Until then the inbox also shows mail from `human_email` only: mail from other senders is held, and becomes readable after verification.\n\n`human_email` is optional. Without it, the inbox cannot send to anyone, and shows only mail from AgentMail, until a human is attached with the attach human endpoint or, for a US-region inbox, claims it in the AgentMail Console with the API key (see [How do I claim my agent's inbox?](https://docs.agentmail.to/knowledge-base/claiming-agent-inbox)). There is also no way to recover the API key, so store it durably. Calling sign-up again without `human_email` creates a new organization, which needs a different `username`: the original username stays with the lost organization's inbox.\n\nThis endpoint is idempotent. Calling it again with the same `human_email` will rotate the API key and resend the OTP if expired.\n\nThe returned API key has limited permissions until the organization is verified via the verify endpoint.\n\n**CLI:**\n```bash\nagentmail agent sign-up --human-email user@example.com --username my-agent\n```",
+        "description": "Create a new agent organization with an inbox and API key. This endpoint is for signing up for the first time. If you've already signed up, you're all set — just use your existing API key.\n\nA 6-digit OTP is sent to the human's email for verification.\n\nThe new organization starts with 1 inbox, no custom domains, and 10 emails per day, which can be sent only to `human_email` until the organization is verified.\n\n`human_email` is optional. Without it, the inbox can receive email but cannot send to anyone until a human is attached with the attach human endpoint or, for a US-region inbox, claims it in the AgentMail Console with the API key (see [How do I claim my agent's inbox?](https://docs.agentmail.to/knowledge-base/claiming-agent-inbox)). There is also no way to recover the API key, so store it durably. Calling sign-up again without `human_email` creates a new organization, which needs a different `username`: the original username stays with the lost organization's inbox.\n\nThis endpoint is idempotent. Calling it again with the same `human_email` will rotate the API key and resend the OTP if expired.\n\nThe returned API key has limited permissions until the organization is verified via the verify endpoint.\n\n**CLI:**\n```bash\nagentmail agent sign-up --human-email user@example.com --username my-agent\n```",
         "responses": {
           "200": {
             "description": "Response with status 200",
@@ -22734,7 +22734,7 @@
         "properties": {
           "human_email": {
             "type": "string",
-            "description": "Email address of the human who owns the agent. A 6-digit OTP will be sent to this address.\nOmit it to sign up without an owner: the inbox cannot send, and shows only mail from AgentMail, until a human is attached with the attach human endpoint."
+            "description": "Email address of the human who owns the agent. A 6-digit OTP will be sent to this address.\nOmit it to get a receive-only inbox: it can receive email but cannot send until a human is attached with the attach human endpoint."
           },
           "username": {
             "type": "string",
@@ -29240,7 +29240,7 @@
           },
           "message_reply": {
             "type": "boolean",
-            "description": "Reserved. It grants nothing yet. Replies need `message_send`, with a bearer key or a registered public key."
+            "description": "Reply and reply-all when the request is signed with a registered public key. Every reply also needs `message_send`."
           },
           "message_send": {
             "type": "boolean",
@@ -29309,6 +29309,10 @@
           "webhook_delete": {
             "type": "boolean",
             "description": "Delete webhooks."
+          },
+          "websocket_connect": {
+            "type": "boolean",
+            "description": "Open WebSocket connections. A key that has a `permissions` object can't connect\nwithout it. A registered public key can't have this permission."
           },
           "domain_read": {
             "type": "boolean",

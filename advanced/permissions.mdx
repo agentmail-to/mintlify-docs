@@ -175,8 +175,8 @@ For an organization created through [agent signup](/agent-onboarding), verify th
 | Action | Permission |
 | --- | --- |
 | Read messages, list or search threads | `message_read` |
-| Send, reply, reply all or forward, with any kind of key | `message_send` |
-| Nothing yet. It's reserved, and replies need `message_send` | `message_reply` |
+| Send, reply, reply all or forward | `message_send` |
+| Reply or reply all with a registered public key | `message_reply`, and `message_send` too |
 | Change labels on messages or threads | `message_update` |
 | Delete messages or entire threads | `message_delete` |
 
@@ -217,6 +217,16 @@ A key can grant only permissions it holds. Issue the reviewer key from a key tha
 | Remove a subscription | `webhook_delete` |
 
 Check event-specific permissions too. Retire polling subscriptions separately from their API keys.
+
+## WebSockets
+
+| Action | Permission |
+| --- | --- |
+| Open a connection | `websocket_connect` |
+
+To open a [WebSocket](/advanced/websockets) connection, a key with a `permissions` object needs `websocket_connect`. A key without a `permissions` object can connect. The permission only opens the connection. Event-specific permissions still decide which events arrive.
+
+Set `websocket_connect` with the Python SDK or the HTTP API. The TypeScript SDK (0.5.73 and earlier) leaves it out of the request, and the CLI (1.10.5 and earlier) rejects it. To add it to a restricted key, [update the key](#update-permissions) with `"websocket_connect": true`. The key keeps its other permissions. You can’t give this permission to a registered public key.
 
 ## Domains and lists
 

@@ -560,7 +560,7 @@ More operations: `/integrations/sdks-and-cli`.
 - Mail sent on the Free and Agent plans carries a "Sent via AgentMail" footer, on a custom domain too. A paid plan sends without the footer.
 - Agent signup returns `api_key`, `inbox_id` and `organization_id`. Store them durably. Repeating signup with the same human email rotates the key.
 - Use an address outside `@agentmail.to` for `--human-email`. The agent's inbox can still use `@agentmail.to`.
-- Until verification, send only to the attached owner. The inbox shows only the owner's mail, and mail from other senders is held with the `blocked` label until verification. Without an owner the inbox can't send and shows only mail from AgentMail. After ten failed attempts, wait for the code to expire (24 hours from issue). Use `agentmail agent attach-human` with the same address after expiry to get a new code without rotating the key.
+- Until verification, send only to the attached owner. Without an owner the inbox is receive-only. After ten failed attempts, wait for the code to expire (24 hours from issue). Use `agentmail agent attach-human` with the same address after expiry to get a new code without rotating the key.
 
 ## Not supported
 

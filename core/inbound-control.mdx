@@ -11,11 +11,10 @@ description: "Filter incoming email by sender and review what your agent skips."
 
 ## Understand how inbound mail is classified
 
-By default, AgentMail hides messages from blocked senders when your agent lists its mail. You can still retrieve those messages. Three checks can cause AgentMail to drop mail before it reaches the inbox.
+By default, AgentMail hides messages from blocked senders when your agent lists its mail. You can still retrieve those messages. Two checks can cause AgentMail to drop mail before it reaches the inbox.
 
 - AgentMail drops messages that carry a virus.
 - DMARC checks whether the sender is authorized to use the domain in the From address. If the check fails, AgentMail drops the message when the domain asks receivers to quarantine or reject it (a policy of `quarantine` or `reject`).
-- AgentMail drops mail that it can't parse, or that has no From or Date header.
 
 A DMARC failure gets one more check: AgentMail validates the message's ARC chain, and when a trusted forwarder (google.com, microsoft.com, outlook.com, or icloud.com) sealed it, the original sender's authentication results replace the failing ones. Forwarding can break SPF or DKIM, so this check can let forwarded mail pass.
 
@@ -48,8 +47,6 @@ The list check picks one pair of lists per message:
 - A message in a conversation your inbox has already sent into is checked against its `reply` lists.
 
 With no applicable `reply` entries, a restrictive `receive` allow list won’t block answers to mail your agent sent.
-
-An `allow` entry also keeps the `spam` label off mail from a sender that passes authentication. For a reply that the `reply` lists don’t block, an entry in the `receive` allow list does this too.
 
 ## Allow or block a sender
 
@@ -158,7 +155,7 @@ An inbox has six lists, an `allow` and a `block` list for each direction:
 
 You read one list at a time, naming its direction and type. An entry lives on the allow or the block list of a direction, never both. AgentMail also keeps a separate layer of read-only suppression entries on the organization's `send` block list, added when a recipient hard-bounces, complains of spam, or unsubscribes. They show `read_only: true` when listed, and the API cannot remove them.
 
-Some allow entries are automatic too. Agent sign-up puts the email address you signed up with on the organization's `send` allow list, so an unverified organization can email only that address. It also puts that address and AgentMail's own on the `receive` allow list. Mail from anyone else is stored with `blocked`, which no key of an unverified organization can read. Completing verification deletes these entries, and you can then read the held mail with `include_blocked`.
+One allow entry is automatic too. Agent sign-up seeds the organization's `send` allow list with a single entry, the email address you signed up with, so an unverified organization can email only that address. Completing verification deletes the entry.
 
 Seeing what filtering is active is the first step in debugging why a sender got through or got blocked.
 
@@ -280,7 +277,7 @@ AgentMail lists are an application-level decision layer. Amazon SES, the underly
 
 A service-created read-only suppression also outranks your own entries: it continues to block the recipient even when an allow entry exists.
 
-AgentMail's own suppression entries are the record you can inspect: list the organization's `send` block entries and look for `read_only: true`. The API can't remove them. If a hard-bounced address works again, an organization admin can reactivate it once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email [support@agentmail.cc](mailto:support@agentmail.cc) and the delivery problem is checked before the entry is lifted, which covers the provider-level record in the same review.
+AgentMail's own suppression entries are the record you can inspect: list the organization's `send` block entries and look for `read_only: true`. The API can't remove them. If a hard-bounced address works again, an organization admin can reactivate it on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and bounces you can't reactivate, email [support@agentmail.cc](mailto:support@agentmail.cc) and the delivery problem is checked before the entry is lifted, which covers the provider-level record in the same review.
 
 ## See mail that was filtered
 
@@ -418,12 +415,11 @@ Full reference: `/integrations/sdks-and-cli`.
 
 ### Understand how inbound mail is classified
 
-- Three checks drop inbound mail: a virus scan, a DMARC failure when the sender's policy is `quarantine` or `reject`, and mail that can't be parsed or has no From or Date header. Dropped mail is never stored and no bounce goes back, so the sender's mail server may still report the message as delivered.
+- Two checks drop inbound mail: a virus scan, and a DMARC failure when the sender's policy is `quarantine` or `reject`. Dropped mail is never stored and no bounce goes back, so the sender's mail server may still report the message as delivered.
 - Before an enforcing DMARC failure drops a message, AgentMail validates the message's ARC chain. When a trusted forwarder (google.com, microsoft.com, outlook.com, or icloud.com) sealed it, the original sender's authentication results replace the failing ones. This can let mail auto-forwarded from a Gmail or Outlook account pass.
 - In an active inbox, mail that passes these checks starts with `received` and `unread`. The remaining checks add labels instead of dropping the message: `unauthenticated` (the sender could not be verified), `spam` (failed spam screening), `blocked` (a list blocks the sender). One message can collect several.
 - Messages labeled `spam`, `unauthenticated`, or `blocked` are hidden from message and thread listings by default.
 - A message that starts a fresh conversation is checked against the inbox's `receive` lists. A message in a conversation the inbox has already sent into is checked against its `reply` lists. With no applicable `reply` entries, lists won’t block replies.
-- An `allow` entry also keeps the `spam` label off mail from a sender that passes authentication. For a reply that the `reply` lists don’t block, an entry in the `receive` allow list does this too.
 - An inbox has six lists: an `allow` and a `block` list for each of `receive` (new inbound mail), `reply` (replies), and `send` (outbound recipients). An entry lives on the allow or the block list of a direction, never both.
 - An entry containing `@` matches that one address and stores `entry_type` `email`. A bare domain matches every address on it and stores `entry_type` `domain`.
 - A matching inbound `block` entry adds the `blocked` label. The message stays in the inbox. Once an allow list has any entry, mail from unmatched senders gets the `blocked` label. With no allow entries, only matching block rules add `blocked`.
@@ -438,17 +434,17 @@ Full reference: `/integrations/sdks-and-cli`.
 
 - Provider suppression can still prevent delivery after you remove a list entry. An allow entry cannot override a read-only suppression.
 - AgentMail keeps read-only suppression entries on the organization's `send` block list, added when a recipient hard-bounces, complains of spam, or unsubscribes. They show `read_only: true` when listed.
-- Agent sign-up seeds the organization's `send` allow list with the sign-up email address, so an unverified organization can email only that address. A send to anyone else fails with `403` `message_rejected`. It also seeds the `receive` allow list with that address and AgentMail's own, so mail from anyone else is stored with `blocked`, and no key of an unverified organization holds `label_blocked_read`. Completing verification deletes these entries. The held mail is then readable with `include_blocked`.
+- Agent sign-up seeds the organization's `send` allow list with the sign-up email address, so an unverified organization can email only that address. A send to anyone else fails with `403` `message_rejected`. Completing verification deletes the entry.
 - Check the inbox status, key permissions, hidden labels and every page. A missing message alone doesn’t prove that AgentMail dropped it.
 - Filtered mail is stored. Message and thread listings return it with `include_blocked`, `include_spam`, `include_unauthenticated`, and `include_trash` (mail moved to trash with the `trash` label).
 - Each include flag needs the matching read permission on the API key, like `label_blocked_read` for `include_blocked`. Keys created without a permissions restriction hold them all.
 
 ## Not supported
 
-- Dropped mail (a virus, an enforcing DMARC failure with no trusted ARC rescue, or mail that can't be parsed) is never stored. It appears in no listing even with every include flag set, and no bounce goes back to the sender.
+- Dropped mail (a virus, or an enforcing DMARC failure with no trusted ARC rescue) is never stored. It appears in no listing even with every include flag set, and no bounce goes back to the sender.
 - Creating an entry does not relabel or remove messages already delivered. Entries filter only mail that arrives after they exist.
 - An entry cannot sit on both the allow and the block list of the same scope and direction. The create fails with `409` `conflict`.
-- Read-only suppression entries cannot be removed through the API. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the Console (`https://console.agentmail.to/dashboard/lists`). For complaints, unsubscribes and older bounces, email support@agentmail.cc.
+- Read-only suppression entries cannot be removed through the API. An organization admin can reactivate a hard-bounced address on the **Lists** page in the Console (`https://console.agentmail.to/dashboard/lists`). For complaints, unsubscribes and bounces you can't reactivate, email support@agentmail.cc.
 - A pod or organization entry cannot be removed through the inbox path. The delete finds nothing there. Remove the entry at the scope that owns it.
 
 ## Good to know
