@@ -80,6 +80,8 @@ Connect to `wss://ws.agentmail.to/v0` with the same API key you use for the rest
 
 The SDKs pass the key for you. The TypeScript SDK (0.5.58) sends the key in both the header and the URL by default. Redact `api_key` in URL logs. On a raw connection, prefer the header to keep the key out of the URL. A webhook signing secret or polling token won’t authenticate this connection.
 
+A key created with a `permissions` object also needs [`websocket_connect`](/advanced/permissions#websockets) to open the connection.
+
 <CodeGroup>
 
 ```bash API
@@ -213,7 +215,7 @@ Wait for the `subscribed` frame before you rely on delivery. Check any scope and
 
 <Accordion title="Troubleshooting">
 
-- **The handshake is rejected with HTTP `403`.** The key is missing, mistyped, or revoked; a handshake without a valid key is rejected, and that covers all three alike.
+- **The handshake is rejected with HTTP `403`.** The key is missing, mistyped, or revoked; a handshake without a valid key is rejected, and that covers all three alike. A key with a `permissions` object gets the same `403` unless it has [`websocket_connect`](/advanced/permissions#websockets).
 
 If a subscribe frame fails, an `error` frame comes back instead of the `subscribed` confirmation, carrying the same `code`, `message`, and `fix` fields as [API errors](/advanced/errors). The possible causes:
 
@@ -437,7 +439,7 @@ TypeScript `connect()` resolves once the socket is open, so frames can be sent i
 ### Connect and authenticate
 
 - Connection URL: `wss://ws.agentmail.to/v0`. Authenticate the handshake with an `Authorization: Bearer <api_key>` header, an `api_key` query parameter, or an `auth_token` query parameter. Prefer the header on a raw connection. The TypeScript SDK (0.5.58) sends the key in both the header and the URL by default. Redact `api_key` in URL logs. Use the API key, not a webhook signing secret or polling token.
-- A handshake without a valid key is rejected with HTTP `403`. Missing, mistyped, and revoked keys all get the same `403`.
+- A handshake without a valid key is rejected with HTTP `403`. Missing, mistyped, and revoked keys all get the same `403`. So does a key that has a `permissions` object without `websocket_connect`.
 - Client frames: `subscribe` and `unsubscribe`. Server frames: `subscribed`, `unsubscribed`, `event`, and `error`. Check `type` first on every incoming frame.
 - Subscribe frame fields: `type` (required, always `subscribe`), `inbox_ids`, `pod_ids`, `event_types` (all optional). A pod subscription covers every inbox in the pod.
 - A subscribe frame with neither `inbox_ids` nor `pod_ids` subscribes to the key's whole scope: the organization for an organization key, the pod for a pod key, the inbox for an inbox key.
@@ -499,7 +501,7 @@ The SDK includes `audit_log.created` in its shared filter type but leaves it out
 
 | Error | Status or frame | Cause | Fix |
 | --- | --- | --- | --- |
-| `403` | HTTP handshake response | Missing, mistyped, or revoked API key | Connect again with a valid key |
+| `403` | HTTP handshake response | Missing, mistyped, or revoked API key, or a key whose `permissions` object lacks `websocket_connect` | Connect again with a valid key, or add `websocket_connect` to the key |
 | `not_found` | `error` frame | An id in `inbox_ids` or `pod_ids` is not visible to the key | Fix the typo or use a key whose scope covers the resource |
 | `validation_error` | `error` frame | A malformed field, for example an event type that does not exist | Correct the field named in the `errors` array and resend |
 | `forbidden` | `error` frame | An inbox-scoped connection named `pod_ids` | Reconnect with a pod- or organization-scoped key |

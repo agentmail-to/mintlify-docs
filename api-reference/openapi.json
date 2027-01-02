@@ -29310,6 +29310,10 @@
             "type": "boolean",
             "description": "Delete webhooks."
           },
+          "websocket_connect": {
+            "type": "boolean",
+            "description": "Open WebSocket connections. A key that has a `permissions` object can't connect\nwithout it. A registered public key can't have this permission."
+          },
           "domain_read": {
             "type": "boolean",
             "description": "Read domain details."
