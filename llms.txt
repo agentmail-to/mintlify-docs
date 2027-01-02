@@ -71,6 +71,7 @@ Build from an example:
 - [Provision inboxes with SCIM](https://docs.agentmail.to/advanced/scim.md): Map Okta or Microsoft Entra users to inboxes and plan for deactivation.
 - [Stream with a stored credential](https://docs.agentmail.to/advanced/proxy-stream.md): Point a server SDK at the credential proxy and detect incomplete responses.
 - [Watch and take over a browser](https://docs.agentmail.to/advanced/browser-live-view.md): Open a cloud browser's live view so a person can act in it, and leave its dialogs to them.
+- [Run CDP code through the API](https://docs.agentmail.to/advanced/browser-execute.md): Send JavaScript over HTTPS to drive a cloud browser when your agent can't open a WebSocket.
 
 ## Support
 

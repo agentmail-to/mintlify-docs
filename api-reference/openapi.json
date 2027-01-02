@@ -7,7 +7,7 @@
         ],
         "operationId": "agent_signUp",
         "summary": "Sign Up",
-        "description": "Create a new agent organization with an inbox and API key. This endpoint is for signing up for the first time. If you've already signed up, you're all set — just use your existing API key.\n\nA 6-digit OTP is sent to the human's email for verification.\n\nThe new organization starts with 1 inbox, no custom domains, and 10 emails per day, which can be sent only to `human_email` until the organization is verified.\n\n`human_email` is optional. Without it, the inbox can receive email but cannot send to anyone until a human is attached with the attach human endpoint or, for a US-region inbox, claims it in the AgentMail Console with the API key (see [How do I claim my agent's inbox?](https://docs.agentmail.to/knowledge-base/claiming-agent-inbox)). There is also no way to recover the API key, so store it durably. Calling sign-up again without `human_email` creates a new organization, which needs a different `username`: the original username stays with the lost organization's inbox.\n\nThis endpoint is idempotent. Calling it again with the same `human_email` will rotate the API key and resend the OTP if expired.\n\nThe returned API key has limited permissions until the organization is verified via the verify endpoint.\n\n**CLI:**\n```bash\nagentmail agent sign-up --human-email user@example.com --username my-agent\n```",
+        "description": "Create a new agent organization with an inbox and API key. This endpoint is for signing up for the first time. If you've already signed up, you're all set — just use your existing API key.\n\nA 6-digit OTP is sent to the human's email for verification.\n\nThe new organization starts with 1 inbox, no custom domains, and 10 emails per day, which can be sent only to `human_email` until the organization is verified. Until then the inbox also shows mail from `human_email` only: mail from other senders is held, and becomes readable after verification.\n\n`human_email` is optional. Without it, the inbox cannot send to anyone, and shows only mail from AgentMail, until a human is attached with the attach human endpoint or, for a US-region inbox, claims it in the AgentMail Console with the API key (see [How do I claim my agent's inbox?](https://docs.agentmail.to/knowledge-base/claiming-agent-inbox)). There is also no way to recover the API key, so store it durably. Calling sign-up again without `human_email` creates a new organization, which needs a different `username`: the original username stays with the lost organization's inbox.\n\nThis endpoint is idempotent. Calling it again with the same `human_email` will rotate the API key and resend the OTP if expired.\n\nThe returned API key has limited permissions until the organization is verified via the verify endpoint.\n\n**CLI:**\n```bash\nagentmail agent sign-up --human-email user@example.com --username my-agent\n```",
         "responses": {
           "200": {
             "description": "Response with status 200",
@@ -5953,6 +5953,132 @@
         ],
         "x-mint": {
           "href": "/api-reference/inboxes/browsers/update"
+        }
+      }
+    },
+    "/v0/inboxes/{inbox_id}/browsers/{browser_id}/execute": {
+      "post": {
+        "tags": [
+          "inboxes > browsers"
+        ],
+        "operationId": "inboxes_browsers_execute",
+        "summary": "Execute Inbox Browser Code",
+        "parameters": [
+          {
+            "name": "inbox_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/inboxes_InboxId"
+            }
+          },
+          {
+            "name": "browser_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/browsers_BrowserId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/browsers_ExecuteBrowserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response with status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error response with status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error response with status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error response with status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error response with status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error response with status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/browsers_ExecuteBrowserRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/inboxes/browsers/execute"
         }
       }
     },
@@ -12623,6 +12749,124 @@
         ],
         "x-mint": {
           "href": "/api-reference/browsers/update"
+        }
+      }
+    },
+    "/v0/browsers/{browser_id}/execute": {
+      "post": {
+        "tags": [
+          "browsers"
+        ],
+        "operationId": "browsers_execute",
+        "summary": "Execute Browser Code",
+        "parameters": [
+          {
+            "name": "browser_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/browsers_BrowserId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/browsers_ExecuteBrowserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response with status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error response with status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error response with status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error response with status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error response with status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error response with status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/browsers_ExecuteBrowserRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/browsers/execute"
         }
       }
     },
@@ -19697,6 +19941,132 @@
         }
       }
     },
+    "/v0/pods/{pod_id}/browsers/{browser_id}/execute": {
+      "post": {
+        "tags": [
+          "pods > browsers"
+        ],
+        "operationId": "pods_browsers_execute",
+        "summary": "Execute Pod Browser Code",
+        "parameters": [
+          {
+            "name": "pod_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/pods_PodId"
+            }
+          },
+          {
+            "name": "browser_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/browsers_BrowserId"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Response with status 200",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/browsers_ExecuteBrowserResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response with status 400",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error response with status 403",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response with status 404",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error response with status 409",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error response with status 429",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Error response with status 502",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error response with status 503",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/browsers_ExecuteBrowserRequest"
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "Bearer": []
+          }
+        ],
+        "x-mint": {
+          "href": "/api-reference/pods/browsers/execute"
+        }
+      }
+    },
     "/v0/pods/{pod_id}/lists/{direction}/{type}": {
       "get": {
         "tags": [
@@ -22364,7 +22734,7 @@
         "properties": {
           "human_email": {
             "type": "string",
-            "description": "Email address of the human who owns the agent. A 6-digit OTP will be sent to this address.\nOmit it to get a receive-only inbox: it can receive email but cannot send until a human is attached with the attach human endpoint."
+            "description": "Email address of the human who owns the agent. A 6-digit OTP will be sent to this address.\nOmit it to sign up without an owner: the inbox cannot send, and shows only mail from AgentMail, until a human is attached with the attach human endpoint."
           },
           "username": {
             "type": "string",
@@ -28098,6 +28468,94 @@
         ],
         "title": "UpdateBrowserRequest"
       },
+      "browsers_ExecuteBrowserTimeoutMs": {
+        "type": "integer",
+        "minimum": 1000,
+        "maximum": 10000,
+        "title": "ExecuteBrowserTimeoutMs"
+      },
+      "browsers_ExecuteBrowserRequest": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "timeout_ms": {
+            "$ref": "#/components/schemas/browsers_ExecuteBrowserTimeoutMs"
+          },
+          "reset": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "ExecuteBrowserRequest"
+      },
+      "browsers_ExecuteBrowserError": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          },
+          "stack": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "message"
+        ],
+        "title": "ExecuteBrowserError"
+      },
+      "browsers_ExecuteBrowserLog": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "text"
+        ],
+        "title": "ExecuteBrowserLog"
+      },
+      "browsers_ExecuteBrowserResponse": {
+        "type": "object",
+        "properties": {
+          "result": {
+            "description": "Any type"
+          },
+          "error": {
+            "$ref": "#/components/schemas/browsers_ExecuteBrowserError"
+          },
+          "logs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/browsers_ExecuteBrowserLog"
+            }
+          },
+          "reset": {
+            "type": "boolean"
+          },
+          "duration_ms": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "logs",
+          "reset",
+          "duration_ms"
+        ],
+        "title": "ExecuteBrowserResponse"
+      },
       "lists_Direction": {
         "type": "string",
         "enum": [
@@ -28782,7 +29240,7 @@
           },
           "message_reply": {
             "type": "boolean",
-            "description": "Reply and reply-all when the request is signed with a registered public key. Bearer keys reply with `message_send`."
+            "description": "Reserved. It grants nothing yet. Replies need `message_send`, with a bearer key or a registered public key."
           },
           "message_send": {
             "type": "boolean",
@@ -28906,7 +29364,7 @@
           },
           "app_connect": {
             "type": "boolean",
-            "description": "Sign in to apps as an inbox: connect an app, authorize an inbox, and mint the\nsign-in keys. A bearer key created with a `permissions` object that leaves this out\ndoesn't get it, whatever else the key holds. A public key registered without it takes the\nregistering key's value. Leaving it out of an update doesn't revoke it: send\n`app_connect: false`."
+            "description": "Sign in to apps as an inbox: connect an app, authorize an inbox, and mint the sign-in keys. Connecting an app and authorizing an inbox also need `api_key_create`. A bearer key created with a `permissions` object that leaves this out\ndoesn't get it, whatever else the key holds. A public key registered without it takes the\nregistering key's value. Leaving it out of an update doesn't revoke it: send\n`app_connect: false`."
           },
           "app_share_owner": {
             "type": "boolean",
