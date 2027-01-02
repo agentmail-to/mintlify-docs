@@ -7,7 +7,7 @@ An AgentMail inbox holds the mail and settings for one main address and any [ali
 
 ## Signatures
 
-After you [create an inbox](/quickstart), set `AGENTMAIL_INBOX_ID` to its ID. Set `AGENTMAIL_API_KEY` to a key with `inbox_read` and `inbox_update`. The US inbox URL for the changes below is `https://api.agentmail.to/v0/inboxes/{inbox_id}`.
+After you [create an inbox](/quickstart), set `AGENTMAIL_INBOX_ID` to its ID. Set `AGENTMAIL_API_KEY` to a key with `inbox_read` and `inbox_update`. To change a signature, use an organization key or a key for the pod that contains the inbox: a key scoped to the inbox itself gets `403`. The US inbox URL for the changes below is `https://api.agentmail.to/v0/inboxes/{inbox_id}`.
 
 Check your scheduled drafts first because the new signature can affect mail waiting to go out. This update replaces the existing name and signature on the selected inbox.
 
@@ -174,7 +174,7 @@ print(updated.inbox_id, updated.email, updated.aliases)
 
 Check that `email` shows the new address and `aliases` includes the old one. To switch back, set `email` to that alias. To stop receiving mail at an alias, send it in `remove_aliases`. If any address in a request is refused, nothing is saved.
 
-Use addresses on `agentmail.to` or on your [verified domain](/advanced/custom-domains), without a `+`. An alias’s domain must also receive mail. An inbox can have up to 5 aliases, including its old main addresses. Adding an alias on `agentmail.to` needs a paid plan, but you can change the main address there on any plan. You can’t remove the main address or the one the inbox was created with.
+Use addresses on `agentmail.to` or on your [verified domain](/advanced/custom-domains), without a `+`. An alias’s domain must also receive mail. An inbox can have up to 5 aliases, including its old main addresses. Adding an alias on `agentmail.to` needs a paid plan. You can change the main address there on any plan, but on the Free and Agent plans the inbox keeps only its original address and one other `agentmail.to` address. To change it again, send the previous one in `remove_aliases`. You can’t remove the main address or the one the inbox was created with.
 
 To move an inbox to a new domain, verify the domain first, then set `email` to an address on it. Keep the old domain connected so mail to the old address still arrives.
 

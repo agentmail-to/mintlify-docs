@@ -28,7 +28,7 @@ Your server handles the notifications. A **callback** is the public HTTPS URL wh
 
 A subscription lasts 72 hours. To ask for a different lifetime, up to 30 days, set `ttlMs` in the request. Each user or API key can have up to 20 active subscriptions per organization.
 
-Save the subscription ID and renew before `refreshBefore` with the same identity, URL, event name and arguments. To stop notifications, call `events/unsubscribe` with the same `name`, `arguments` and `delivery` (`mode` and `url`) you subscribed with, using a credential with `webhook_delete` permission. The subscription ID alone is rejected with error `-32602`.
+Save the subscription ID and renew before `refreshBefore` with the same identity, URL, event name and arguments. To stop notifications, call `events/unsubscribe` as the same user or API key that subscribed, with the same `name`, `arguments` and `delivery` (`mode` and `url`). The credential also needs `webhook_delete`. A different credential gets a success response but removes nothing. The subscription ID alone is rejected with error `-32602`.
 
 ## Handle a delivery
 
