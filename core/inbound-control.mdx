@@ -48,8 +48,6 @@ The list check picks one pair of lists per message:
 
 With no applicable `reply` entries, a restrictive `receive` allow list won’t block answers to mail your agent sent.
 
-An `allow` entry also keeps the `spam` label off mail from a sender that passes authentication. For a reply that the `reply` lists don’t block, an entry in the `receive` allow list does this too.
-
 ## Allow or block a sender
 
 By default, an inbox accepts mail from anyone. An entry defines who a list matches. An entry containing `@` matches that one address. A bare domain matches every address on it. What a match does depends on the list type:
@@ -422,7 +420,6 @@ Full reference: `/integrations/sdks-and-cli`.
 - In an active inbox, mail that passes these checks starts with `received` and `unread`. The remaining checks add labels instead of dropping the message: `unauthenticated` (the sender could not be verified), `spam` (failed spam screening), `blocked` (a list blocks the sender). One message can collect several.
 - Messages labeled `spam`, `unauthenticated`, or `blocked` are hidden from message and thread listings by default.
 - A message that starts a fresh conversation is checked against the inbox's `receive` lists. A message in a conversation the inbox has already sent into is checked against its `reply` lists. With no applicable `reply` entries, lists won’t block replies.
-- An `allow` entry also keeps the `spam` label off mail from a sender that passes authentication. For a reply that the `reply` lists don’t block, an entry in the `receive` allow list does this too.
 - An inbox has six lists: an `allow` and a `block` list for each of `receive` (new inbound mail), `reply` (replies), and `send` (outbound recipients). An entry lives on the allow or the block list of a direction, never both.
 - An entry containing `@` matches that one address and stores `entry_type` `email`. A bare domain matches every address on it and stores `entry_type` `domain`.
 - A matching inbound `block` entry adds the `blocked` label. The message stays in the inbox. Once an allow list has any entry, mail from unmatched senders gets the `blocked` label. With no allow entries, only matching block rules add `blocked`.

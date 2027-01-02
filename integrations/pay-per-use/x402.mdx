@@ -16,7 +16,7 @@ Paid requests use the regular AgentMail API paths, starting with `/v0`, on dedic
 | API | `https://x402.api.agentmail.to` |
 | WebSocket | `wss://x402.ws.agentmail.to` |
 
-The API host serves only some of the regular endpoints. Most of the others return `404`. Its [OpenAPI file](https://x402.api.agentmail.to/openapi.json) lists every endpoint it serves, with prices.
+The API host serves only some of the regular endpoints. Its [OpenAPI file](https://x402.api.agentmail.to/openapi.json) lists every endpoint it serves, with prices.
 
 Pick this path when your agent already holds a funded wallet. If your application has an AgentMail API key, follow the [Quickstart](/quickstart) and pay through a plan instead. If your agent's wallet is on Tempo, pay over [MPP](/integrations/pay-per-use/mpp).
 
@@ -373,7 +373,7 @@ x402.setSpendControls({
 
 ## Facts
 
-- API host `https://x402.api.agentmail.to`, WebSocket host `wss://x402.ws.agentmail.to`. Paths match the regular AgentMail API and start with `/v0`. The API host serves only the endpoints in `https://x402.api.agentmail.to/openapi.json`. Most other paths return `404`.
+- API host `https://x402.api.agentmail.to`, WebSocket host `wss://x402.ws.agentmail.to`. Paths match the regular AgentMail API and start with `/v0`. The API host serves only the endpoints in `https://x402.api.agentmail.to/openapi.json`.
 - The wallet is the credential. Every request, free ones included, carries a wallet signature, and the signature determines which inboxes the caller sees and owns.
 - Supported networks: Base (`eip155:8453`), Polygon (`eip155:137`), Avalanche C-Chain (`eip155:43114`), and X Layer (`eip155:196`) with an EVM wallet, Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) with a Solana wallet. All payments are in USDC, bridged USDC on X Layer.
 - `eip155:*` matches every EVM network. The client then pays on the first one that AgentMail quotes, currently Base, wherever the wallet's USDC is.

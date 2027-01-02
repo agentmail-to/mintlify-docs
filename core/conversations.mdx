@@ -270,7 +270,7 @@ for thread in results.threads:
 
 | Param | Type | What it means |
 | --- | --- | --- |
-| `q` | string | The search text. Matched against the start of any word in senders, recipients and the subject, and against whole words in message bodies and attachments. `refund` finds `refunds` in a subject, but not in a body. |
+| `q` | string | The search text. Matched against the start of any word in senders, recipients and the subject, and against whole words in message bodies. `refund` finds `refunds` in a subject, but not in a body. |
 | `limit` | integer | Results per page, up to 100. |
 | `page_token` | string | Where to resume. Pass the `next_page_token` from the previous page. |
 | `before`, `after` | RFC 3339 timestamp | Bound the results by time. |
@@ -684,7 +684,7 @@ Full reference: `/integrations/sdks-and-cli`.
 - Thread ids are UUIDs. Message ids look like `<...@mail.gmail.com>` or `<...@email.amazonses.com>` and contain `<`, `>`, and `@`, so URL-encode a `message_id` when building an API path by hand. The CLI and SDKs encode it automatically.
 - Message bodies: `text` and `html` are the body as sent, including the quoted copy of earlier messages. `extracted_text` and `extracted_html` are only what the message added.
 - Search endpoints: `GET /v0/inboxes/{inbox_id}/threads/search`, `GET /v0/inboxes/{inbox_id}/messages/search`, and `GET /v0/threads/search`. `q` is required. Optional: `limit` (up to 100), `page_token`, `before`, `after`.
-- Search matches `q` against the start of any word in senders, recipients and subject, and against whole words in message bodies and attachments (`refund` finds `refunds` in a subject, but not in a body). Results rank by relevance, not in time order.
+- Search matches `q` against the start of any word in senders, recipients and subject, and against whole words in message bodies (`refund` finds `refunds` in a subject, but not in a body). Results rank by relevance, not in time order.
 - Search covers sent and received mail, including outbound threads the default list leaves out. Threads carrying `spam`, `trash`, `blocked`, or `unauthenticated` are always excluded from search.
 - Search hits add `highlights`. Keys `from`, `recipients`, `subject`, and `text` appear only when that field matched, with matched terms wrapped in `**`.
 - Reach of the organization-wide `GET /v0/threads` and `GET /v0/threads/search` follows the API key: an organization key covers every inbox, a pod key covers its pod's inboxes, an inbox key covers only its own inbox. Every result row carries its `inbox_id`.
