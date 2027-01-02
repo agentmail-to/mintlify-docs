@@ -68,6 +68,7 @@ Build from an example:
 - [Agent Armor (Labs)](https://docs.agentmail.to/advanced/agent-armor.md): Check a message for signs of prompt injection and review held mail.
 - [Message expiry](https://docs.agentmail.to/advanced/message-expiry.md): Prepare workers and scheduled drafts for the optional 24-hour access window.
 - [Share a domain with Google Workspace](https://docs.agentmail.to/advanced/google-workspace.md): Keep Gmail handling existing addresses and route unrecognized addresses to AgentMail.
+- [Manage console access profiles](https://docs.agentmail.to/advanced/access-profiles.md): Assign and revoke member and group grants with an authorized organization key.
 - [Provision inboxes with SCIM](https://docs.agentmail.to/advanced/scim.md): Map Okta or Microsoft Entra users to inboxes and plan for deactivation.
 - [Stream with a stored credential](https://docs.agentmail.to/advanced/proxy-stream.md): Point a server SDK at the credential proxy and detect incomplete responses.
 - [Watch and take over a browser](https://docs.agentmail.to/advanced/browser-live-view.md): Open a cloud browser's live view so a person can act in it, and leave its dialogs to them.

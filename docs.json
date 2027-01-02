@@ -131,6 +131,7 @@
               "advanced/agent-armor",
               "advanced/message-expiry",
               "advanced/google-workspace",
+              "advanced/access-profiles",
               "advanced/scim",
               "advanced/proxy-stream",
               "advanced/browser-live-view",
@@ -316,6 +317,10 @@
     {
       "source": "/google-workspace",
       "destination": "/advanced/google-workspace"
+    },
+    {
+      "source": "/access-profiles",
+      "destination": "/advanced/access-profiles"
     },
     {
       "source": "/scim",
