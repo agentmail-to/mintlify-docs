@@ -157,7 +157,7 @@ If creation fails, here are the possible causes:
 
 ## Read queued events
 
-A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. Create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. In Python, that is `AutoConfigConsumer(token, SinkInCommon())`, with `SinkInCommon` from `svix.models`. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
+A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. In Python, that is `AutoConfigConsumer(token, SinkInCommon())`, with `SinkInCommon` from `svix.models`. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
 
 Call `receive` with the same consumer ID after a restart. Process events in order and commit each offset only after its work is durable. A commit covers earlier offsets too. If the second event fails, stop there. Committing the third would skip the second on restart. Deduplicate by `event_id` if uncommitted events return. Don’t assume the next `receive` will replay them immediately.
 
@@ -825,7 +825,7 @@ Install: `npm install agentmail` (TypeScript), `pip install agentmail` (Python),
 
 ## Read queued events
 
-A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. Create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. In Python, that is `AutoConfigConsumer(token, SinkInCommon())`, with `SinkInCommon` from `svix.models`. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
+A [polling webhook](/api-reference/inboxes/webhooks/polling/create) queues events between runs. In the US region, create one for an organization, pod or inbox. Store the returned `token` securely. The worker passes it to the Svix `AutoConfigConsumer` to read that queue. In Python, that is `AutoConfigConsumer(token, SinkInCommon())`, with `SinkInCommon` from `svix.models`. The API key manages the subscription. HTTP receivers use a signing `secret` to verify POSTs.
 
 Call `receive` with the same consumer ID after a restart. Process events in order and commit each offset only after its work is durable. A commit covers earlier offsets too. If the second event fails, stop there. Committing the third would skip the second on restart. Deduplicate by `event_id` if uncommitted events return. Don’t assume the next `receive` will replay them immediately.
 

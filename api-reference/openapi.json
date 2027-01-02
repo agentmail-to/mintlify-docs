@@ -29240,7 +29240,7 @@
           },
           "message_reply": {
             "type": "boolean",
-            "description": "Reserved. It grants nothing yet. Replies need `message_send`, with a bearer key or a registered public key."
+            "description": "Not used. Replies need `message_send`, with a bearer key or a registered public key."
           },
           "message_send": {
             "type": "boolean",

@@ -142,7 +142,7 @@ agentmail agent verify --otp-code "${OTP:?}" --format json
 unset OTP
 ```
 
-Wait for `"verified": true` before sending to other approved recipients. Mail that was held before verification has the `blocked` label: list it with `include_blocked`. New accounts still have limits on how many different people they can email. Check [Plans and usage](/advanced/plans-and-usage) for current allowances.
+Wait for `"verified": true` before sending to other approved recipients. New accounts still have limits on how many different people they can email. Check [Plans and usage](/advanced/plans-and-usage) for current allowances.
 
 The code expires 24 hours after AgentMail issues it. If you enter the wrong code ten times, you'll need to wait until it expires. Once the code expires, use [Attach human](/api-reference/agent/attach-human) with the **same owner address** to get a new code without replacing the API key.
 
