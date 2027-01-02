@@ -20,7 +20,7 @@ Both create a sign-in key: an API key with `type: "public_key"` and a `status` o
 ## Before you start
 
 - Choose an inbox you control and a bearer API key that can access it.
-- The key needs `app_connect` to connect apps and authorize sign-ins. A key created without a `permissions` object has broad access, including `app_connect`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
+- The key needs both `app_connect` and `api_key_create` to connect apps and authorize sign-ins. A key created without a `permissions` object takes the creating key's permissions. That's full access, including `app_connect`, when it's created in the Console or by a key that has no `permissions` object either. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
 - Enable `api_key_read` to check a key's status, `api_key_update` to change its permissions, and `api_key_delete` to revoke it.
 - Use the US API at `https://api.agentmail.to` for these flows.
 - Install the CLI with `npm install -g agentmail-cli`, the TypeScript SDK with `npm install agentmail`, or the Python SDK with `pip install agentmail`, and set `AGENTMAIL_API_KEY` in your environment.
@@ -33,7 +33,7 @@ Both create a sign-in key: an API key with `type: "public_key"` and a `status` o
 
 Find the app with [List Apps](/api-reference/apps/list) or [Search Apps](/api-reference/apps/search), then pass its `app_id` to Connect App. A catalog app can also be named by its `slug`, such as `firecrawl`, but store the `app_id`: it is the app's permanent ID. List and search show the curated catalog only. An unlisted app still connects if you have its `app_id`.
 
-Generate a UUID once per sign-in attempt and export it as `CONNECT_ID` before making the request. Reuse that value on retries. Keep shell tracing off. The shell examples capture the private response in `connection_json`.
+Keep shell tracing off. The shell examples capture the private response in `connection_json`.
 
 <CodeGroup>
 
@@ -41,7 +41,6 @@ Generate a UUID once per sign-in attempt and export it as `CONNECT_ID` before ma
 agentmail apps search --q "firecrawl"
 
 connection_json=$(agentmail apps connect --format json \
-  --idempotency-key "$CONNECT_ID" \
   --app-id e76814d4-0f9b-4838-badf-bccf777893a9 \
   --inbox-id agent@example.com)
 ```
@@ -54,7 +53,6 @@ const client = new AgentMailClient({ apiKey: process.env.AGENTMAIL_API_KEY! });
 const connection = await client.apps.connect(
   "e76814d4-0f9b-4838-badf-bccf777893a9",
   { inboxId: "agent@example.com" },
-  { headers: { "Idempotency-Key": process.env.CONNECT_ID! } },
 );
 const signInUrl = connection.magicUrl; // Open privately in the intended client.
 console.log(connection.apiKeyId);
@@ -70,7 +68,6 @@ client = AgentMail(api_key=os.environ["AGENTMAIL_API_KEY"])
 connection = client.apps.connect(
     "e76814d4-0f9b-4838-badf-bccf777893a9",
     request=ConnectAppBody(inbox_id="agent@example.com"),
-    request_options={"additional_headers": {"Idempotency-Key": os.environ["CONNECT_ID"]}},
 )
 sign_in_url = connection.magic_url  # Open privately in the intended client.
 print(connection.api_key_id)
@@ -79,7 +76,6 @@ print(connection.api_key_id)
 ```bash cURL
 connection_json=$(curl -X POST "https://api.agentmail.to/v0/apps/e76814d4-0f9b-4838-badf-bccf777893a9/connect" \
   -H "Authorization: Bearer $AGENTMAIL_API_KEY" \
-  -H "Idempotency-Key: $CONNECT_ID" \
   -H "Content-Type: application/json" \
   -d '{"inbox_id": "agent@example.com"}')
 ```
@@ -88,7 +84,7 @@ connection_json=$(curl -X POST "https://api.agentmail.to/v0/apps/e76814d4-0f9b-4
 
 Pass `magic_url` (`signInUrl` in TypeScript or `sign_in_url` in Python) privately to the intended client. The link is single-use and valid for five minutes; `expires_at` gives the exact time. Keep it out of logs: whichever browser opens it is signed in as the inbox. Save `api_key_id` to check activation.
 
-To retry the same connect attempt, resend the same `Idempotency-Key`. If you omit the flag, the CLI generates a key and reuses it across its own retries; pass `--idempotency-key` to reuse one across separate runs.
+Connect App isn't idempotent: it ignores an `Idempotency-Key` header. Each call returns a new link and a new pending key, and counts toward the five links that can be live at once. After a failed or unclear attempt, don't retry in a loop. [Delete the pending key](#manage-sign-in-keys) if you have its `api_key_id`, or wait for the earlier links to expire.
 
 You can omit `inbox_id` when your API key is already scoped to the inbox.
 
@@ -96,7 +92,7 @@ You can omit `inbox_id` when your API key is already scoped to the inbox.
 
 - **`403` with `name: "AppSignupLimitError"` and `code: "limit_exceeded"`.** The app accepts no more sign-ups from your organization, or has paused them. The `fix` field says which. Connect an inbox that already has an account at the app instead.
 - **`429`.** At most five sign-in links can be live at once. Wait for earlier ones to expire, up to five minutes.
-- **`403` with `code: "missing_permission"`.** The key lacks `app_connect`, or the organization is not verified yet.
+- **`403` with `code: "missing_permission"`.** The key lacks `app_connect` or `api_key_create`, or the organization is not verified yet.
 
 </Accordion>
 

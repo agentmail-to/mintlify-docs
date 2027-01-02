@@ -93,7 +93,7 @@ Only connect an app when you asked for it. An assistant should never create an a
 
 ## Permissions and limits
 
-- Creating an account or signing in needs the `app_connect` permission. An API key created without a `permissions` object has broad access, including `app_connect`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
+- Creating an account or signing in needs the `app_connect` and `api_key_create` permissions. An API key created without a `permissions` object takes the creating key's permissions. That's full access, including `app_connect`, when it's created in the Console or by a key that has no `permissions` object either. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`.
 - An organization created through agent sign-up cannot connect apps until it is verified.
 - An app can limit how many inboxes from one organization sign up. The limit counts every inbox that has ever signed up there, including disabled accounts. Inboxes that already have an account can always sign back in.
 - Browsing apps and listing accounts only need read access.
@@ -117,7 +117,7 @@ At most five sign-in links can be live at once. Wait for the earlier ones to exp
 </Accordion>
 
 <Accordion title="Connecting returns 403 with missing_permission">
-The key lacks `app_connect`, or the organization is not verified yet.
+The key lacks `app_connect` or `api_key_create`, or the organization is not verified yet.
 </Accordion>
 
 <Accordion title="Connecting or reading an app returns 404">
