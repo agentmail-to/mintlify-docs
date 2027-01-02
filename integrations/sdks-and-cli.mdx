@@ -234,7 +234,7 @@ message = client.inboxes.messages.get(
 
 </CodeGroup>
 
-Reply to a message, or forward it to someone new with its attachments riding along. Reply-all (`reply-all`, `replyAll`, `reply_all`) takes the same inputs as reply and answers everyone on the thread:
+Reply to a message, or forward it to someone new with its attachments riding along. Reply-all (`reply-all`, `replyAll`, `reply_all`) takes the same body fields as reply, but no `to`, `cc` or `bcc`. It answers the sender and every recipient of that message:
 
 <CodeGroup>
 
@@ -441,7 +441,7 @@ agentmail inboxes drafts create \
   --to "you@example.com" \
   --subject "Following up" \
   --text "Checking in ahead of our call tomorrow." \
-  --send-at "2026-08-26T09:00:00Z"
+  --send-at "$(jq -nr 'now + 86400 | todateiso8601')"
 ```
 
 ```typescript TypeScript
@@ -596,7 +596,7 @@ attachments = event.message.attachments
 
 The SDKs map the same JSON to different field names. For example, `extracted_html` becomes `extractedHtml` in TypeScript. HTML-only mail can lack both `text` and `preview`. Use the [attachment endpoint](/core/receive#download-an-attachment-from-a-message) to get files by ID.
 
-AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Some SDK versions incorrectly declare `secret` on list items. Use the [get endpoint for your scope](/advanced/webhooks#list-and-inspect-your-webhooks).
+AgentMail returns the signing `secret` when you create, update or get an HTTP webhook by ID, and when you rotate the secret. Organization, pod and inbox lists all omit it. Some SDK versions incorrectly declare `secret` on list items. Use the [get endpoint for your scope](/advanced/webhooks#list-and-inspect-your-webhooks).
 
 A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
 
@@ -1149,7 +1149,7 @@ The CLI and SDKs add the `v0/` API prefix to every request themselves, so a base
 - TypeScript: the `baseUrl` constructor option, or `environment` with a predefined region like `AgentMailEnvironment.EuProd`
 - Python: the `environment` constructor option, either a predefined region like `AgentMailEnvironment.EU_PROD` or a custom `AgentMailEnvironment(http=..., websockets=...)`
 
-Both SDKs retry failed requests automatically with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx` responses, waiting out a `Retry-After` header first. The Python SDK also retries `409`. The request timeout defaults to 60 seconds. Every SDK method also takes per-request options, a final argument in TypeScript and `request_options` in Python, which override retries, timeout, and headers for that one call. The [idempotency key on sends](/core/send#make-sends-idempotent) travels the same way.
+Both SDKs retry failed requests automatically with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx` responses, waiting for a `Retry-After` header first, for up to 60 seconds per retry. A longer `Retry-After`, such as the one on a daily send limit, still ends in the `429`. The Python SDK also retries `409`. The request timeout defaults to 60 seconds. Every SDK method also takes per-request options, a final argument in TypeScript and `request_options` in Python, which override retries, timeout, and headers for that one call. The [idempotency key on sends](/core/send#make-sends-idempotent) travels the same way.
 
 <CodeGroup>
 
@@ -1331,7 +1331,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 - All three surfaces read the API key from the `AGENTMAIL_API_KEY` environment variable. Alternatives: `agentmail auth login` stores a key for the CLI (there is no `--api-key` flag); `apiKey` in the TypeScript constructor, `api_key` in the Python constructor. The Python SDK reads the variable at import, so load a `.env` file before `from agentmail import AgentMail`, or pass `api_key`.
 - The CLI and SDKs add the `v0/` API prefix to every request themselves. A base URL must be the bare host: `https://api.agentmail.to` (default US) or `https://api.agentmail.eu` (EU region).
 - Base URL overrides: the `--base-url` flag (CLI), the `baseUrl` option or `environment` with `AgentMailEnvironment.EuProd` (TypeScript), `environment` with `AgentMailEnvironment.EU_PROD` or a custom `AgentMailEnvironment(http=..., websockets=...)` (Python).
-- Both SDKs retry failed requests with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx`, waiting out a `Retry-After` header first. The Python SDK also retries `409`. The request timeout defaults to 60 seconds.
+- Both SDKs retry failed requests with exponential backoff: 2 retries by default, on `408`, `429`, and `5xx`, waiting for a `Retry-After` header first, for up to 60 seconds per retry. A longer `Retry-After`, such as the one on a daily send limit, still ends in the `429`. The Python SDK also retries `409`. The request timeout defaults to 60 seconds.
 - Per-request options override retries, timeout, and headers for one call: a final options argument in TypeScript, `request_options` in Python. The idempotency key on sends travels the same way.
 - Inbox create: omit `username` and AgentMail generates the address. Python create takes a request object, imported with `from agentmail.inboxes import CreateInboxRequest`. Each inbox's address is in the `email` field of responses.
 - Send returns the new message's `message_id` and the `thread_id` of the conversation it starts. Keep both to reply or follow up later.
@@ -1343,7 +1343,7 @@ Construct clients once: TypeScript `import { AgentMailClient } from "agentmail"`
 - Search is free text, ranked by relevance across senders, recipients, subjects, and message bodies. Thread search works per inbox or across the key's scope. Message search covers one inbox at a time.
 - A draft with `send_at` is delivered by AgentMail at that time, with no scheduler on your side. Deleting a draft also cancels a scheduled send.
 - TypeScript draft recipient fields take arrays even for a single address, and TypeScript `drafts.send` requires a request object, `{}` when there are no label edits.
-- AgentMail returns the signing `secret` only when you create an HTTP webhook, get it by ID or rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs. Custom header reads return names only.
+- AgentMail returns the signing `secret` when you create, update or get an HTTP webhook by ID, and when you rotate the secret. Organization, pod and inbox lists all omit it. Use the same route for create and get. Keep the secret out of logs. Custom header reads return names only.
 - A [polling webhook](/advanced/webhook-polling) returns its `token` only at creation. Use it to read queued events. Creating the subscription again on the same route with the same `client_id` issues a new token and invalidates the old one.
 - Verify the raw bytes before parsing JSON. For `message.received`, import `serialization` from `agentmail` in TypeScript. Parse the verified JSON with `const result = serialization.MessageReceivedEvent.parse(payload, { unrecognizedObjectKeys: "strip" })`. The default parser rejects extra fields such as `from_`. Check `result.ok` before reading `result.value.message.from` or `result.value.message.extractedHtml`. In Python, import `MessageReceivedEvent` from `agentmail`. `MessageReceivedEvent.model_validate(payload)` exposes `message.from_` and `message.extracted_html`. Raw JSON uses `from` and `extracted_html`. Keep signing secrets, signatures, signed URLs and bodies out of logs.
 - Domain create returns the exact DNS records to publish. After `verify`, watch `status` with get. Inboxes can be created on the domain when `status` reads `VERIFIED`. For a domain that only sends, set `inbound_enabled` to `false` with update. A domain can't be deleted while an inbox has its address or an alias on it.

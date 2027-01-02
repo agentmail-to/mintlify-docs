@@ -277,7 +277,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - Creating an inbox with a taken username fails with a `403` naming up to 3 available variants in `suggestions`. Creating past the plan's inbox cap fails with `403` `limit_exceeded`, an error that names the cap and the upgrade that raises it.
 - Tools the page exercises: `create_inbox`, `send_message`, `list_threads`, `get_thread`, `reply_to_message`.
 - A reply-only agent needs `list_threads`, `get_thread`, and `reply_to_message`. A webhook route needs only `get_thread` and `reply_to_message`, because the `message.received` event already names the `inbox_id` and `thread_id` that changed.
-- Only create and get by ID return the HTTP webhook’s signing `secret`. List responses leave it out.
+- Create, update, get by ID and rotate return the HTTP webhook’s signing `secret`. List responses leave it out.
 - Webhook deliveries are signed over the exact raw request body. Verify the original bytes from `await request.arrayBuffer()` with `AGENTMAIL_WEBHOOK_SECRET` and the Svix headers. Reject failed verification with `400`. This example runs the agent during the request. In production, save the inbox and message IDs and queue the work together before returning a `2xx`. A slow model call can trigger a retry, so skip work you’ve already queued for the same message.
 - Nothing carries over between runs. Each prompt must name the inbox to operate on.
 - Delivery takes about two seconds in each direction. An agent that reports an empty inbox most likely ran before the email arrived. Run it again.

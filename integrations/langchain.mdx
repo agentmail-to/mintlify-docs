@@ -69,7 +69,7 @@ Each tool wraps one AgentMail operation:
 | `agentmail_list_inboxes` | List the inboxes the agent owns, with each `inbox_id`. |
 | `agentmail_create_inbox` | Create an inbox with a generated username. |
 | `agentmail_list_threads` | List conversations across the agent's inboxes, with a label filter. |
-| `agentmail_get_thread` | Read one conversation's messages, with each text cut to 4,000 characters. |
+| `agentmail_get_thread` | Read one conversation's messages. It cuts each `text` to 4,000 characters and drops `html`, but returns `extracted_text` and `extracted_html` in full. |
 | `agentmail_list_messages` | List one inbox's messages with previews. |
 | `agentmail_get_message` | Read one message, with its text cut to 6,000 characters. |
 | `agentmail_send_message` | Send a new email, with optional attachments. |
@@ -81,7 +81,7 @@ Each tool wraps one AgentMail operation:
 | `agentmail_delete_draft` | Discard a staged draft. |
 | `agentmail_get_attachment` | Get an expiring download URL for an attachment. |
 
-Tools return their results as JSON strings, with HTML stripped and long bodies truncated, so a single thread does not fill the model's context window.
+Tools return their results as JSON strings. `agentmail_get_message` drops HTML and cuts `text` and `extracted_text` to 6,000 characters. `agentmail_get_thread` cuts only `text`, so a long thread can still fill the model's context window.
 
 Every tool also works on its own. When a chain needs exactly one operation, construct that tool directly. Import `AgentMailClient` from `langchain_agentmail`. The core Python SDK uses `AgentMail` for calls such as webhook registration.
 
@@ -362,7 +362,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 ## Facts
 
 - Toolkit tools, one per AgentMail operation: `agentmail_list_inboxes`, `agentmail_create_inbox`, `agentmail_list_threads`, `agentmail_get_thread`, `agentmail_list_messages`, `agentmail_get_message`, `agentmail_send_message`, `agentmail_reply_to_message`, `agentmail_update_message_labels`, `agentmail_create_draft`, `agentmail_update_draft`, `agentmail_send_draft`, `agentmail_delete_draft`, `agentmail_get_attachment`.
-- Tools return results as JSON strings with HTML stripped and long bodies truncated.
+- Tools return results as JSON strings. `agentmail_get_message` drops HTML and cuts `text` and `extracted_text` to 6,000 characters.
 - `agentmail_create_draft` supports scheduled delivery via `send_at`. `agentmail_get_attachment` returns an expiring download URL. `agentmail_reply_to_message` supports reply-all.
 - `AgentMailLoader` yields one `Document` per message. `page_content` is the plain-text body with quoted history stripped. `metadata` carries `inbox_id`, `message_id`, `thread_id`, `from`, `to`, `subject`, `labels`, `timestamp`, and attachment details.
 - `AgentMailLoader` fetches the full body of every message it loads. Set `limit` on large inboxes.
@@ -373,7 +373,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 - A delivery passes `verify_signature` only when signed with the webhook's secret over the exact raw request body.
 - `agentmail_create_inbox` can't set a username or display name in this version of the package. To choose them, create the inbox with the core SDK and give the agent its address.
 - `agentmail_list_threads` and `agentmail_list_messages` can't filter by time in this version of the package. Filter by label instead.
-- `agentmail_get_thread` returns a conversation's messages and cuts each text to 4,000 characters. `agentmail_get_message` cuts a message's text to 6,000 characters.
+- `agentmail_get_thread` returns a conversation's messages. It cuts each `text` to 4,000 characters and drops `html`, but returns `extracted_text` and `extracted_html` in full, so a long thread can still be large.
 - A reply-only agent needs three tools: `agentmail_list_threads`, `agentmail_get_thread`, `agentmail_reply_to_message`. Filter `toolkit.get_tools()` by `tool.name` before passing the list to `create_agent`.
 
 <span id="not-supported" />

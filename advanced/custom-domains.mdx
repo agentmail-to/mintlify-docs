@@ -84,7 +84,7 @@ print(domain.domain_id, domain.status)
 | `subdomains_enabled` | boolean | Allow inboxes on subdomains. Adds a required wildcard MX (`*.<domain>`). Defaults to `false`. |
 | `tracking_enabled` | boolean | Adds a `link.<domain>` CNAME for open tracking. Check `tracking_status` separately. Defaults to `false`. |
 
-The response lists the DNS records in `records`. The DKIM key below is shortened. Copy the full value from your response.
+The response lists the DNS records in `records`, without a `status` for each: get the domain to see each record's status. The DKIM key below is shortened. Copy the full value from your response.
 
 ```json Sample response
 {
@@ -99,34 +99,29 @@ The response lists the DNS records in `records`. The DKIM key below is shortened
     {
       "type": "TXT",
       "name": "<selector>._domainkey",
-      "value": "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GN...",
-      "status": "MISSING"
+      "value": "v=DKIM1; k=rsa; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GN..."
     },
     {
       "type": "MX",
       "name": "@",
       "value": "inbound-smtp.us-east-1.amazonaws.com",
-      "priority": 10,
-      "status": "MISSING"
+      "priority": 10
     },
     {
       "type": "MX",
       "name": "mail",
       "value": "feedback-smtp.us-east-1.amazonses.com",
-      "priority": 10,
-      "status": "MISSING"
+      "priority": 10
     },
     {
       "type": "TXT",
       "name": "mail",
-      "value": "v=spf1 include:amazonses.com -all",
-      "status": "MISSING"
+      "value": "v=spf1 include:amazonses.com -all"
     },
     {
       "type": "TXT",
       "name": "_dmarc",
-      "value": "v=DMARC1; p=reject; rua=mailto:dmarc@agentmail.to",
-      "status": "MISSING"
+      "value": "v=DMARC1; p=reject; rua=mailto:dmarc@agentmail.to"
     }
   ],
   "created_at": "2026-08-25T09:30:00Z",
@@ -248,7 +243,7 @@ The domain's `status` tells you where you are.
 | --- | --- | --- |
 | `NOT_STARTED` | Verification has not been requested. | Call verify. |
 | `PENDING` | Required records have not been found yet. | Publish the records, then wait for DNS propagation. It can take from a few minutes to 48 hours. |
-| `INVALID` | At least one record was found but is misconfigured. | Find the record whose `status` is `INVALID` and fix its value (for MX records, the priority too). |
+| `INVALID` | At least one record was found but is misconfigured. | Find the record whose `status` is `INVALID` and fix its value. AgentMail doesn't check MX priority. On the `mail` host, remove any other MX record. |
 | `FAILED` | Verification failed. | Check `reason`, correct any errors and call verify again. |
 | `VERIFYING` | Records are correct and authorization is in progress. | Get the domain again until the status changes. |
 | `VERIFIED` | The domain is ready. | Create inboxes on it. |
@@ -499,7 +494,7 @@ print(domain.status, domain.records)
 
 Enabling `inbound_enabled` or `subdomains_enabled` on a verified domain returns it to `PENDING` until the new receiving or wildcard MX verifies. Publish the new records from the update response. Enabling `tracking_enabled` leaves `status` unchanged and starts `tracking_status` at `PENDING`. Check `tracking_reason` if tracking stalls. Wait for `tracking_status` to reach `VERIFIED` before using `track_opens`. Changing `feedback_enabled` needs no DNS change.
 
-When a domain should stop existing, delete it. The delete is permanent. You can't delete a domain while an inbox has its main address or an alias on it. The request returns `409` with code `cannot_delete`. Delete those inboxes or remove the aliases first.
+When a domain should stop existing, delete it. The delete is permanent. You can't delete a domain while an inbox has its main address or an alias on it, or on one of its subdomains that has no verified domain of its own. The request returns `409` with code `cannot_delete`. Delete those inboxes or remove the aliases first.
 
 <CodeGroup>
 
@@ -690,7 +685,7 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 - For a single subdomain, register `agents.example.com` with `subdomains_enabled` off. In the `example.com` zone, use `agents`, `mail.agents`, `_dmarc.agents` and `<selector>._domainkey.agents`. Avoid appending the zone twice.
 - For multiple subdomains enable `subdomains_enabled` on the parent and publish the required wildcard MX (`*.agents` for `agents.example.com` in that zone). An existing A record needs an explicit MX at that name. Use another name for a CNAME. With tracking enabled, `link` and its descendants are reserved.
 - The `mail` host (bounce return path) must carry exactly one `MX` record. Don't register `mail.example.com` together with `example.com`, which uses that host for bounces.
-- Domain `status` values and next action: `NOT_STARTED` (call verify), `PENDING` (required records not found yet, wait for propagation, from a few minutes to 48 hours), `INVALID` (a record was found but is misconfigured, fix the value and MX priority of each record whose own `status` is `INVALID`), `FAILED` (check reason, correct errors and verify again), `VERIFYING` (records correct, get again until it changes), `VERIFIED` (create inboxes).
+- Domain `status` values and next action: `NOT_STARTED` (call verify), `PENDING` (required records not found yet, wait for propagation, from a few minutes to 48 hours), `INVALID` (a record was found but is misconfigured, fix the value of each record whose own `status` is `INVALID`; MX priority isn't checked, but the `mail` host must hold no other MX record), `FAILED` (check reason, correct errors and verify again), `VERIFYING` (records correct, get again until it changes), `VERIFIED` (create inboxes).
 - Per-record `status` values: `MISSING` (not found in DNS), `INVALID` (found with the wrong value), `VALID`.
 - `POST /v0/domains/{domain_id}/verify` starts verification without returning a result. AgentMail also checks unverified domains on its own. Watch for `domain.verified` or get the domain again. Inspect `reason` for details. Check for cached DNS answers before editing a record again.
 - If a required record disappears, the domain can lose verification and block new inbox creation. Catch drift by getting the domain periodically and alerting when any record's `status` leaves `VALID`.
@@ -699,7 +694,7 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 ### Domain settings
 
 - `PATCH /v0/domains/{domain_id}` takes at least one of `feedback_enabled`, `inbound_enabled`, `subdomains_enabled` and `tracking_enabled`. Omitted fields stay unchanged. Enabling `inbound_enabled` or `subdomains_enabled` on a verified domain returns it to `PENDING` until the new receiving or wildcard MX verifies. Publish the new records from the update response. Enabling `tracking_enabled` leaves `status` unchanged and starts `tracking_status` at `PENDING`. Check `tracking_reason` if tracking stalls. Wait for `tracking_status` to reach `VERIFIED` before using `track_opens`. Changing `feedback_enabled` needs no DNS change. Add any listed tracking CAA alongside existing CAA records.
-- `DELETE /v0/domains/{domain_id}` is permanent, frees a slot under the plan's domain cap, and lets the name be registered again. It returns `409` `cannot_delete` while an inbox has its main address or an alias on the domain. Delete those inboxes or remove the aliases first.
+- `DELETE /v0/domains/{domain_id}` is permanent, frees a slot under the plan's domain cap, and lets the name be registered again. It returns `409` `cannot_delete` while an inbox has its main address or an alias on the domain, or on one of its subdomains that has no verified domain of its own. Delete those inboxes or remove the aliases first.
 - `GET /v0/domains` lists registered domains newest first. Optional `limit`, `page_token` (pass the previous response's `next_page_token`), and `ascending` (flips to oldest first). In pod scope, `include_organization=true` adds the organization domains that all pods share. Entries carry settings and timestamps, get a single domain for `status` and per-record results.
 - Once the parent is verified, pass the full name to `POST /v0/inboxes`, e.g. `{ "username": "agent", "domain": "bot.example.com" }`. These inboxes use the parent's DKIM configuration and share its sending reputation. Only registered domains appear in `GET /v0/domains`. To keep a subdomain's reputation separate, register it as its own domain.
 - Check MX for each name separately. Lower numbers are preferred. If `dig +short` prints nothing, retry without `+short` to check the response code. When a name exists with no MX, [SMTP](https://www.rfc-editor.org/rfc/rfc5321#section-5) can fall back to its A or AAAA records. A [null MX](https://www.rfc-editor.org/rfc/rfc7505) (`0 .`) explicitly declines mail.
@@ -735,7 +730,7 @@ Client setup is on [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 | `resource_taken` | 403 | a different organization registered the domain | pick a different name |
 | `limit_exceeded` | 403 | the plan's domain cap is reached | the error names the plan that raises the cap, deleting a domain frees a slot |
 | `unprocessable` | 422 | reserved name or conflicting provider | pick another name or follow the shared Google Workspace setup |
-| `cannot_delete` | 409 | domain delete while an inbox has its main address or an alias on the domain | delete those inboxes or remove the aliases first |
+| `cannot_delete` | 409 | domain delete while an inbox has its main address or an alias on the domain, or on one of its subdomains that has no verified domain of its own | delete those inboxes or remove the aliases first |
 | `domain_not_verified` | 403 | inbox create before the domain reaches `VERIFIED` | finish verification, the error names the domain |
 | `not_found` (message `Domain not found`) | 404 | inbox create on a domain not registered under your organization, or outside the key's scope | check the registration and the key's scope |
 | `422` | 422 | inbox create on an unregistered subdomain without `subdomains_enabled`, or a zone file request for a domain that predates zone file support | enable subdomains with `PATCH /v0/domains/{domain_id}`, or publish the `records` array by hand |
