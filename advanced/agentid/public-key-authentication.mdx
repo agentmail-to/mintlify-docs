@@ -108,7 +108,7 @@ agentmail inboxes api-keys create \
 
 The response has `type: "public_key"`, an `api_key_id`, and the public key's fingerprint, computed by the server. It contains no bearer secret. Keys you register have no `status`; only sign-in keys created by connect or authorize do.
 
-The API rejects private JWK fields such as `d`, extra JWK members, and invalid coordinates.
+The API rejects private JWK fields such as `d`, extra JWK members, other curves, and invalid P-256 coordinates.
 
 ## Choose the scope
 
@@ -125,7 +125,7 @@ Include `public_key` in the request to register a public key (Python `CreatePubl
 ## Permissions, expiry, and client IDs
 
 - `permissions` defaults to the creating key's permissions. You cannot grant more than that key holds. If you send `permissions` without `app_connect`, the new key takes the creating key's value for it.
-- `expires_at` defaults to the creating key's expiry. An explicit expiry must be in the future. It may be later than the creating key's own, unless the new key can manage keys: one that holds `api_key_create`, `api_key_update` or `api_key_delete`, or one registered without `permissions` by a key that has none, can't outlive the key that creates it. If neither sets one, the key does not expire.
+- `expires_at` defaults to the creating key's expiry. An explicit expiry must be in the future. It may be later than the creating key's own, unless the new key can create, update or delete keys: then it can't outlive the key that creates it. If neither sets one, the key does not expire.
 - A registered key is independent of the key that created it. Changing or deleting the creating key does not change or revoke it.
 - You can update `name` and `permissions` with `PATCH /v0/api-keys/{api_key_id}`. Leaving a permission out [doesn't revoke it](/advanced/permissions#update-permissions). Key material, type, scope, and expiry cannot change.
 - `client_id` is an optional alias you choose, unique within your organization. It must be URL-safe, with no `/` or `@`. You can use it in place of `api_key_id` to get, update, or delete the key.

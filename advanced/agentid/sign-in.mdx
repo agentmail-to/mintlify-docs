@@ -84,7 +84,7 @@ connection_json=$(curl -X POST "https://api.agentmail.to/v0/apps/e76814d4-0f9b-4
 
 Pass `magic_url` (`signInUrl` in TypeScript or `sign_in_url` in Python) privately to the intended client. The link is single-use and valid for five minutes; `expires_at` gives the exact time. Keep it out of logs: whichever browser opens it is signed in as the inbox. Save `api_key_id` to check activation.
 
-Connect App isn't idempotent. Each call returns a new link and a new pending key, and counts toward the five links that can be live at once. After a failed or unclear attempt, don't retry in a loop. [Delete the pending key](#manage-sign-in-keys) if you have its `api_key_id`, or wait for the earlier links to expire.
+Each call returns a new link and a new pending key, and counts toward the five links that can be live at once. After a failed or unclear attempt, don't retry in a loop. [Delete the pending key](#manage-sign-in-keys) if you have its `api_key_id`, or wait for the earlier links to expire.
 
 You can omit `inbox_id` when your API key is already scoped to the inbox.
 

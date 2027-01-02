@@ -373,7 +373,7 @@ x402.setSpendControls({
 
 ## Facts
 
-- API host `https://x402.api.agentmail.to`, WebSocket host `wss://x402.ws.agentmail.to`. Paths match the regular AgentMail API and start with `/v0`. The API host serves only the endpoints in `https://x402.api.agentmail.to/openapi.json`. Other paths return `404`, unless they fit a listed route with an ID in that place, such as `/v0/threads/search`.
+- API host `https://x402.api.agentmail.to`, WebSocket host `wss://x402.ws.agentmail.to`. Paths match the regular AgentMail API and start with `/v0`. The API host serves only the endpoints in `https://x402.api.agentmail.to/openapi.json`. Most other paths return `404`.
 - The wallet is the credential. Every request, free ones included, carries a wallet signature, and the signature determines which inboxes the caller sees and owns.
 - Supported networks: Base (`eip155:8453`), Polygon (`eip155:137`), Avalanche C-Chain (`eip155:43114`), and X Layer (`eip155:196`) with an EVM wallet, Solana (`solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp`) with a Solana wallet. All payments are in USDC, bridged USDC on X Layer.
 - `eip155:*` matches every EVM network. The client then pays on the first one that AgentMail quotes, currently Base, wherever the wallet's USDC is.

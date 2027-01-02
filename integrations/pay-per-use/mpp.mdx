@@ -219,7 +219,7 @@ More SDK surface: `/integrations/sdks-and-cli`.
 
 ## Facts
 
-- With `mppx` set, API requests go to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. Paths, methods, and responses match the regular API. The API host serves only the endpoints in `https://mpp.api.agentmail.to/openapi.json`. Other paths return `404`, unless they fit a listed route with an ID in that place, such as `/v0/threads/search`.
+- With `mppx` set, API requests go to `https://mpp.api.agentmail.to` and WebSocket connections to `wss://mpp.ws.agentmail.to`. Paths, methods, and responses match the regular API. The API host serves only the endpoints in `https://mpp.api.agentmail.to/openapi.json`. Most other paths return `404`.
 - AgentMail charges MPP requests in USDC.e, a bridged form of USDC, on the Tempo blockchain, chain id `4217`.
 - Prices: create an inbox $2.00. Send an email (send, reply, forward, or send a draft) $0.01. Create a draft, webhook, pod, or inbound-control entry $0.01. Add a custom domain $10.00. Everything else, including reads and WebSocket connections, is free.
 - The price of a request is the `amount` in its challenge, in the currency's 6-decimal units, so `2000000` is $2.00. The client reads it before it pays and pays exactly what the challenge asks.

@@ -103,4 +103,4 @@ A stream can stop after your server receives `200`. Wait for the provider’s en
 
 A stream also ends after 100 MB, or after 50 seconds without data. If the provider sends nothing in the first 50 seconds, AgentMail answers `422`. For a slow model, ask the provider for a streamed answer so its first bytes arrive in time.
 
-AgentMail checks your key once, when the request arrives. Revoking the key or deleting the credential doesn't end a stream that's already open.
+Revoking the key or deleting the credential doesn't end a stream that's already open.

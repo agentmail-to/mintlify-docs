@@ -263,7 +263,7 @@ A `cc` gives the human visibility after the email is already out. It cannot stop
 
 For email that needs approval, such as a contract proposal, have the model return the proposed content to your application. Keep API keys outside the model. Give it no tools that accept arbitrary draft fields or send mail.
 
-Use an inbox key with `draft_create` for the code that saves the proposal. Build the request from the fields below. A draft can [schedule delivery](/core/send#schedule-an-email-with-a-draft) through `send_at` on **create or update**, so reject that field on both paths before approval. Keep `draft_send` and `message_send` off the worker key. Replies need `message_send` too, with a bearer key or a signed request.
+Use an inbox key with `draft_create` for the code that saves the proposal. Build the request from the fields below. A draft can [schedule delivery](/core/send#schedule-an-email-with-a-draft) through `send_at` on **create or update**, so reject that field on both paths before approval. Keep `draft_send` and `message_send` off the worker key. Bearer keys also use `message_send` for replies. With signed requests, withhold `message_reply` too.
 
 <CodeGroup>
 
@@ -562,7 +562,7 @@ AgentMail screens every inbound message automatically and provides calls for hum
 
 Hold approval-required email as a draft, review from an org-wide queue, send after approval, and cap who the inbox can email with a send allowlist.
 
-Use separate credentials for each step. Keep keys outside the model and give it no tools that accept arbitrary draft fields or send mail. Give the draft writer `draft_create`, and withhold `draft_send` and `message_send`, which replies need too, with a bearer key or a signed request. Reject `send_at` on create and update before approval. Build the draft from approved fields:
+Use separate credentials for each step. Keep keys outside the model and give it no tools that accept arbitrary draft fields or send mail. Give the draft writer `draft_create`, withhold `draft_send` and `message_send` (including bearer replies), and withhold `message_reply` for signed requests. Reject `send_at` on create and update before approval. Build the draft from approved fields:
 
 ```bash
 curl -X POST "https://api.agentmail.to/v0/inboxes/example@agentmail.to/drafts" \

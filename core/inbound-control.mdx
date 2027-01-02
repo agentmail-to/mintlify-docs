@@ -279,7 +279,7 @@ AgentMail lists are an application-level decision layer. Amazon SES, the underly
 
 A service-created read-only suppression also outranks your own entries: it continues to block the recipient even when an allow entry exists.
 
-AgentMail's own suppression entries are the record you can inspect: list the organization's `send` block entries and look for `read_only: true`. The API can't remove them. If a hard-bounced address works again, an organization admin can reactivate it once, within 90 days of the bounce, on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and older bounces, email [support@agentmail.cc](mailto:support@agentmail.cc) and the delivery problem is checked before the entry is lifted, which covers the provider-level record in the same review.
+AgentMail's own suppression entries are the record you can inspect: list the organization's `send` block entries and look for `read_only: true`. The API can't remove them. If a hard-bounced address works again, an organization admin can reactivate it on the **Lists** page in the [Console](https://console.agentmail.to/dashboard/lists). For complaints, unsubscribes and bounces you can't reactivate, email [support@agentmail.cc](mailto:support@agentmail.cc) and the delivery problem is checked before the entry is lifted, which covers the provider-level record in the same review.
 
 ## See mail that was filtered
 
@@ -447,7 +447,7 @@ Full reference: `/integrations/sdks-and-cli`.
 - Dropped mail (a virus, or an enforcing DMARC failure with no trusted ARC rescue) is never stored. It appears in no listing even with every include flag set, and no bounce goes back to the sender.
 - Creating an entry does not relabel or remove messages already delivered. Entries filter only mail that arrives after they exist.
 - An entry cannot sit on both the allow and the block list of the same scope and direction. The create fails with `409` `conflict`.
-- Read-only suppression entries cannot be removed through the API. An organization admin can reactivate a hard-bounced address once, within 90 days of the bounce, on the **Lists** page in the Console (`https://console.agentmail.to/dashboard/lists`). For complaints, unsubscribes and older bounces, email support@agentmail.cc.
+- Read-only suppression entries cannot be removed through the API. An organization admin can reactivate a hard-bounced address on the **Lists** page in the Console (`https://console.agentmail.to/dashboard/lists`). For complaints, unsubscribes and bounces you can't reactivate, email support@agentmail.cc.
 - A pod or organization entry cannot be removed through the inbox path. The delete finds nothing there. Remove the entry at the scope that owns it.
 
 ## Good to know

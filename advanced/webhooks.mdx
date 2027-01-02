@@ -151,7 +151,7 @@ If creation fails, here are the possible causes:
 
 - `400 validation_error` when `event_types` is missing or empty, names an event type that does not exist, or the `url` is not HTTPS.
 - `403` with `label_spam_read is forbidden` (or the `label_blocked_read` / `label_unauthenticated_read` equivalent) when you subscribe to a restricted receive variant without that permission on your key.
-- `403 limit_exceeded` when the webhook would watch more than 10 inboxes and pods combined, or when the scope you create it in already has 50 webhooks. The organization, each pod and each inbox count separately.
+- `403 limit_exceeded` when the webhook would watch more than 10 inboxes and pods combined, or when you already have 50 webhooks.
 
 </Accordion>
 
@@ -863,7 +863,7 @@ The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization 
 
 - `POST https://api.agentmail.to/v0/webhooks` creates a webhook. Required: `url` (HTTPS) and `event_types` (at least one). Optional: `client_id`, `description`, `inbox_ids`, `pod_ids`, `headers`.
 - Creating again with a known `client_id` returns the existing webhook unchanged and ignores any new `url` or `event_types` in the request, so creation is safe to retry.
-- Limits: at most 10 inboxes and pods combined per webhook, at most 50 webhooks per scope. The organization, each pod and each inbox count separately, by the route that created the webhook.
+- Limits: at most 10 inboxes and pods combined per webhook, at most 50 webhooks.
 - A spam-classified message fires only `message.received.spam`, never `message.received`. The blocked and unauthenticated variants replace `message.received` the same way.
 - Subscribing to a restricted receive variant requires its label permission on the key: `label_spam_read` for `message.received.spam`, `label_blocked_read` for `message.received.blocked`, and `label_unauthenticated_read` for `message.received.unauthenticated`. Creating or updating without it returns `403`.
 - `message.sent` fires for your own outgoing mail. An inbound agent that treats it as new work answers its own messages in a loop.
@@ -917,7 +917,7 @@ The TypeScript SDK describes `audit_log.created` (`audit_log`) for organization 
 | --- | --- | --- | --- |
 | `validation_error` | 400 | `event_types` missing or empty, an event type that does not exist, a non-HTTPS `url`, or the same header name in both `headers` and `remove_headers` | Correct the named fields and resend |
 | `label_spam_read is forbidden` | 403 | Subscribing to a restricted receive variant without its label permission on the key (`label_blocked_read` for blocked, `label_unauthenticated_read` for unauthenticated) | Use a key that holds the label permission |
-| `limit_exceeded` | 403 | The webhook would watch more than 10 inboxes and pods combined, or the scope it is created in already has 50 webhooks | Narrow the subscription, delete a webhook, or create it under another scope |
+| `limit_exceeded` | 403 | The webhook would watch more than 10 inboxes and pods combined, or you already have 50 webhooks | Narrow the subscription or delete a webhook |
 | `Webhook not found` | 404 | The `webhook_id` does not match a webhook visible to the key, including webhooks outside a scoped key's scope | Check the id and the key's scope |
 
 ## Verify
