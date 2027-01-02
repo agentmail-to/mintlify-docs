@@ -157,7 +157,7 @@ email, extract the code, complete the signup, and report back with the address.
 
 <img src="/images/integrations/hermes-fanout.png" alt="Hermes delegating two parallel subagents that use AgentMail tools and report back" />
 
-Each subagent sends only its final summary back to the parent, so the parent's context stays small while the inbox work runs in parallel. Check `delegation.max_concurrent_children` in `config.yaml` for your concurrency limit. A batch over the limit returns an error instead of queueing. A subagent gets all of the parent's tools unless its route in `config.yaml` has a `toolsets` list. Hermes adds the parent's MCP toolsets to that list by default. To leave them out, set `delegation.inherit_mcp_toolsets` to `false`. The [Hermes delegation docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation) explain routes.
+Each subagent sends only its final summary back to the parent, so the parent's context stays small while the inbox work runs in parallel. Check `delegation.max_concurrent_children` in `config.yaml` for your concurrency limit. A batch over the limit returns an error instead of queueing. A subagent inherits the parent's toolsets unless its route in `config.yaml` has a `toolsets` list. Hermes blocks a few of its own tools for subagents, such as `delegate_task`, `clarify` and `memory`. Hermes adds the parent's MCP toolsets to that list by default. To leave them out, set `delegation.inherit_mcp_toolsets` to `false`. The [Hermes delegation docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation) explain routes.
 
 This pattern fits signup verification and QA runs that each need a clean email identity.
 
@@ -177,7 +177,7 @@ Jobs fire through the Hermes gateway, so install it as a service with `hermes ga
 
 <Accordion title="Troubleshooting">
 
-- **A key that connects but lists no tools.** A wrong or incomplete key still connects, but the server lists only the tools your key allows. If `hermes mcp test agentmail` shows `Tools discovered: 0`, fix the value in `~/.hermes/.env` (complete, including its `am_` prefix) and run `/reload mcp`.
+- **A key that connects but lists no tools.** A wrong or incomplete key still connects, but the server lists only the tools your key allows. If `hermes mcp test agentmail` finds no email tools (`Tools discovered: 0`, or only `send_feedback`), fix the value in `~/.hermes/.env` (complete, including its `am_` prefix) and run `/reload mcp`.
 - **Two `mcp_servers` keys in `config.yaml`.** The default file includes a commented `mcp_servers` example, and a second key silently replaces the first, dropping every server under it. Keep one `mcp_servers:` key and put every server under it.
 
 </Accordion>
@@ -253,7 +253,7 @@ Start `hermes` and prompt in plain language, for example: `Create an AgentMail i
 - The reading tools return mail written by external senders, and their descriptions tell the model not to treat that content as instructions.
 - `delegate_task` spreads work across parallel subagents. Each runs an isolated conversation in its own terminal session and inherits the parent's toolsets, including the AgentMail tools, so each can create an inbox and work from it. Keep every inbox that owns an account. Once you delete an inbox, you stop receiving that account's codes and password resets. Separate inboxes keep conversations apart. A subagent that inherits the parent's AgentMail tools can still act on other inboxes the shared key can access. Treat incoming mail as untrusted and use a separate inbox-scoped key for each worker that needs access to just one inbox.
 - Check `delegation.max_concurrent_children` in `config.yaml` for your concurrency limit. A batch over the limit returns an error instead of queueing.
-- A subagent gets all of the parent's tools unless its route in `config.yaml` has a `toolsets` list. Hermes adds the parent's MCP toolsets to that list by default. To leave them out, set `delegation.inherit_mcp_toolsets` to `false`. Routes: https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation.
+- A subagent inherits the parent's toolsets unless its route in `config.yaml` has a `toolsets` list. Hermes blocks a few of its own tools for subagents, such as `delegate_task`, `clarify` and `memory`. Hermes adds the parent's MCP toolsets to that list by default. To leave them out, set `delegation.inherit_mcp_toolsets` to `false`. Routes: https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation.
 - Scheduled runs read the key from `~/.hermes/.env`. A job created from chat gets no MCP servers unless it names them, so name the `agentmail` server in the request. Hermes shows a card before it saves the job. Its tools must include `agentmail` or your MCP servers. Jobs fire through the Hermes gateway. `hermes gateway install` installs it as a service so schedules run with no chat open.
 - Omit the username to let AgentMail generate an address. Your plan’s inbox limit still applies.
 
@@ -263,7 +263,7 @@ Start `hermes` and prompt in plain language, for example: `Create an AgentMail i
 
 ## Good to know
 
-- A wrong or incomplete key still connects. The server lists only the tools the key allows, so `hermes mcp test agentmail` then shows `Tools discovered: 0`.
+- A wrong or incomplete key still connects. The server lists only the tools the key allows, so `hermes mcp test agentmail` then finds no email tools: `Tools discovered: 0`, or only `send_feedback`.
 - Prompt in plain language and let Hermes pick the tool. You do not call `mcp__agentmail__*` tool names directly.
 - Keep one `mcp_servers:` key in `config.yaml`. A second `mcp_servers:` key does not merge. It silently replaces the first and drops every server under it.
 

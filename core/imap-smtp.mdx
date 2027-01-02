@@ -74,7 +74,7 @@ Two ok lines confirm login on ports `993` and `465`. If the inbox stays stale, c
 <Accordion title="Troubleshooting">
 When a connection fails, the error points at the value that is off:
 
-- `[AUTHENTICATIONFAILED] Invalid credentials` from IMAP, or `535 5.7.8 Authentication credentials invalid` from SMTP, means the login is wrong (usually a username missing its domain, a password that is not an API key, or, for IMAP, a key without `inbox_read`).
+- `[AUTHENTICATIONFAILED] Invalid credentials` from IMAP, or `535 5.7.8 Authentication credentials invalid` from SMTP, means the login is wrong. For IMAP, that's usually a username missing its domain, a password that is not an API key, or a key without `inbox_read`. For SMTP, the password is not a valid API key.
 - A TLS handshake error such as `wrong version number` means the encryption mode does not match the port (usually SSL/TLS selected for port `587`, which expects STARTTLS).
 - A connection that times out or is refused means the network cannot reach the server (usually a firewall blocking outbound `993`, `465`, or `587`). An unencrypted connection to port `465` stalls the same way, because that port expects TLS immediately.
 </Accordion>
@@ -182,9 +182,9 @@ Two errors come up in practice:
 
 SMTP sends from the inbox in your From address. Use the inbox you log in with, or another inbox your API key can access. An [alias](/core/inboxes#addresses-and-aliases) works too, and the email still goes out from the inbox’s main address. The server enforces three limits:
 
-- Up to 50 recipients per message, counting To, Cc, and Bcc together.
+- Up to 50 recipients per message. AgentMail takes them from the message's To, Cc and Bcc headers, not from the SMTP envelope, and the message needs a To header. Most mail libraries remove the Bcc header before they send, so a Bcc recipient gets no copy over SMTP. To Bcc someone, [send through the API](/core/send).
 - Up to 10 MB per message, attachments included.
-- Sessions time out after 30 minutes, so open a connection per batch instead of holding one long term.
+- The server closes a connection after 60 seconds without activity, so open a connection per batch instead of holding one open.
 
 <CodeGroup>
 
@@ -319,7 +319,7 @@ with imaplib.IMAP4_SSL("imap.agentmail.to", 993) as imap:
 
 msg = EmailMessage()
 msg["Subject"] = "Hello over SMTP"
-msg["From"] = inbox  # must be the inbox you authenticated as
+msg["From"] = inbox  # an address of an inbox your key can access
 msg["To"] = "you@example.com"
 msg.set_content("Sent through smtp.agentmail.to.")
 
@@ -345,9 +345,9 @@ Configuring a settings form instead: pick the account type named custom, other, 
 - The `RFC822` fetch above returns the whole message. Request header fields alone if you only need the sender and subject.
 - The `Message-ID` header on an IMAP message is the value the API calls `message_id`. Use it through the API to reply in the message's thread or download its attachments.
 - Opening a folder read-only keeps fetches from marking messages as seen.
-- SMTP limit: 50 recipients per message, counting To, Cc, and Bcc together.
+- SMTP limit: 50 recipients per message. Recipients come from the message's To, Cc and Bcc headers, not from the SMTP envelope, and a To header is required. Mail libraries remove the Bcc header before sending, so a Bcc recipient gets no copy over SMTP. Use the API to Bcc.
 - SMTP limit: 10 MB per message, attachments included.
-- SMTP sessions time out after 30 minutes. Open a connection per batch instead of holding one long term.
+- The SMTP server closes a connection after 60 seconds without activity. Open a connection per batch instead of holding one open.
 - The SMTP From address must belong to an inbox your API key can access. An alias is accepted, and the email goes out from that inbox's main address.
 - A successful SMTP send returns `250 Message queued as` followed by the new message's id. That id is the message's `message_id` everywhere else in AgentMail.
 - A message sent over SMTP appears in the message list with the `sent` label and in the IMAP `Sent` folder. A `250` confirms acceptance. Check a separate recipient inbox to verify delivery.
@@ -373,7 +373,7 @@ Configuring a settings form instead: pick the account type named custom, other, 
 | Error | Protocol | Cause | Fix |
 | --- | --- | --- | --- |
 | `[AUTHENTICATIONFAILED] Invalid credentials` | IMAP | Wrong login, usually a username missing its domain, a password that is not an API key, or a key without `inbox_read`. | Log in with the full inbox address and an AgentMail API key that has `inbox_read`. |
-| `535 5.7.8 Authentication credentials invalid` | SMTP | Wrong login, same causes as the IMAP variant. | Log in with the full inbox address and an AgentMail API key. |
+| `535 5.7.8 Authentication credentials invalid` | SMTP | The password is not a valid AgentMail API key. | Use a valid API key as the password. |
 | TLS handshake error such as `wrong version number` | TLS | The encryption mode does not match the port, usually SSL/TLS selected for port `587`, which expects STARTTLS. | Use STARTTLS on `587`. Use SSL/TLS on `993` and `465`. |
 | Connection times out or is refused | TCP | The network cannot reach the server, usually a firewall blocking outbound `993`, `465`, or `587`. An unencrypted connection to `465` stalls the same way. | Allow outbound traffic on the port, and encrypt from the first byte on `465`. |
 | `Mailbox not found` | IMAP | The folder name does not match one of the six folders, usually a casing mismatch such as `sent` instead of `Sent`. | Use `INBOX`, `Sent`, `Trash`, `Spam`, `Archive`, or `Drafts` exactly. |

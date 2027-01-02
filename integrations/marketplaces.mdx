@@ -15,11 +15,11 @@ Use this page when AgentMail was installed from Vercel Marketplace or Stripe Pro
 
 ## Install from Vercel Marketplace
 
-From the [AgentMail listing](https://vercel.com/marketplace/agentmail), select the Vercel account or team that should own the installation. Vercel sends the installation and resource provisioning requests to AgentMail, which creates one organization for each resource. Connect a resource to every project that should share its inboxes.
+From the [AgentMail listing](https://vercel.com/marketplace/agentmail), select the Vercel account or team that should own the installation. Vercel sends the installation and resource provisioning requests to AgentMail. AgentMail creates one organization for the installation, which is your Vercel account or team. Each resource adds an API key for that organization and sets its plan, so every resource in the installation shares the same inboxes, limits and plan. Connect a resource to every project that needs the key.
 
 The Vercel Marketplace integration authenticates its provisioning requests with a Vercel-issued JWT. Do not send an AgentMail API key to the Marketplace provisioning endpoints, and do not use the Vercel JWT as a credential for the core AgentMail API.
 
-After installation, manage the Marketplace installation, its resources, and their plans in Vercel. Changes to a resource apply to that resource's AgentMail organization. To open that organization in the AgentMail Console, select **Open in AgentMail** on the resource page.
+After installation, manage the Marketplace installation, its resources, and their plans in Vercel. A plan change on a resource changes the plan of the installation's AgentMail organization. To open that organization in the AgentMail Console, select **Open in AgentMail** on the resource page.
 
 ### Use the key in a Vercel project
 
@@ -91,8 +91,8 @@ Set up an AgentMail organization for your app's inboxes and manage its plan thro
 ### Install from Vercel Marketplace
 
 1. Install AgentMail from its Vercel Marketplace listing and select the Vercel account or team that should own the installation, or provision through the Stripe Projects account and resource flow.
-2. Let the provider send the installation and resource provisioning requests to AgentMail, which creates the organization. On Vercel, each resource is its own AgentMail organization. Connect a resource to every project that should share its inboxes.
-3. Manage the installation, its resources, and their plans in the provider afterward. Changes to a resource in Vercel apply to that resource's AgentMail organization. **Open in AgentMail** on the resource page opens it in the AgentMail Console.
+2. Let the provider send the installation and resource provisioning requests to AgentMail, which creates the organization. On Vercel, the installation (an account or team) is one AgentMail organization. Each resource adds an API key for it and sets its plan, so resources in one installation share inboxes, limits and plan. Connect a resource to every project that needs the key.
+3. Manage the installation, its resources, and their plans in the provider afterward. A plan change on a resource in Vercel changes the plan of the installation's AgentMail organization. **Open in AgentMail** on the resource page opens it in the AgentMail Console.
 4. Use an AgentMail API key, never a marketplace credential, when application code calls the core AgentMail API.
 5. For console access to a Stripe-provisioned organization, request an SSO session or a one-time deep link through the Stripe Projects account flow.
 

@@ -133,7 +133,8 @@
               "advanced/google-workspace",
               "advanced/scim",
               "advanced/proxy-stream",
-              "advanced/browser-live-view"
+              "advanced/browser-live-view",
+              "advanced/browser-execute"
             ]
           },
           {
@@ -327,6 +328,10 @@
     {
       "source": "/browser-live-view",
       "destination": "/advanced/browser-live-view"
+    },
+    {
+      "source": "/browser-execute",
+      "destination": "/advanced/browser-execute"
     },
     {
       "source": "/knowledge-base/inbox-profile-pictures",

@@ -88,7 +88,7 @@ The prompt above names no username, so AgentMail generates an available one.
 - **The run ends on a failed tool call.** Whatever the cause, `Runner.run_sync` raises `UserError` with the API's error message:
 
   ```text
-  agents.exceptions.UserError: Error running tool create_inbox: Inbox limit exceeded (HTTP 403)
+  agents.exceptions.UserError: Error running tool create_inbox: Inbox limit exceeded — <the fix from the API> (HTTP 403)
   ```
 </Accordion>
 
@@ -234,7 +234,7 @@ Core SDK and CLI installs: /integrations/sdks-and-cli
 | `resource_taken` | 403 | Requested inbox username owned by a different organization | Prompt again with a name from `suggestions`, or leave the username out |
 | `already_exists` | 403 | Requested inbox username already owned by the same organization | Prompt again with a name from `suggestions`, or leave the username out |
 | `limit_exceeded` | 403 | Inbox creation past the plan's inbox limit | Run against an inbox that already exists |
-| `agents.exceptions.UserError` | carries the API status | A failed tool call ended the run, for example `Error running tool create_inbox: Inbox limit exceeded (HTTP 403)` | Fix the cause named in the message, then rerun |
+| `agents.exceptions.UserError` | carries the API status | A failed tool call ended the run, for example `Error running tool create_inbox: Inbox limit exceeded`, then the API's `fix` and `(HTTP 403)` | Fix the cause named in the message, then rerun |
 | `openai.OpenAIError: Missing credentials` | none, Python exception | `OPENAI_API_KEY` unset. Fails before any email tool runs | Export `OPENAI_API_KEY` |
 | `RuntimeError` | none, Python exception | `Runner.run_sync` called inside a running event loop | Use `await Runner.run(agent, prompt)` |
 

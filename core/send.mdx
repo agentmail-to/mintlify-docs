@@ -215,7 +215,7 @@ print(inbox.display_name)
 
 Already have the `inbox_id` and `message_id` from a webhook or a [listing](/core/receive)? Reply directly. You only need to fetch the message if you need its contents. For the next turn, use the id of the new incoming message.
 
-- Omit all recipient fields to reply to the original `Reply-To` address, or to the sender if there is none.
+- Omit all recipient fields to reply to the original `Reply-To` address, or to the sender if there is none. If the message is one your inbox sent, the reply goes to the people it was sent to.
 - To name the primary recipient yourself, set `to` on `/reply`. You can also pass `cc` and `bcc`.
 - Don't use `bcc` alone on a reply to keep the original sender out. Say a customer sent a message only to your inbox by BCC, with no `Reply-To`. If you reply with only a reviewer in `bcc`, the sent copy lists the customer in `to` and the reviewer in `bcc`. To write privately to the reviewer, [send a new email](#send-an-email).
 
@@ -628,7 +628,7 @@ Full reference: [/integrations/sdks-and-cli](/integrations/sdks-and-cli).
 
 ### Reply to a message
 
-- `POST /v0/inboxes/{inbox_id}/messages/{message_id}/reply` with no recipients uses the original `Reply-To` or sender. Set `to` to name the primary recipient and leave `reply_all` unset.
+- `POST /v0/inboxes/{inbox_id}/messages/{message_id}/reply` with no recipients uses the original `Reply-To` or sender, or the original recipients when the message is one the inbox sent. Set `to` to name the primary recipient and leave `reply_all` unset.
 - If the original sender used only BCC and set no `Reply-To`, a reply with only `bcc` keeps that sender in `to` and adds the blind copy. For a private message to the reviewer alone, use `/send`.
 - AgentMail adds the quote block and the `Re:` subject. The response is a new `message_id` and the same `thread_id`.
 - Replies thread because AgentMail sets the standard `In-Reply-To` and `References` SMTP headers on the outgoing email. Received messages expose those ids as the `in_reply_to` and `references` fields.

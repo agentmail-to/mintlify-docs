@@ -162,7 +162,7 @@ Extra inboxes now cost $1 per month or $9.60 per year each on Developer and Star
 - Add inboxes one at a time for new agent workflows without upgrading your plan.
 
 <Note>
-  See the [billing guide](/support/account#change-a-plan-or-payment-method) for current add-on pricing and how to turn on automatic inbox add-ons.
+  See [Handle rate limits and buy add-ons](/advanced/plans-and-usage#handle-rate-limits-and-buy-add-ons) for current add-on pricing and how to turn on automatic inbox add-ons.
 </Note>
 
 </Update>
@@ -1605,7 +1605,7 @@ Build agents that:
 <CodeGroup>
 
 ```python Python
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from agentmail import AgentMail
 
@@ -1614,7 +1614,7 @@ client = AgentMail(api_key="your-api-key")
 # storage growth for the last week, one point per hour
 usage = client.metrics.query_usage(
     usage_types=["storage_bytes"],
-    start=datetime(2026, 6, 5, tzinfo=timezone.utc),
+    start=datetime.now(timezone.utc) - timedelta(days=7),
     period=3600,
 )
 
@@ -1639,7 +1639,7 @@ const client = new AgentMailClient({ apiKey: "your-api-key" });
 // storage growth for the last week, one point per hour
 const usage = await client.metrics.queryUsage({
   usageTypes: ["storage_bytes"],
-  start: new Date("2026-06-05T00:00:00Z"),
+  start: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000),
   period: 3600,
 });
 

@@ -155,7 +155,7 @@ The walkthrough used five operations. The block covers messages, threads, inboxe
 | Operation | Use it for |
 | --- | --- |
 | List Threads | Page through conversations, filtered by labels or a time window. |
-| Get Thread | Read a conversation with its messages, the context for a good reply. A long conversation returns only its newest messages. |
+| Get Thread | Read a conversation with its messages, the context for a good reply. A conversation too large for one response returns only its newest messages. |
 | Update Thread Labels | Label a conversation after triage so later runs can filter on it. |
 | Delete Thread | Permanently delete a conversation and all its messages, whichever **Permanent Delete** option you pick. To move it to trash instead, add the `trash` label with Update Thread Labels. |
 
@@ -227,7 +227,7 @@ webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
 - Downstream blocks read an earlier block's output through a connection tag that starts with the block's name, like `<SendEmail.threadId>`. Type `<` in any field to pick from earlier outputs.
 - Every operation authenticates with the saved key selected in the block's AgentMail Credential field.
 - Message operations: `Send Message`, `Reply to Message` (set `replyAll` to include everyone on the original), `Forward Message`, `List Messages`, `Get Message`, `Update Message Labels` (add or remove labels).
-- Thread operations: `List Threads` (filter by labels or a time window), `Get Thread` (a long conversation returns only its newest messages), `Update Thread Labels`, `Delete Thread` (permanent, whichever `permanent` value you set; to move a thread to trash, add the `trash` label instead).
+- Thread operations: `List Threads` (filter by labels or a time window), `Get Thread` (a conversation too large for one response returns only its newest messages), `Update Thread Labels`, `Delete Thread` (permanent, whichever `permanent` value you set; to move a thread to trash, add the `trash` label instead).
 - Inbox operations: `Create Inbox`, `List Inboxes`, `Get Inbox`, `Update Inbox` (display name), `Delete Inbox`.
 - Draft operations: `Create Draft` (set `sendAt` to schedule the send), `List Drafts`, `Get Draft` (check `sendStatus`), `Update Draft`, `Send Draft`, `Delete Draft`.
 - To, CC, and BCC each take a comma-separated string when there is more than one recipient.
@@ -235,7 +235,7 @@ webhook_json=$(curl -X POST "https://api.agentmail.to/v0/webhooks" \
 - `Create Inbox` output shows the new inbox's `inboxId` and its `email` address. An empty Username lets AgentMail generate one, and Display Name is optional.
 - A sent email typically arrives in about two seconds.
 - Webhook registration endpoint: `POST https://api.agentmail.to/v0/webhooks` with `Authorization: Bearer` auth. AgentMail sends the registration's `headers` map with every delivery. Omit `inbox_ids` and the workflow runs for received mail across all inboxes. One webhook can list at most 10 inboxes and pods combined.
-- Save `webhook_id` to manage the subscription. Only create and get by ID return the signing `secret`. List responses leave it out. The Sim trigger token is a write-only custom header value. Verify Svix signatures on the raw body and keep credentials and mail out of logs.
+- Save `webhook_id` to manage the subscription. Create, update, get by ID and rotate return the signing `secret`. List responses leave it out. The Sim trigger token is a write-only custom header value. Verify Svix signatures on the raw body and keep credentials and mail out of logs.
 - The event includes the message and thread. Subject and text are optional. Check `html` for HTML-only mail or use `Get Message` if the body is absent. Blocks after a trigger named `Webhook` read fields by name: `<webhook.message.subject>`, `<webhook.message.text>`, `<webhook.message.inbox_id>`, `<webhook.message.message_id>`.
 - A `Reply to Message` block with Inbox ID `<webhook.message.inbox_id>` and Message ID `<webhook.message.message_id>` answers in the original thread.
 - Full parameter tables for every operation: Sim's AgentMail block reference at `https://docs.sim.ai/integrations/agentmail`.

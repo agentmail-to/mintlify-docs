@@ -46,7 +46,7 @@ Check the resource ID before you delete it. Save any messages you need to keep.
 | Message | `DELETE /v0/inboxes/{inbox_id}/messages/{message_id}` | Permanently deletes the message. |
 | Inbox | `DELETE /v0/inboxes/{inbox_id}` (also pod-scoped: `DELETE /v0/pods/{pod_id}/inboxes/{inbox_id}`) | A `202` means deletion has started. If you get `409 cannot_delete` because the inbox has its own keys, revoke those keys first. |
 | Draft | `DELETE /v0/inboxes/{inbox_id}/drafts/{draft_id}` | Permanently deletes the draft. |
-| Domain | `DELETE /v0/domains/{domain_id}` (also pod-scoped) | Removes the domain from AgentMail. If you get `409 cannot_delete`, an inbox still has its main address or an alias on the domain. Delete that inbox or remove the alias first. |
+| Domain | `DELETE /v0/domains/{domain_id}` (also pod-scoped) | Removes the domain from AgentMail. If you get `409 cannot_delete`, an inbox still has its main address or an alias on the domain, or on one of its subdomains that has no verified domain of its own. Delete that inbox or remove the alias first. |
 | Pod | `DELETE /v0/pods/{pod_id}` | Deletes the pod. Delete its inboxes, domains and pod-scoped API keys first. Otherwise you get `409 cannot_delete`. The Default Pod can't be deleted. |
 | Webhook | `DELETE /v0/webhooks/{webhook_id}` | Deletes the webhook. |
 | API key | `DELETE /v0/api-keys/{api_key_id}` | Revokes an active key by ID. |

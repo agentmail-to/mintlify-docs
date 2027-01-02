@@ -244,7 +244,7 @@ export async function runForTenant(tenantApiKey: string, prompt: string) {
 <Accordion title="Troubleshooting">
 
 - **Missing `OPENAI_API_KEY`.** `generate` throws `Could not find API key process.env.OPENAI_API_KEY for model id openai/gpt-5.6-sol` before any email tool runs. `AGENTMAIL_API_KEY` authenticates only the email tools. The model calls go to OpenAI and need that separate key.
-- **Missing or wrong `AGENTMAIL_API_KEY`.** `check.ts` prints an empty list, because the server lists only the tools your key allows. Set the variable to the complete key, including its `am_` prefix, before starting the script.
+- **Missing or wrong `AGENTMAIL_API_KEY`.** `check.ts` prints no email tools, because the server lists only the tools your key allows. The list is empty, or holds only `agentmail_send_feedback`. Set the variable to the complete key, including its `am_` prefix, before starting the script.
 - **Running the scripts as CommonJS.** Top-level `await` fails with `Top-level await is currently not supported with the "cjs" output format`. Set `"type": "module"` in `package.json`. Scaffolded Mastra projects already have it.
 - **The agent stops mid-task.** A run ends after 5 steps by default, and a longer job, like several sends across inboxes, hits that budget before it finishes. Pass `maxSteps` in the `generate` options to raise it.
 
@@ -368,7 +368,7 @@ Full SDK surface and installs: `/integrations/sdks-and-cli`.
 ## Good to know
 
 - Call `mcp.disconnect()` in per-request code. Mastra treats a duplicate live `MCPClient` with the same configuration as a memory leak, so the next construction throws.
-- `listTools()` returns only the tools the API key allows. An empty list means the key is missing, wrong or incomplete.
+- `listTools()` returns only the tools the API key allows. A list with no email tools (empty, or only `agentmail_send_feedback`) means the key is missing, wrong or incomplete.
 - Raise `maxSteps` for a job longer than 5 steps. Without it, the job does not finish.
 
 ## Errors
@@ -376,7 +376,7 @@ Full SDK surface and installs: `/integrations/sdks-and-cli`.
 | Error | HTTP status | Cause | Fix |
 | --- | --- | --- | --- |
 | `Could not find API key process.env.OPENAI_API_KEY for model id openai/gpt-5.6-sol` | none, thrown by `generate` | `OPENAI_API_KEY` unset | Set `OPENAI_API_KEY` in the script's environment |
-| `check.ts` prints an empty list | none | `AGENTMAIL_API_KEY` unset, wrong or incomplete | Set the complete key, including its `am_` prefix, in the environment the script runs in |
+| `check.ts` prints no email tools | none | `AGENTMAIL_API_KEY` unset, wrong or incomplete | Set the complete key, including its `am_` prefix, in the environment the script runs in |
 | `Forbidden (HTTP 403)` | 403 | The API key does not allow this call | Check the key's permissions and scope |
 | 403 on `agentmail_create_inbox` with `suggestions` | 403 | Requested username is taken | Retry with one of the up to three available alternatives in `suggestions` |
 | `Inbox limit exceeded` | 403 | Plan's inbox limit reached. Every free username fails | Follow the upgrade link the error carries |
@@ -384,7 +384,7 @@ Full SDK surface and installs: `/integrations/sdks-and-cli`.
 
 ## Verify
 
-Create `check.ts` with `import { mcp } from "./mcp"; console.log(Object.keys(await mcp.listTools()));` and run `npx tsx check.ts`. Success prints tool names prefixed `agentmail_`. An empty list means the key is missing, wrong or incomplete. Ask the agent to list your inboxes to confirm access.
+Create `check.ts` with `import { mcp } from "./mcp"; console.log(Object.keys(await mcp.listTools()));` and run `npx tsx check.ts`. Success prints email tools such as `agentmail_list_inboxes`. A list that is empty or holds only `agentmail_send_feedback` means the key is missing, wrong or incomplete. Ask the agent to list your inboxes to confirm access.
 
 ## Related
 

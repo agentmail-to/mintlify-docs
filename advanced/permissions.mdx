@@ -140,9 +140,18 @@ Test the key in an isolated environment. Confirm that it can read a test message
 
 ## How permissions carry over
 
-A bearer key is the secret you send in the `Authorization` header. A key created without a `permissions` object has broad access, including `app_connect`. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`. If a separate reviewer must release held mail, leave out `agent_armor_release` and the key-management permissions too.
+A bearer key is the secret you send in the `Authorization` header. A key created without a `permissions` object takes the creating key's permissions. That's full access, including `app_connect`, when it's created in the Console or by a key that has no `permissions` object either. To create a key that can't connect apps, send an explicit `permissions` object that leaves out `app_connect` or sets it to `false`. If a separate reviewer must release held mail, leave out `agent_armor_release` and the key-management permissions too.
 
 If your application [registers a public key](/advanced/agentid/public-key-authentication) to sign requests instead, omitting `permissions` gives it the registering key's permissions.
+
+### Update permissions
+
+[Updating a key](/api-reference/api-keys/update) works differently from creating one:
+
+- If the key has a `permissions` object, leaving a permission out of the update doesn't revoke it. Set it to `false`.
+- If the key has no `permissions` object, it keeps only the permissions you set to `true`. List every one it still needs.
+
+In both cases, send `app_connect: false` if the key shouldn't connect apps.
 
 ## Agent verification
 
@@ -166,8 +175,8 @@ For an organization created through [agent signup](/agent-onboarding), verify th
 | Action | Permission |
 | --- | --- |
 | Read messages, list or search threads | `message_read` |
-| Send or reply with a bearer key | `message_send` |
-| Reply or reply all with a registered public key | `message_reply` |
+| Send, reply, reply all or forward, with any kind of key | `message_send` |
+| Nothing yet. It's reserved, and replies need `message_send` | `message_reply` |
 | Change labels on messages or threads | `message_update` |
 | Delete messages or entire threads | `message_delete` |
 
@@ -237,7 +246,7 @@ Check event-specific permissions too. Retire polling subscriptions separately fr
 
 | Action | Permission |
 | --- | --- |
-| Connect apps and sign in as an inbox | `app_connect` |
+| Connect apps and sign in as an inbox | `app_connect` and `api_key_create` |
 | Share the owner's name and email at sign-in | `app_share_owner` |
 | Disable or restore an account connection | `account_update` |
 | Inspect credential records | `credential_read` |

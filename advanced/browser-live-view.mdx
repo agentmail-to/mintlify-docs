@@ -65,7 +65,7 @@ In the Console, open a browser's details and select **Watch**.
 | Part | What it does |
 | --- | --- |
 | Screen | Shows the active tab, scaled to fit. The live view never resizes the browser. |
-| Tabs | Shows every tab, with a dot on one that waits for an answer. The view follows a tab the page opens. It also moves to a tab where a dialog or file picker opens. |
+| Tabs | Shows every tab except the [controller tab](/advanced/browser-execute#the-controller-tab), with a dot on one that waits for an answer. The view follows a tab the page opens. It also moves to a tab where a dialog or file picker opens. |
 | Input | Sends the mouse, wheel, keys and paste to the active tab. The address bar opens `http` and `https` addresses. |
 | Dialogs | Shows the page's origin and message. A `prompt` gets a text field. |
 | File pickers | Lets the person browse or drop files, up to 50 MB per pick. It follows the input's `accept` and `multiple`. |
@@ -93,7 +93,7 @@ The message clears once the dialog closes. The agent can answer the dialog only 
 
 ## Dialogs and file pickers in your agent
 
-A dialog blocks its page until someone answers it. If your agent never turns on page events, the dialog stays open until the browser stops or expires, and you're billed for the browser until then. Nobody else can answer it.
+A dialog blocks its page until someone answers it. If your agent never turns on page events, the dialog stays open until the browser stops or expires, and you're billed for the browser until then. Only a live view that was already open when the dialog appeared can still answer it.
 
 ### Raw CDP
 
